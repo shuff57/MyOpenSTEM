@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=2';
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=3';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
@@ -167,7 +167,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         if (item.context) lead.push(...write(fragmentOf(item.context)).content.map(node => ({...node, worksheetSection: 'context'})));
         if (item.heading) lead.push({type: 'heading', level: 3, worksheetSection: 'heading',
             content: [text(item.heading)]});
-        const keys = numberedKeys(item.key, partLabel);
+        const keys = numberedKeys(item.key, partLabel, item.parts.length);
         const count = item.parts.length || keys.length;
         const key = count <= 1 && keys.length === 1 ? keys[0] : item.key;
         const split = count > 1 && count <= 30 && (!item.key || keys.length === count) ? splitParts(body, count) : null;

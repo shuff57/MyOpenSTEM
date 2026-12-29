@@ -24,12 +24,18 @@ export function splitParts(root, count) {
     return {intro: document.createDocumentFragment(), parts};
 }
 
-export function numberedKeys(key, partLabel = 'Part %d') {
+export function numberedKeys(key, partLabel = 'Part %d', count = 0) {
     const pattern = partLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('%d', '([1-9]\\d*)');
     // Indentation before a heading belongs to the layout, not to the
     // preceding answer. Preserve significant spaces inside written keys.
     const matches = Array.from(key.matchAll(new RegExp('^[^\\S\\r\\n]*(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim')));
-    if (!matches.length || key.slice(0, matches[0].index).trim() ||
-        !matches.every((match, i) => Number(match[1] ?? match[2]) === i + 1)) return [];
-    return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).replace(/[\n\r]+$/, ''));
+    if (!matches.length || key.slice(0, matches[0].index).trim()) return [];
+    const complete = rows => (!count || rows.length === count) &&
+        rows.every((match, i) => Number(match[1] ?? match[2]) === i + 1);
+    // An indented line within a written response may quote a heading.
+    // Keep it in the response if the original flush-left headings already
+    // give a complete numbered sequence with the expected part count.
+    const aligned = matches.filter((match, i) => !i || !/^\s/.test(match[0]));
+    const headings = complete(matches) ? matches : complete(aligned) ? aligned : [];
+    return headings.map((match, i) => key.slice(match.index + match[0].length, headings[i + 1]?.index).replace(/[\n\r]+$/, ''));
 }

@@ -211,6 +211,13 @@ function stemWorksheetTeacherKey(array $form): string {
         }
     }
     $parts = preg_split('/\n(?=\h*' . $heading . '\.)/iu', $key);
+    // Preserve indented quotations in prose when the unindented headings
+    // already account for every scored part.
+    $count = count($form['parts']);
+    if ($count > 1 && count($parts) > $count) {
+        $aligned = preg_split('/\n(?=' . $heading . '\.)/iu', $key);
+        if (count($aligned) === $count) $parts = $aligned;
+    }
     foreach ($parts as $index => $text) {
         if (!preg_match($ambiguous, $text)) continue;
         $part = preg_match('/^\h*' . $heading . '\./iu', $text, $match) ? (int)($match[1] ?: $match[2]) - 1 : 0;

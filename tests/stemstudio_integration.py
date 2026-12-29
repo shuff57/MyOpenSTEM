@@ -441,6 +441,39 @@ def check_choice_edit(page, out):
             assert first['type'] == 'short-answer' and 'Teacher review' in json.dumps(first['suggestedAnswer'])
         assert second['allowMultiple'] and all(option['correct'] for option in second['choices'])
 
+    # The first part can quote a heading inside a written answer. The
+    # actual second heading still owns the graded options and points.
+    written = record['parts'][0]
+    written['type'] = 'short-answer'
+    written['suggestedAnswer'] = written.pop('choices')[0]['content']
+    del written['allowMultiple']
+    page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files({
+        'name': 'quoted.json', 'mimeType': 'application/json', 'buffer': json.dumps(package).encode()}))
+    page.locator('#studio-sheet-items .ws-item-name').click()
+    page.locator('#studio-sheet-items summary').filter(has_text='Teacher key').click()
+    key = page.get_by_label('Answer for this version', exact=True)
+    quote = '    Part 2. GROUP_MARK'
+    key.fill(key.input_value().replace('\nPart 2.', '\n' + quote + '\nPart 2.'))
+    path = out / 'quoted.json'
+    download(page, 'download', path)
+    saved, = json.loads(path.read_bytes())['worksheet']['questions']
+    assert saved.get('choiceSets') == {'1': ['ABC']} and quote in saved['key']
+    with page.expect_popup() as window:
+        page.locator('#studio-key').click()
+    tab = window.value
+    tab.locator('.sheet-toolbar button').wait_for()
+    wait_ready(page)
+    expect(tab.locator('.sheet-answer')).to_contain_text('Part 2. GROUP_MARK Part 2. A: AA B: or C: BB')
+    tab.close()
+    path = out / 'quoted.parrot.json'
+    download(page, 'vershion', path)
+    again, = json.loads(path.read_bytes())['questionBanks'][0]['record']['bank']['questions']
+    first, second = again['parts']
+    assert first['points'] == second['points'] == 1
+    assert quote in json.dumps(first['suggestedAnswer'])
+    assert second['allowMultiple'] and all(option['correct'] for option in second['choices'])
+
 
 def exercise(page, origin, out):
     enter(page, origin)

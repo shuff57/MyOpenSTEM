@@ -148,6 +148,15 @@ def assert_choice_reopen(page, package):
         assert exported['parts'][1 - written]['allowMultiple']
         answer = exported['parts'][written]['suggestedAnswer']
         assert all(line in json.dumps(answer) for line in lines)
+    # Indented quotations in prose belong to the first part, even when
+    # the next part really has an ambiguous old select-all key.
+    legacy = fixture()['questions'][7]
+    legacy['html'] = legacy['html'].replace('<p>P2</p>', literal_choice()['html'])
+    prose = 'Part 1. K1\n    Part 2. GROUP_MARK\n' + '\n'.join(lines)
+    legacy['key'] = prose + '\nPart 2. ' + '\n'.join(lines)
+    forms = project(worksheet(legacy))
+    for kind in ('key', 'vershion'):
+        assert forms[kind]['questions'][0]['key'] == prose + '\nPart 2. Teacher review'
 
 
 def assert_exchange(page):
