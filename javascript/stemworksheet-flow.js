@@ -1,0 +1,121 @@
+// Split only when the entire section cannot fit on a fresh sheet of paper.
+// The browser measures the real formatted prefix at each candidate boundary.
+// Keep formulas, pictures, table cells, short parts and individual options intact.
+const blocks = /^(?:P|DIV|PRE|BLOCKQUOTE|OL|UL|TABLE|DL|DT|DD|H[1-6]|IMG|HR)$/;
+const blank = node => node.nodeType === 3 && !node.textContent.trim();
+const keepNext = node => node.matches?.('h1,h2,h3,h4,h5,h6,dt,.sheet-heading,.sheet-choice-hint,.sheet-part-points') ||
+    (['B', 'STRONG'].includes(node.nodeName) && /^Part \d+\b/.test(node.textContent));
+const atomic = '.katex,.katex-display,.sheet-space,.sheet-part,.sheet-heading,.sheet-choice-hint,.sheet-part-points,.studio-diagram,.studio-chart';
+
+function tableCuts(table, cuts) {
+    const rows = [...table.rows];
+    const header = table.tHead ? [...table.tHead.rows] :
+        rows[0]?.cells.length && [...rows[0].cells].every(cell => cell.tagName === 'TH') ? [rows[0]] : [];
+    let boundary = header.length + 1;
+    for (const [index, row] of rows.entries()) {
+        if (index >= boundary && row.parentElement !== table.tFoot) cuts.push({node: row, header});
+        for (const cell of row.cells) boundary = Math.max(boundary, index + cell.rowSpan);
+    }
+}
+
+function listCuts(list, cuts) {
+    const entries = [...list.children].filter(node => node.tagName === 'LI');
+    const step = list.classList.contains('sheet-short-choices') ? 2 : 1;
+    for (let i = step; i < entries.length; i += step) {
+        const start = list.tagName === 'OL' ? list.start + i : null;
+        cuts.push({node: entries[i], start});
+    }
+}
+
+function boundaries(parent, cuts, code = false) {
+    if (parent.classList?.contains('sheet-work')) {
+        // A split grid is unusable for plotting. A ruled continuation
+        // should have room for more than a single orphaned line.
+        if (!parent.querySelector('.grid')) {
+            for (let i = 2; i <= parent.children.length - 2; i++) cuts.push({node: parent.children[i]});
+        }
+        return;
+    }
+    let previous;
+    for (const node of parent.childNodes) {
+        if ((blank(node) && !code) || (node.nodeType !== 3 && node.nodeType !== 1)) continue;
+        if (previous && !keepNext(previous) && (previous.nodeName === 'BR' ||
+            blocks.test(previous.nodeName) || blocks.test(node.nodeName)) &&
+            !/^\s*_{3,}\s*$/.test(node.textContent)) {
+            cuts.push({node});
+        }
+        previous = node;
+        if (node.nodeType === 3) {
+            // Keep indentation after a line break. Split long prose only
+            // between words, leaving enough text on each side to read.
+            for (const gap of node.data.matchAll(code ? /\n/g : /\s+/gu)) {
+                const offset = gap.index + gap[0].length;
+                if (code ? offset < node.length : offset >= 72 && offset <= node.length - 72) cuts.push({node, offset});
+            }
+        } else if (node.matches(atomic)) continue;
+        else if (node.tagName === 'TABLE') tableCuts(node, cuts);
+        else if (node.matches('ol,ul')) listCuts(node, cuts);
+        else boundaries(node, cuts, code || node.matches('pre,code,kbd,samp'));
+    }
+}
+
+export const overflows = main => main.scrollHeight > main.clientHeight + 1;
+
+export function splitPageSection(section, main) {
+    const doc = main.ownerDocument;
+    const number = section.querySelector(':scope > .sheet-number');
+    const body = number ? section.querySelector(':scope > .sheet-body') : section;
+    const where = section.dataset.location?.replace(/^question/, 'Question') || 'The directions';
+    const fail = () => new Error(where + ' contains a block too tall for a page. Shorten the unbroken text, table row or list item.');
+    if (main.clientHeight < 150) throw fail();
+    for (const img of body.querySelectorAll('img')) {
+        // Cloned data URLs may not decode until after the current layout pass.
+        const rect = img.getBoundingClientRect();
+        img.style.width = rect.width + 'px';
+        img.style.height = rect.height + 'px';
+    }
+    const source = doc.createDocumentFragment();
+    source.append(...body.childNodes);
+    const cuts = [];
+    boundaries(source, cuts);
+    const range = doc.createRange();
+    function showPrefix({node, offset}) {
+        range.selectNodeContents(source);
+        if (offset) range.setEnd(node, offset);
+        else range.setEndBefore(node);
+        body.replaceChildren(range.cloneContents());
+    }
+    let low = -1, high = cuts.length;
+    while (high - low > 1) {
+        const mid = Math.floor((high + low) / 2);
+        showPrefix(cuts[mid]);
+        if (overflows(main)) high = mid;
+        else low = mid;
+    }
+    if (low < 0) {
+        // An indivisible first block may fit below the next page's header.
+        if (main.childElementCount === 1) throw fail();
+        body.replaceChildren(source);
+        return section;
+    }
+    const cut = cuts[low];
+    showPrefix(cut);
+    range.selectNodeContents(source);
+    if (cut.offset) range.setStart(cut.node, cut.offset);
+    else range.setStartBefore(cut.node);
+    const tail = range.extractContents();
+    if (cut.start != null) tail.querySelector('ol').start = cut.start;
+    if (cut.header?.length) {
+        const repeat = tail.querySelector('table').createTHead();
+        for (const row of cut.header) repeat.append(row.cloneNode(true));
+    }
+    const next = section.cloneNode(false);
+    const more = number ? body.cloneNode(false) : next;
+    if (number) next.append(number.cloneNode(true), more);
+    const title = doc.createElement('div');
+    title.className = 'sheet-heading';
+    title.textContent = !number ? 'Directions continued' :
+        tail.firstElementChild?.classList.contains('sheet-work') ? 'Work space continued' : 'Continued';
+    more.append(title, tail);
+    return next;
+}

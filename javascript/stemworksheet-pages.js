@@ -1,3 +1,5 @@
+import {overflows, splitPageSection} from './stemworksheet-flow.js?v=1';
+
 function add(parent, tag, name, text) {
     const el = parent.ownerDocument.createElement(tag);
     if (name) el.className = name;
@@ -191,7 +193,6 @@ function page(parent, sheet, number, key) {
     return main;
 }
 
-const overflows = main => main.scrollHeight > main.clientHeight + 1;
 function paginate(parent, sheet, sections, key) {
     const pages = [];
     const next = () => {
@@ -200,32 +201,24 @@ function paginate(parent, sheet, sections, key) {
         return main;
     };
     let main = next();
-    for (const {section, newPage} of sections) {
+    for (const {section: original, newPage} of sections) {
+        let section = original;
         if (newPage && main.querySelector('.sheet-question')) main = next();
         main.append(section);
         if (overflows(main) && main.childElementCount > 1) {
+            const rect = section.getBoundingClientRect();
+            const room = main.getBoundingClientRect().bottom - rect.top;
+            // Avoid a page containing only a short introduction when the
+            // first question already needs more than a full page.
+            if (room < main.clientHeight / 2 || rect.height <= main.clientHeight + 80) {
+                main = next();
+                main.append(section);
+            }
+        }
+        while (overflows(main)) {
+            section = splitPageSection(section, main);
             main = next();
             main.append(section);
-        }
-        if (overflows(main)) {
-            // Work space is allowed to continue. Never clip a prompt or leave
-            // a question number by itself at the foot of the previous page.
-            const work = section.querySelector('.sheet-work');
-            const extra = [];
-            while (overflows(main) && work?.lastElementChild) {
-                extra.unshift(work.removeChild(work.lastElementChild));
-            }
-            if (overflows(main)) {
-                throw new Error('The ' + (section.dataset.location || 'directions') + ' will not fit on one page. Shorten or split it before printing.');
-            }
-            if (extra.length) {
-                main = next();
-                const continued = add(main, 'section', 'sheet-question');
-                add(continued, 'div', 'sheet-number', section.querySelector('.sheet-number').textContent);
-                const body = add(continued, 'div', 'sheet-body');
-                add(body, 'div', 'sheet-heading', 'Continued');
-                body.append(...extra);
-            }
         }
     }
     for (const main of pages) {
@@ -246,7 +239,7 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
     doc.title = sheets[0].title + (key ? ' - TEACHER KEY' : ' - Student worksheet') +
         (sheets.length === 1 && sheets[0].label ? ' - ' + sheets[0].label : '');
     if (popup) add(doc.body, 'div', 'sheet-toolbar', 'Preparing pages…');
-    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=1'), styles(doc, root + '/katex/katex.min.css')]);
+    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=2'), styles(doc, root + '/katex/katex.min.css')]);
     let count = 0;
     for (const sheet of sheets) {
         const stage = add(doc.body, 'div', 'sheet-page');
@@ -275,6 +268,8 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
         count += paginate(doc.body, sheet, sections, key);
         stage.remove();
     }
+    // Pagination may clone a table header or picture into a continuation.
+    await Promise.all([...doc.images].map(img => img.decode()));
     if (popup) {
         const bar = doc.querySelector('.sheet-toolbar');
         bar.textContent = (key ? 'Teacher key only' : 'Student copies only') + ' · ' + count +

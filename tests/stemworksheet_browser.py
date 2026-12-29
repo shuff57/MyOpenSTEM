@@ -11,6 +11,7 @@ import json
 import mimetypes
 import os
 from pathlib import Path
+import re
 import subprocess
 from urllib.parse import urlsplit
 import zipfile
@@ -52,7 +53,7 @@ def intercept(route):
     file = (ROOT / url.path.lstrip('/')).resolve()
     if (not file.is_relative_to(ROOT) or not file.is_file() or
             not (url.path.startswith(('/javascript/', '/katex/', '/course/stemworksheet-', '/img/')) or
-                 url.path in {'/course/stemstudio.css', '/assessment/libs/figuretarget.js'}) or
+                 url.path in {'/course/stemstudio.css', '/course/stemworksheet.css', '/assessment/libs/figuretarget.js'}) or
             file.suffix not in {'.js', '.wasm', '.css', '.woff', '.woff2', '.ttf', '.png', '.svg'}):
         return route.abort()
     return route.fulfill(path=file, content_type=mimetypes.guess_type(str(file))[0])
@@ -422,6 +423,21 @@ def assert_pins(page):
     assert 'position' in project(marked)['error']
 
 
+def word_archive(page, sheet):
+    word = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {studentWord} = await import('/javascript/stemworksheet-word.js');
+        const file = await studentWord(await resolveMedia(sheet), location.origin);
+        return await new Promise((resolve,reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+        });
+    }""", sheet)
+    return zipfile.ZipFile(BytesIO(base64.b64decode(word)))
+
+
 def assert_documents(page):
     fixture_data = worksheet(
         {'html': '<p>VISIBLE_MARK \\(x^2\\)</p><span hidden>' + PRIVATE + '</span>'
@@ -449,24 +465,85 @@ def assert_documents(page):
     text = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf)
     assert all(label in text for label in [b'VISIBLE_MARK', b'    CODE_INDENT', b'CELL_MARK'])
     assert PRIVATE.encode() not in text + pdf
-    word = page.evaluate("""async sheet => {
-        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
-        const {studentWord} = await import('/javascript/stemworksheet-word.js');
-        const file = await studentWord(await resolveMedia(sheet), location.origin);
-        return await new Promise((resolve,reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result.split(',')[1]);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(file);
-        });
-    }""", outputs['docx'])
-    with zipfile.ZipFile(BytesIO(base64.b64decode(word))) as archive:
+    with word_archive(page, outputs['docx']) as archive:
         for path in archive.namelist():
             assert PRIVATE.encode() not in archive.read(path) and PRIVATE not in path
         doc = archive.read('word/document.xml')
         for token in [b'<m:oMath', b'<w:tbl>', b'<w:pageBreakBefore', b'    CODE_INDENT', b'CELL_MARK', b'<w:drawing>']:
             assert token in doc, token
         assert not any(b'TargetMode="External"' in archive.read(name) for name in archive.namelist() if name.endswith('.rels'))
+
+
+def assert_pagination(page):
+    # Every item exceeds a full page. Markers let us check sequence and
+    # completeness independently of exact local font metrics.
+    rows = ''.join(f'<tr><td rowspan="2">{i}</td><td>R{i:03}</td></tr><tr><td>R{i+1:03}</td></tr>'
+                   for i in range(0, 100, 2))
+    table = '<table><tr><th>HEADMARK</th><th>VALUE</th></tr>' + rows + '</table>'
+    code = '\n'.join(f'    C{i:03} + 2' for i in range(100))
+    parts = ''.join(f'<strong>Part {i+1}</strong><p>P{i:03}</p><p>__________</p><span class="afterquestion"></span>'
+                    for i in range(58))
+    prose = ' '.join(f'W{i:03}' for i in range(900))
+    options = ''.join(f'<li>L{i:03}</li>' for i in range(90))
+    data = worksheet(*[{'html': html, 'pageBreak': True, 'lines': 6, 'key': PRIVATE} for html in [
+        table, f'<pre><code>{code}</code></pre>', f'<div class="question">{parts}</div>',
+        f'<p>{prose}</p>', f'<div role="radiogroup"><ol start="3" type="A">{options}</ol></div>']])
+    data['questions'][2].update(parts=[1] * 58, points=58, lines=20, space='grid')
+    data['questions'][1]['key'] = '\n'.join(f'K{i:03}' for i in range(106))
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    outputs = project(data)
+    details = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const pages = await renderPages(document, [sheet], location.origin);
+        const all = selector => [...document.querySelectorAll(selector)];
+        return {pages, scores:all('.sheet-points').length, grids:all('main').map(m=>m.querySelectorAll('.grid').length),
+            spaces:all('.sheet-space').length, code:all('pre').map(el=>el.textContent).join(''),
+            lists:all('ol').map(el=>[el.start,el.children.length]),
+            valid:all('main').every(m=>m.scrollHeight<=m.clientHeight+1 && m.scrollWidth<=m.clientWidth+1),
+            rows:all('table').map(el=>[el.rows[0].textContent, el.rows[1].cells[0].rowSpan,el.rows.length-1])};
+    }""", outputs['print'])
+    assert details['pages'] >= 10 and details['scores'] == 5 and details['valid']
+    assert details['spaces'] == 44 and [n for n in details['grids'] if n] == [20]
+    assert details['code'] == code
+    assert all(title == 'HEADMARKVALUE' and span == 2 and count % 2 == 0 for title, span, count in details['rows'])
+    expected = 3
+    for start, size in details['lists']:
+        assert start == expected
+        expected += size
+    assert expected == 93
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf).decode()
+    assert printed.count('\f') == details['pages'] and PRIVATE not in printed
+    assert printed.count('HEADMARK') == len(details['rows']) and printed.count('INTRO_MARK') == 1
+    for prefix, count in [('R', 100), ('C', 100), ('P', 58), ('W', 900), ('L', 90)]:
+        assert re.findall(prefix + r'\d{3}', printed) == [f'{prefix}{i:03}' for i in range(count)]
+    with word_archive(page, outputs['docx']) as archive:
+        doc = archive.read('word/document.xml')
+        assert PRIVATE.encode() not in doc and doc.count(b'Work for question ') == 5
+        assert doc.count(b'<w:pageBreakBefore') == 4 and b'    C099' in doc
+    page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        return renderPages(document, [sheet], location.origin, {key:true});
+    }""", outputs['key'])
+    answers = page.locator('.sheet-answer').all_text_contents()
+    assert re.findall(r'K\d{3}', ''.join(answers)) == [f'K{i:03}' for i in range(106)]
+    assert page.locator('.sheet-page:not(.key)').count() == 0
+    unsafe = project(worksheet({'html': '<table><tr><td>' + 'X<br>' * 90 + '</td></tr></table>'}))
+    message = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        try { await renderPages(document, [sheet], location.origin); } catch(error) { return error.message; }
+    }""", unsafe['print'])
+    assert 'Question 1' in message and 'too tall' in message
+
+
+def assert_private_editor(page):
+    page.set_content('<link rel="stylesheet" href="/course/stemworksheet.css">'
+                     '<section id="studio-worksheet"><details open><summary>Teacher key</summary>' +
+                     PRIVATE + '</details></section>')
+    assert PRIVATE in page.locator('body').inner_text()
+    pdf = page.pdf(prefer_css_page_size=True)
+    text = subprocess.check_output(['pdftotext', '-', '-'], input=pdf)
+    assert PRIVATE.encode() not in text + pdf and b'Print student sheet' in text
 
 
 def main():
@@ -483,6 +560,10 @@ def main():
         print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
+        assert_pagination(page)
+        print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
+        assert_private_editor(page)
+        print('Passed private editor print shortcut check')
         assert_draft_description(page)
         print('Passed draft description reset after hiding answer labels')
         browser.close()

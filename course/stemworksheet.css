@@ -112,6 +112,18 @@
 #studio-sheet-viewport .ws-paper { position: relative; overflow: hidden; margin: auto; }
 #studio-sheet-viewport iframe { display: block; width: 816px; height: 1056px; max-width: none; border: 0; transform-origin: 0 0; }
 #studio-worksheet .ws-pages { justify-content: center; margin-top: .6rem; font-size: .9rem; }
+/* The editor can contain an expanded teacher key. A browser print shortcut
+   here must not produce an accidental handout of the private workspace. */
+@media print {
+    body:has(#studio-worksheet:not([hidden])) > * { display: none !important; }
+    body:has(#studio-worksheet:not([hidden]))::before {
+        content: "This is a private worksheet editor. Choose Print student sheet / PDF in Studio for a student copy.";
+        display: block;
+        padding: 1in;
+        font: 14pt/1.5 sans-serif;
+        color: #111;
+    }
+}
 @media (max-width: 810px) {
     #studio-worksheet .ws-desk { grid-template-columns: minmax(0, 1fr); }
     #studio-sheet-preview { position: static; grid-row: 1; }
