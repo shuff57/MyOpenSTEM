@@ -142,6 +142,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             throw new WorksheetFigureWarning('Check the pictures in the student preview before exporting.');
         }
         const body = {worksheet: sheet, output: format, version: which};
+        if (format === 'vershion') body.reviewPictureChoices = true;
         requireSize(body);
         if (figureTools && format !== 'key') await checkWorksheetFigures(figureTools, sheet, which, format === 'json', imageUses);
         const {worksheet} = await api('checkWorksheet', body);
@@ -602,7 +603,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=21');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=22');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel, message => window.confirm(message));
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

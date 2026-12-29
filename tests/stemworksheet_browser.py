@@ -30,7 +30,9 @@ $data = json_decode(base64_decode('%s'), true, 512, JSON_THROW_ON_ERROR);
 try {
     $sheet = isset($data['format']) ? vershionWorksheet($data) : stemStudioValidateWorksheet($data);
     $result = [];
-    foreach (['print', 'docx', 'vershion', 'key'] as $format) $result[$format] = stemWorksheetOutput($sheet, $format, 0);
+    foreach (['print', 'docx', 'vershion', 'key'] as $format) {
+        $result[$format] = stemWorksheetCheck($sheet, ['output' => $format, 'reviewPictureChoices' => %s]);
+    }
     echo json_encode($result, JSON_THROW_ON_ERROR);
 } catch (InvalidArgumentException $ex) {
     echo json_encode(['error' => $ex->getMessage()]);
@@ -38,9 +40,10 @@ try {
 """
 
 
-def project(data):
+def project(data, *, review_pictures=True):
     encoded = base64.b64encode(json.dumps(data).encode()).decode()
-    output = subprocess.check_output([os.getenv('PHP_BIN', 'php')], cwd=ROOT, input=(PHP % encoded).encode())
+    script = PHP % (encoded, json.dumps(review_pictures))
+    output = subprocess.check_output([os.getenv('PHP_BIN', 'php')], cwd=ROOT, input=script.encode())
     return json.loads(output)
 
 
@@ -339,22 +342,30 @@ def assert_exchange(page):
     choice = '<div role="group"><ol type="A"><li>A|B</li><li>C|D</li></ol></div>'
     # A bare caption in a legacy key can itself be a translated separator.
     # Do not silently confirm a selection or move both images to one stem.
-    for caption in ('ou', 'oder', 'BB'):
+    for caption in ('or', 'ou', 'oder', 'BB'):
         legacy = project(worksheet(legacy_picture_choice(caption)))['vershion']
         assert 'pictures verSHion cannot keep' in exchange(page, legacy)['error']
     # Explicit picture markers and structured selections need no inference.
     for caption in ('BB', 'or', 'ou'):
         row = legacy_picture_choice(caption)
-        for verified in ({'key': row['key'].replace('B: ', 'B: [Figure] ')}, {'choiceSets': [['ABC']]}):
+        for verified in ({'key': row['key'].replace('B: ', 'B: [Figure] ')},
+                         {'key': row['key'].replace('\nC:', ' [Figure]\nC:')}, {'choiceSets': [['ABC']]}):
             legacy = project(worksheet({**row, **verified}))['vershion']
             assert 'file' in exchange(page, legacy)
     # Keep each choice separate when the teacher confirms the pictured
     # choices, or when the middle line is a mathematical expression.
     bars = {'html': choice.replace('</ol>', '<li>AA</li></ol>'), 'key': 'A|B\nC|D\nAA'}
-    for row in (legacy_picture_choice(), bars):
+    for row in (legacy_picture_choice(), legacy_picture_choice('or'), legacy_picture_choice('ou'), bars):
+        forms = project(worksheet(row))
+        if 'B: or' in row['key']:
+            older = project(worksheet(row), review_pictures=False)
+            assert older['vershion']['questions'][0]['key'] == forms['key']['questions'][0]['key'] == 'Teacher review'
+            assert forms['vershion']['questions'][0]['key'] == row['key']
+        for kind in ('print', 'docx'):
+            assert 'key' not in forms[kind]['questions'][0] and 'choiceSets' not in forms[kind]['questions'][0]
         if row is not bars:
             page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
-        output = exchange(page, project(worksheet(row))['vershion'], interactive=True)
+        output = exchange(page, forms['vershion'], interactive=True)
         assert 'file' in output, output.get('error')
         item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
         assert item['type'] == 'multiple-choice' and item['allowMultiple']

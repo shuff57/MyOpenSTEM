@@ -37,13 +37,15 @@ function choiceRecord(group, key, id, write, sets, reviewPictures) {
         const literal = labels.indexOf(normalized(row));
         const index = match ? match[1].charCodeAt(0) - 65 : literal;
         const pictured = match && options[index]?.querySelector('img');
-        const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));
+        const label = match?.[2] ?? row;
+        const caption = pictured ? label.replace(/\[Figure(?::[^\]]*)?\]/g, '') : label;
+        const value = normalized(caption);
         // Old keys omit the locale. A word between selections might be
         // a translated separator, even with a letter. The option can have
         // a picture while the old key names only its caption.
         if (!sets && position > 0 && position < rows.length - 1) {
             if (!pictured && !simpleMath.test(value)) return null;
-            if (pictured && value && !/^\[Figure(?::[^\]]*)?\](?:\s|$)/.test(match[2])) captions.push(match[1]);
+            if (pictured && value && label === caption) captions.push(match[1]);
         }
         if (multiple && !sets && match && literal >= 0) {
             if (hasPictures || labels[index] === normalized(match[2]) || labels.lastIndexOf(normalized(row)) !== literal) return null;

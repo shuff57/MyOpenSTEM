@@ -477,7 +477,7 @@ def check_choice_edit(page, out):
 
 def check_picture_key(page, out):
     from stemworksheet_browser import legacy_picture_choice, worksheet
-    original = legacy_picture_choice('ou')
+    original = legacy_picture_choice('or')
     file = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': worksheet(original)}
     page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
     request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files({
@@ -506,9 +506,13 @@ def check_picture_key(page, out):
     assert 'OK means yes' in prompts[0] and 'Cancel means no or unsure' in prompts[0]
     path = out / 'captions.parrot.json'
     download(page, 'vershion', path)
+    # A decision on the same worksheet must never carry into another file.
+    expect(export).to_be_enabled()
+    export.press('Enter')
+    expect(page.locator('#studio-message')).to_contain_text('Export canceled. Check Question 1, pictured choice B')
     page.remove_listener('dialog', decide)
     page.remove_listener('download', downloads.append)
-    assert len(downloads) == 1 and prompts == [prompts[0]] * 2
+    assert len(downloads) == 1 and prompts == [prompts[0]] * 3
     exported, = json.loads(path.read_bytes())['questionBanks'][0]['record']['bank']['questions']
     assert exported['allowMultiple'] and len(exported['choices']) == 3
     assert all(c['correct'] for c in exported['choices'])

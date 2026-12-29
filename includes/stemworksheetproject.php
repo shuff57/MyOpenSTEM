@@ -222,17 +222,28 @@ function stemWorksheetKeySections(string $key, string $heading, int $count): arr
 
 // An older snapshot could encode an alternative separator as a selected
 // option. Preserve each unambiguous part and leave the editable key intact.
-function stemWorksheetTeacherKey(array $form): string {
+function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): string {
     $key = $form['key'];
     $pad = STEM_WORKSHEET_KEY_SPACE . '*';
-    $ambiguous = '/\n' . $pad . '[A-Z]:' . $pad . '(?:or|' . preg_quote(_('or'), '/') . ')' . $pad . '\n/iu';
-    if (!str_contains($form['html'], 'role="group"') || !preg_match($ambiguous, $key)) return $key;
+    $ambiguous = '/\n' . $pad . '([A-Z]):' . $pad . '(?:or|' . preg_quote(_('or'), '/') . ')' . $pad . '(?=\n)/iu';
+    if (!str_contains($form['html'], 'role="group"') || !preg_match_all($ambiguous, $key, $matches)) return $key;
 
     // A written answer can contain those same lines. Associate only real
     // select-all lists with the part headings or native end markers.
     $label = str_replace('%d', '([1-9]\d*)', preg_quote(_('Part %d'), '/'));
     $heading = '(?:' . $label . '|Part ([1-9]\d*))';
     $xp = new DOMXPath(stemWorksheetDom($form['html']));
+    // Only a teacher exporter with a confirmation step can resolve a
+    // caption that looks like a separator. It must check every letter
+    // and caption against a single top-level list before asking.
+    if ($reviewPictures && count($form['parts']) <= 1 &&
+        $xp->query('//*[@role="group" or @role="radiogroup"]')->length === 1) {
+        $pictured = [];
+        foreach ($xp->query('//*[@role="group"]/*[self::ol or self::ul]/li') as $i => $option) {
+            if ($option->getElementsByTagName('img')->length) $pictured[] = chr(65 + $i);
+        }
+        if (!array_diff($matches[1], $pictured)) return $key;
+    }
     $select = [];
     $part = 0;
     foreach ($xp->query('//*[@role="group"][ol or ul] | //*[@class="afterquestion"] | ' .
@@ -256,7 +267,7 @@ function stemWorksheetTeacherKey(array $form): string {
 
 // A fresh allowlist, not a clone of the teacher record. No internal description,
 // question ID, code, source, unselected version, rubric or key goes to students.
-function stemWorksheetOutput(array $sheet, string $output, int $version): array {
+function stemWorksheetOutput(array $sheet, string $output, int $version, bool $reviewPictures = false): array {
     if ($version < 0 || $version >= $sheet['versionCount']) throw new InvalidArgumentException(_('Choose a valid worksheet version.'));
     $key = $output === 'key' || $output === 'vershion';
     $out = ['title' => $sheet['title'], 'directions' => $sheet['directions'], 'directionsHtml' => $sheet['directionsHtml'],
@@ -276,7 +287,7 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
             'html' => $form['html'], 'context' => $form['context']];
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
-        if ($key) $item['key'] = stemWorksheetTeacherKey($form);
+        if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);
         if ($output === 'vershion') {
             if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
             $item['id'] = $question['id'];
@@ -344,5 +355,5 @@ function stemWorksheetCheck(array $worksheet, array $body): array {
     if (!in_array($output, ['print', 'docx', 'key', 'vershion'], true) || !is_int($body['version'] ?? 0)) {
         throw new InvalidArgumentException(_('Choose a valid worksheet output.'));
     }
-    return stemWorksheetOutput($worksheet, $output, $body['version'] ?? 0);
+    return stemWorksheetOutput($worksheet, $output, $body['version'] ?? 0, ($body['reviewPictureChoices'] ?? false) === true);
 }
