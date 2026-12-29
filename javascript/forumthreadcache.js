@@ -24,11 +24,13 @@ var ForumThreadCache = (function() {
 	}
 
 	function load() {
+		// Direct links can open before any listing has provided a thread order.
 		try {
 			var raw = localStorage.getItem(KEY);
-			return raw ? JSON.parse(raw) : null;
+			var data = raw ? JSON.parse(raw) : [];
+			return Array.isArray(data) ? data : [];
 		} catch (e) {
-			return null;
+			return [];
 		}
 	}
 	function save(data) {
@@ -52,10 +54,6 @@ var ForumThreadCache = (function() {
 	function seed(ctx) {
 		var data = load();
 		// clear outdated records
-		if (!data) {
-			data = [];
-		}
-
 		let found = false;
 		const now = Date.now();
      	const maxAge = 24 * 60 * 60 * 1000;
@@ -77,15 +75,6 @@ var ForumThreadCache = (function() {
 				timestamp: now});
 			data[data.length-1].pages[ctx.page] = ctx.ids;
 		}
-		/*
-		if (!sameContext(data, ctx)) {
-			data = {type: ctx.type, scopeid: ctx.scopeid, grp: ctx.grp, tagfilter: ctx.tagfilter,
-				threadsperpage: ctx.threadsperpage || null, numpages: ctx.numpages || null, pages: {}};
-		} else if (ctx.numpages) {
-			data.numpages = ctx.numpages;
-		}
-		data.pages[ctx.page] = ctx.ids;
-		*/
 		save(data);
 	}
 
@@ -168,7 +157,6 @@ var ForumThreadCache = (function() {
 	//if the cache doesn't cover this context/page/thread.
 	function currentPageIds(ctx) {
 		var data = load();
-		//if (!sameContext(data, ctx) || !data.pages[ctx.page]) { return null; }
 		for (let i=0; i < data.length; i++) {
 			if (sameContext(data[i],ctx) && data[i].pages[ctx.page]) {
 				var ids = data[i].pages[ctx.page];
@@ -177,6 +165,7 @@ var ForumThreadCache = (function() {
 				return {data: data[i], ids: ids, idx: idx};
 			}
 		}
+		return null;
 	}
 
 	//Called by posts.php on load to populate the #prevth/#nextth links

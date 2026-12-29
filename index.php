@@ -76,7 +76,7 @@ $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>\n";
 if ($showpostsgadget) {
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=122926\"></script>\n";
 }
 if ($myrights>15) {
 	$placeinhead .= '<script type="text/javascript">$(function() {
