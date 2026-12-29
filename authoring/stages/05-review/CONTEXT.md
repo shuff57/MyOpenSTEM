@@ -41,10 +41,16 @@ python3 authoring/tools/review_stack.py --port "$UNUSED_LOCAL_PORT" "$W" "$W2"
 ```
 
 The second command prints a loopback address, the reviewer password file location and a
-container ID. Use a unique unprivileged port. The stack has an internal network and no
-shared database. Only the review app has a loopback port. Enter closes the stack and
-discards all database edits. Record any decisions privately and edit the native files
-before closing. Close the review immediately if any source or authorization changes.
+container ID. Use a unique unprivileged port. Only the app has a loopback port. Enter
+closes the stack and discards all database edits. Keep a private record of teacher
+decisions as you go. An interactive review checks the signed evidence every three seconds
+and closes on a hold. Close it immediately if you learn of a change first.
+
+The launcher creates a fresh database with an anonymous data volume on a private
+network. Refresh checks the exact database container, volume, network, host and
+address before writing. Never attach another service or point the tools at a shared
+stack. A stack from an earlier launcher without a pinned database cannot be refreshed.
+Save the teacher's decisions privately and start a new disposable review.
 
 To refresh an open review after a question edit, supply the complete original directory
 list in a second terminal. Set `APP` to the printed container ID.
@@ -63,6 +69,7 @@ unaffected directories can still be opened on their own in a fresh stack.
 
 Every refresh checks all inputs, runs offline scoring and draft roundtrips, then checks
 the evidence and all named files again before committing a single local transaction.
-Teacher-edited questions stay in place and appear in `keptYourEdits`. Review the
-differences manually. A database edit never changes the draft pack. A successful
+Teacher-edited questions stay in place and appear in `keptYourEdits`. A teacher
+removal or a changed block structure stops the refresh and preserves the prior order.
+Review the differences manually. A database edit never changes the draft pack. A successful
 transaction establishes neither correctness nor independent review.

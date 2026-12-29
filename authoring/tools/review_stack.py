@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import select
 import signal
 import subprocess
 import sys
@@ -56,12 +57,14 @@ def disposable(identity, port=None):
 
         password = secrets.token_hex(24)
         db = start('db', db_image, dict(MYSQL_DATABASE='imathas', MYSQL_USER='imathas', MYSQL_PASSWORD=password,
-                                        MYSQL_ROOT_PASSWORD=secrets.token_hex(24)), '--network-alias', 'db')
+                                        MYSQL_ROOT_PASSWORD=secrets.token_hex(24)), '--network-alias', 'db',
+                   '--hostname', net + '-db')
         base = 'http://127.0.0.1' + (f':{port}' if port else '')
         publish = ['-p', f'127.0.0.1:{port}:80'] if port else []
         app = start('app', image, dict(IMATHAS_URL=base, IMATHAS_DB_PASSWORD=password,
                                        IMATHAS_FILE_PRESECRET=secrets.token_hex(24),
-                                       IMATHAS_FILE_SIGSECRET=secrets.token_hex(24)), *publish)
+                                       IMATHAS_FILE_SIGSECRET=secrets.token_hex(24)),
+                    '--label', seed_review.DATABASE_LABEL + '=' + db, *publish)
         seed_review.target('podman', app, identity)
         stable = 0
         # MySQL starts a temporary instance before its initialization completes.
@@ -81,6 +84,15 @@ def disposable(identity, port=None):
         yield app, db
 
 
+def interactive_review(works):
+    """Only keep the local app available while its original reader evidence still matches."""
+    print('Press Enter to discard this review. A change of clearance also closes it.', flush=True)
+    while not select.select([sys.stdin], [], [], 3)[0]:
+        for work in works:
+            preflight.require(preflight.workspace(work, 'plan'), 'missing active review binding')
+    sys.stdin.readline()
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -97,8 +109,7 @@ def main():
             print(f'Private teacher review at http://127.0.0.1:{args.port}/')
             print('Log in as reviewer. The private password file is', seed_review.password_path(works, identity))
             print('Use the same complete workspace list to reseed. REVIEW_APP=' + app)
-            print('Close this review immediately on any change of clearance.')
-            input('Press Enter to remove this disposable stack and all edits made inside it. ')
+            interactive_review(works)
 
 
 if __name__ == '__main__':

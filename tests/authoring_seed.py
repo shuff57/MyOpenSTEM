@@ -42,6 +42,14 @@ class LocalSeedTest(GateFixture):
         for works in ([example, trial], [trial, example]):
             self.assertEqual(seed_review.document_order(works), {'10.1-ex01': 0, '10.1-tin02': 1})
 
+    def test_interactive_review_ends_on_clearance_change(self):
+        work = self.selected('10.1:problems')
+        self.cleared.clear()
+        self.publish_fixture()
+        with patch('review_stack.select.select', return_value=([], [], [])):
+            with self.assertRaisesRegex(preflight.Hold, 'no explicit'):
+                review_stack.interactive_review([work])
+
     def test_safeguards(self):
         with self.assertRaisesRegex(preflight.Hold, 'REVIEW_APP'):
             seed_review.target('podman', '', 'abc')
@@ -60,12 +68,29 @@ class LocalSeedTest(GateFixture):
             with patch('seed_review.subprocess.check_output', side_effect=[ident, *values]):
                 with self.assertRaisesRegex(preflight.Hold, expected):
                     seed_review.target('podman', 'demo', 'abc')
-        with patch('seed_review.subprocess.check_output',
-                   side_effect=[ident, 'abc', '{}', '{"internal":{}}', 'true']) as inspect:
-            self.assertEqual(seed_review.target('podman', 'demo', 'abc'), ident)
+        net = 'stem-review-' + '1' * 24
+        db = 'b' * 64
+        peer = net + '-db'
+        dbnet = json.dumps({net: {'Aliases': ['db'], 'IPAddress': '10.89.10.2'}})
+        valid = [ident, 'abc', '{}', json.dumps({net: {}}), 'true', net + '-app', db, f'{peer} {peer} abc',
+                 dbnet, '{"3306/tcp":null}', 'volume:/var/lib/mysql:' + '3' * 64, 'true',
+                 ident + '\n' + db, db, '10.89.10.2']
+        for index, replacement, expected in [
+                (6, '', 'pinned'), (7, f'{peer} {peer} foreign', 'revision'),
+                (8, '{"other":{}}', 'isolated'), (9, '{"3306/tcp":[{}]}', 'publish'),
+                (10, 'bind:/var/lib/mysql:', 'anonymous'), (11, 'false', 'anonymous'),
+                (12, ident + '\n' + db + '\nthird', 'shared'), (13, db + '\nother', 'shared'),
+                (14, '10.89.10.3', 'different database')]:
+            values = valid.copy()
+            values[index] = replacement
+            with self.subTest(index=index), patch('seed_review.subprocess.check_output', side_effect=values):
+                with self.assertRaisesRegex(preflight.Hold, expected):
+                    seed_review.target('podman', 'demo', 'abc')
+        with patch('seed_review.subprocess.check_output', side_effect=valid) as inspect:
+            self.assertEqual(seed_review.target('podman', 'demo', 'abc'), (ident, '10.89.10.2', peer))
             self.assertEqual(inspect.call_args_list[0].args[0][-1], 'demo')
-            for call in inspect.call_args_list[1:-1]:
-                self.assertEqual(call.args[0][-1], ident)
+            for call in inspect.call_args_list[1:]:
+                self.assertNotIn('demo', call.args[0])
                 self.assertEqual(call.args[0][1], '--remote=false')
 
     def launch(self, identity):
@@ -164,6 +189,15 @@ class LocalSeedTest(GateFixture):
             self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description='Updated locally 10.1-ex01'"), '1')
             self.assertEqual(self.query('SELECT itemorder FROM imas_assessments' + assignment), edited_order)
             self.assertEqual(self.query('SELECT ptsposs=27 AND showhints=0 FROM imas_assessments' + assignment), '1')
+
+            # Removing an existing item is a teacher decision, not a new draft to add.
+            reduced = edited_order.split(',')[0]
+            self.query(f"UPDATE imas_assessments SET itemorder='{reduced}'" + assignment)
+            rejected = self.invoke('sh', TOOLS / 'seed.sh', work)
+            self.assertIn('HOLD', rejected.stderr)
+            self.assertEqual(self.query('SELECT itemorder FROM imas_assessments' + assignment), reduced)
+            self.assertEqual(self.query('SELECT ptsposs FROM imas_assessments' + assignment), '27')
+            self.query(f"UPDATE imas_assessments SET itemorder='{edited_order}'" + assignment)
 
             # Simulate evidence revocation after all INSERT/UPDATE statements but before COMMIT.
             path = work / 'q/R-01.q'

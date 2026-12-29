@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 import hashlib
 import io
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ else:
 
 TOOLS = Path(__file__).resolve().parent
 LABEL = 'org.myopenstem.review'
+DATABASE_LABEL = LABEL + '.database'
 
 
 def local_only():
@@ -29,14 +31,17 @@ def local_only():
 
 
 def target(engine, app, identity):
-    """Select an explicitly labeled, revision-specific container on a private internal network."""
+    """Identify both members of the disposable stack before any SQL connection."""
     preflight.require(app and re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', app), 'set REVIEW_APP to an isolated local app')
     local_only()
     preflight.require(engine == 'podman', 'managed seeds require local Podman')
     # Never request the container environment or its credentials.
-    def inspect(fmt):
-        return subprocess.check_output([engine, '--remote=false', 'inspect', '--type', 'container', '--format', fmt, app],
-                                       text=True, stderr=subprocess.DEVNULL).strip()
+    def output(*args):
+        return subprocess.check_output([engine, '--remote=false', *args], text=True,
+                                       stderr=subprocess.DEVNULL, timeout=30).strip()
+
+    def inspect(fmt, container=None):
+        return output('inspect', '--type', 'container', '--format', fmt, container or app)
     # Resolve names once. Retargeting a name cannot redirect staged files.
     app = inspect('{{.ID}}')
     preflight.require(preflight.HASH.fullmatch(app), 'need an immutable local container ID')
@@ -49,16 +54,42 @@ def target(engine, app, identity):
     preflight.require(len(networks) == 1, 'use one isolated internal review network')
     name = next(iter(networks))
     preflight.require(re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', name), 'invalid review network')
-    internal = subprocess.check_output([engine, '--remote=false', 'network', 'inspect', '--format', '{{.Internal}}', name],
-                                       text=True, stderr=subprocess.DEVNULL).strip()
+    internal = output('network', 'inspect', '--format', '{{.Internal}}', name)
     preflight.require(internal == 'true', 'review network must be internal')
-    return app
+    preflight.require(re.fullmatch(r'stem-review-[a-f0-9]{24}', name) and inspect('{{.Name}}') == name + '-app',
+                      'use the disposable review launcher')
+    db = inspect('{{index .Config.Labels "' + DATABASE_LABEL + '"}}')
+    preflight.require(preflight.HASH.fullmatch(db) and db != app, 'missing pinned review database')
+    hostname = name + '-db'
+    peer = inspect('{{.Name}} {{.Config.Hostname}} {{index .Config.Labels "' + LABEL + '"}}', db)
+    preflight.require(peer == f'{hostname} {hostname} {identity}', 'wrong disposable database or revision')
+    dbnet = json.loads(inspect('{{json .NetworkSettings.Networks}}', db)) or {}
+    preflight.require(set(dbnet) == {name} and 'db' in (dbnet[name].get('Aliases') or []),
+                      'database must be isolated on the review network')
+    address = ipaddress.IPv4Address(dbnet[name].get('IPAddress', ''))
+    preflight.require(address.is_private and not address.is_loopback and not address.is_unspecified,
+                      'database must have a private network address')
+    preflight.require(not any((json.loads(inspect('{{json .NetworkSettings.Ports}}', db)) or {}).values()),
+                      'review database cannot publish ports')
+    mounts = inspect('{{range .Mounts}}{{.Type}}:{{.Destination}}:{{.Name}} {{end}}', db)
+    volume = mounts.split(':')[-1]
+    preflight.require(re.fullmatch(r'volume:/var/lib/mysql:[a-f0-9]{64}', mounts) and
+                      output('volume', 'inspect', '--format', '{{.Anonymous}}', volume) == 'true',
+                      'review database requires its own anonymous data volume')
+    for resource, ids in [('network=' + name, {app, db}), ('volume=' + volume, {db})]:
+        actual = output('ps', '--all', '--no-trunc', '--filter', resource, '--format', '{{.ID}}')
+        preflight.require(set(actual.split()) == ids, 'review network or database volume is shared')
+    dns = output('exec', '--user', 'www-data', app, 'php', '-r', 'echo gethostbyname("db");')
+    preflight.require(dns == str(address), 'review app resolves a different database')
+    return app, str(address), hostname
 
 
 def selection(works):
     """An app belongs to one immutable set of signed revisions, independent of argument order."""
     works = sorted(Path(w).resolve(strict=True) for w in works)
     preflight.require(works and len(set(works)) == len(works), 'provide distinct managed workspaces')
+    preflight.require(len({preflight.managed_location(w) for w in works}) == 1,
+                      'review together only samples from the same book and clearance root')
     identities, seen, chapters, settings = [], set(), {}, None
     for work in works:
         identity = preflight.workspace(work, 'seed')
@@ -138,7 +169,7 @@ def seed(*workspaces, app=None):
     works, identity, settings = selection(workspaces)
     engine = os.environ.get('ENGINE', 'podman')
     app = app or os.environ.get('REVIEW_APP', '')
-    app = target(engine, app, identity)
+    app, address, hostname = target(engine, app, identity)
 
     def receipts():
         return [preflight.receipt(w, 'seed') for w in works]
@@ -163,6 +194,8 @@ def seed(*workspaces, app=None):
             previous = state['rows']
         payload, receipt = stage_inputs(works, settings, identity, previous)
         preflight.require(receipts() == before, 'inputs changed before local review')
+        preflight.require(target(engine, app, identity) == (app, address, hostname),
+                          'review database changed while checking the sample')
         pw = password_path(works, identity)
         if not pw.exists():
             with pw.open('x', encoding='utf-8') as stream:
@@ -177,6 +210,8 @@ def seed(*workspaces, app=None):
                            input=payload, check=True)
             with subprocess.Popen([*command, '-e', 'STEM_PREFLIGHT_INPUT=' + receipt,
                                    '-e', 'STEM_REVIEW_BINDING=' + identity,
+                                   '-e', 'STEM_REVIEW_DB_ADDRESS=' + address,
+                                   '-e', 'STEM_REVIEW_DB_HOSTNAME=' + hostname,
                                    app, 'php', directory + '/tools/seed.php', directory + '/work'],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
                 try:

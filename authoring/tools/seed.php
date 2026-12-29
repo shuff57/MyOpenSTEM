@@ -18,7 +18,24 @@ if ($managed && (!in_array(parse_url((string)getenv('IMATHAS_URL'), PHP_URL_HOST
 $questions = seedQuestions($work);
 if (!$questions) throw new RuntimeException('No questions to seed');
 chdir('/var/www/html');
-require '/var/www/html/config.php';
+if ($managed) {
+    // Do not bootstrap an arbitrary application's configured data source. The
+    // host verified this private DB container, network, data volume and address.
+    $address = (string)getenv('STEM_REVIEW_DB_ADDRESS');
+    $hostname = (string)getenv('STEM_REVIEW_DB_HOSTNAME');
+    if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+            || !preg_match('/^stem-review-[0-9a-f]{24}-db$/D', $hostname)
+            || gethostbyname('db') !== $address) {
+        throw new RuntimeException('HOLD: isolated database address mismatch');
+    }
+    $DBH = new PDO("mysql:host=$address;dbname=imathas;charset=utf8mb4", 'imathas',
+        getenv('IMATHAS_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    if ($DBH->query('SELECT @@hostname')->fetchColumn() !== $hostname) {
+        throw new RuntimeException('HOLD: unexpected review database identity');
+    }
+} else {
+    require '/var/www/html/config.php';
+}
 ini_set('display_errors', 'stderr');
 require_once '/var/www/html/includes/gbmode.php';
 $DBH->exec("SET SESSION sql_mode=''");
@@ -39,7 +56,7 @@ function ins(string $table, array $row): int {
 
 // A partial rerun must never make an earlier assignment or question invisible.
 // Preserve a teacher's ordering. An edited block structure needs manual review.
-function reviewOrder(array $wanted, $previous): array {
+function reviewOrder(array $wanted, $previous, array $existing): array {
     if (!is_array($previous)) {
         throw new RuntimeException('HOLD: invalid or edited review order');
     }
@@ -52,6 +69,9 @@ function reviewOrder(array $wanted, $previous): array {
     }
     if (array_diff($old, $wanted) || count($old) !== count(array_unique($old))) {
         throw new RuntimeException('HOLD: would hide an existing review item, supply the complete set or start a fresh stack');
+    }
+    if (array_diff($existing, $old)) {
+        throw new RuntimeException('HOLD: cannot restore an item removed by a teacher');
     }
     if ($old === array_values(array_intersect($wanted, $old))) {
         return $wanted;
@@ -93,7 +113,7 @@ if (!$cid) {
         'jsondata' => '', 'level' => '', 'UIver' => 2]);
     ins('imas_teachers', ['userid' => $owner, 'courseid' => $cid]);
     ins('imas_gbscheme', ['courseid' => $cid, 'useweights' => 0, 'orderby' => 0, 'defgbmode' => gbmodeDefault(), 'usersort' => 0]);
-} elseif ($managed && one('SELECT available FROM imas_courses WHERE id=?', [$cid])) {
+} elseif ($managed && one('SELECT available FROM imas_courses WHERE id=? FOR UPDATE', [$cid])) {
     throw new RuntimeException('HOLD: existing course is not private');
 }
 
@@ -114,7 +134,7 @@ foreach (seedManifest($work) as $id => $row) {
     }
 }
 
-$sets = $kept = $helps = [];
+$sets = $kept = $helps = $existingQuestions = [];
 $previous = $book['text_gate']['previous'] ?? [];
 $digests = [];
 foreach ($questions as $id => $q) {
@@ -126,6 +146,10 @@ foreach ($questions as $id => $q) {
     $row = ['description' => $q['TITLE'], 'qtype' => $q['TYPE'], 'control' => $q['CONTROL'], 'qtext' => $q['QTEXT'],
         'solution' => $q['SOLUTION'], 'solutionopts' => $q['solutionopts'], 'extref' => $q['extref']];
     $qsid = (int)one('SELECT id FROM imas_questionset WHERE uniqueid=?', [seedUid($book, $id)]);
+    if ($managed && !$qsid && isset($previous[$id])) {
+        throw new RuntimeException('HOLD: cannot restore a deleted question');
+    }
+    if ($managed && $qsid) $existingQuestions[$qsid] = true;
     $changed = $managed && $qsid && !hash_equals((string)($previous[$id] ?? ''), reviewRowDigest($qsid));
     $keep = $qsid && ($changed || one('SELECT lastmoddate>adddate FROM imas_questionset WHERE id=?', [$qsid]));
     if ($keep) {
@@ -159,9 +183,10 @@ foreach ($questions as $id => $q) {
 }
 ksort($sets, SORT_NATURAL);
 
-$items = [];
+$items = $existingItems = [];
 foreach ($sets as $name => $qsids) {
     $aid = (int)one('SELECT id FROM imas_assessments WHERE courseid=? AND name=?', [$cid, $name]);
+    $existing = $aid !== 0;
     if (!$aid) {
         $aid = ins('imas_assessments', ['name' => $name, 'courseid' => $cid, 'summary' => '', 'intro' => '', 'startdate' => 0,
             'enddate' => 2000000000, 'reviewdate' => 2000000000, 'avail' => 1, 'ver' => 2, 'displaymethod' => 'skip',
@@ -173,26 +198,37 @@ foreach ($sets as $name => $qsids) {
             'reqscorejson' => '', 'drilljson' => '', 'ptsposs' => 0]);
         ins('imas_items', ['courseid' => $cid, 'itemtype' => 'Assessment', 'typeid' => $aid]);
     }
-    $order = [];
+    $order = $existingMembers = [];
     foreach ($qsids as $qsid) {
-        $order[] = (int)one('SELECT id FROM imas_questions WHERE assessmentid=? AND questionsetid=?', [$aid, $qsid])
-            ?: ins('imas_questions', ['assessmentid' => $aid, 'questionsetid' => $qsid, 'category' => '0', 'showhints' => -1]);
+        $member = (int)one('SELECT id FROM imas_questions WHERE assessmentid=? AND questionsetid=?'
+            . ($managed ? ' FOR UPDATE' : ''), [$aid, $qsid]);
+        if ($managed && isset($existingQuestions[$qsid])) {
+            if (!$member) throw new RuntimeException('HOLD: cannot restore a removed question membership');
+            $existingMembers[] = $member;
+        }
+        $order[] = $member ?: ins('imas_questions', ['assessmentid' => $aid, 'questionsetid' => $qsid,
+            'category' => '0', 'showhints' => -1]);
     }
     $points = 10 * count($order);
     if ($managed) {
-        $saved = (string)one('SELECT itemorder FROM imas_assessments WHERE id=?', [$aid]);
+        $saved = (string)one('SELECT itemorder FROM imas_assessments WHERE id=? FOR UPDATE', [$aid]);
         $prior = $saved === '' ? [] : explode(',', $saved);
-        $order = reviewOrder($order, $prior);
-        $points = (float)one('SELECT ptsposs FROM imas_assessments WHERE id=?', [$aid])
-            + (count($order) - count($prior)) * (float)one('SELECT defpoints FROM imas_assessments WHERE id=?', [$aid]);
+        $order = reviewOrder($order, $prior, $existingMembers);
+        $points = (float)one('SELECT ptsposs FROM imas_assessments WHERE id=? FOR UPDATE', [$aid])
+            + (count($order) - count($prior)) * (float)one('SELECT defpoints FROM imas_assessments WHERE id=? FOR UPDATE', [$aid]);
     }
     $DBH->prepare('UPDATE imas_assessments SET itemorder=?, ptsposs=? WHERE id=?')
         ->execute([implode(',', $order), $points, $aid]);
-    $items[] = (int)one("SELECT id FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND typeid=?", [$cid, $aid]);
+    $item = (int)one("SELECT id FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND typeid=?"
+        . ($managed ? ' FOR UPDATE' : ''), [$cid, $aid]);
+    if ($managed && !$item) throw new RuntimeException('HOLD: missing review course item');
+    if ($existing) $existingItems[] = $item;
+    $items[] = $item;
 }
 if ($managed) {
-    $prior = unserialize((string)one('SELECT itemorder FROM imas_courses WHERE id=?', [$cid]), ['allowed_classes' => false]);
-    $items = reviewOrder($items, $prior);
+    $prior = unserialize((string)one('SELECT itemorder FROM imas_courses WHERE id=? FOR UPDATE', [$cid]),
+        ['allowed_classes' => false]);
+    $items = reviewOrder($items, $prior, $existingItems);
 }
 $DBH->prepare('UPDATE imas_courses SET itemorder=? WHERE id=?')->execute([serialize($items), $cid]);
 if ($managed) {
