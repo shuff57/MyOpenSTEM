@@ -91,7 +91,7 @@ function checkImport(string $file, array $input): array {
             'description' => $q['TITLE'], 'author' => 'MyOpenSTEM', 'ownerid' => '1', 'userights' => '0',
             'control' => $q['CONTROL'], 'qcontrol' => '', 'qtype' => $q['TYPE'], 'qtext' => $q['QTEXT'],
             'answer' => '', 'solution' => $q['SOLUTION'], 'solutionopts' => (string)$q['solutionopts'],
-            'extref' => $q['extref'], 'license' => '3', 'ancestorauthors' => '', 'otherattribution' => $book['attribution'],
+            'extref' => $q['extref'], 'license' => (string)$book['license'], 'ancestorauthors' => '', 'otherattribution' => $book['attribution'],
         ];
         if ($rows[$qid] !== $expected || $q['solutionopts'] !== ($q['SOLUTION'] === '' ? 0 : 5)) {
             throw new PackError("$id question fields did not round-trip");

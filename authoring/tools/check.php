@@ -2,7 +2,7 @@
 // Run by check.sh in a throwaway container (no web server, no database). Renders every version of each
 // question in the real engine, scores the keyed answer (must be full credit) and blank and wrong answers
 // (must be zero).
-//   php check.php <work dir> [--dump] [--blind] [ID or prefix ...]
+//   php check.php <work dir> [--dump] [--blind] [--report] [ID or prefix ...]
 // --blind writes review/blind.txt (questions without keys) and review/keys.txt for compare.py.
 if (PHP_SAPI !== 'cli') {
     exit;
@@ -20,9 +20,12 @@ $_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'] = 9;
 
 $args = array_slice($argv, 1);
 $work = rtrim((string)array_shift($args), '/');
+seedRequirePreflight($work);
 $dump = in_array('--dump', $args, true);
 $blind = in_array('--blind', $args, true);
-$only = array_values(array_diff($args, ['--dump', '--blind']));
+$report = in_array('--report', $args, true);
+$only = array_values(array_diff($args, ['--dump', '--blind', '--report']));
+$results = [];
 $manifest = seedManifest($work);
 $warnings = [];
 set_error_handler(function ($no, $msg, $file, $line) use (&$warnings) {
@@ -91,10 +94,19 @@ function inputs(string $html): array {
 
 // What a reader sees: graphs become their text alternative, so keys can be checked from text alone.
 function textView(string $html, bool $numberBoxes = false): string {
+    // A program is evidence for the student. Preserve line breaks, spaces and
+    // literal comparison operators. Don't carry UI or hidden scripts into a packet.
+    $html = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $html);
+    $code = [];
+    $html = preg_replace_callback('~<pre\b[^>]*>(.*?)</pre>~is', static function ($m) use (&$code) {
+        $key = "\x1d" . count($code) . "\x1d";
+        $code[$key] = html_entity_decode(strip_tags(preg_replace('~<br\s*/?>~i', "\n", $m[1])), ENT_QUOTES, 'UTF-8');
+        return "\n$key\n";
+    }, $html);
     $html = protectInequalities($html);
     // Calculated answer boxes include a Preview button and a screen-reader label.
     $html = preg_replace('~<button\b[^>]*\bid="pbtn\d+"[^>]*>.*?</button>\s*(?:&nbsp;)?~is', ' ', $html);
-    $html = preg_replace('~<img[^>]*alt="([^"]*)"[^>]*>~i', ' [image: $1] ', $html);
+    $html = preg_replace('~<img\b[^>]*\balt=(["\x27])(.*?)\1[^>]*>~is', ' [image: $2] ', $html);
     $html = preg_replace('~<embed\b.*?/>~is', ' [graph] ', $html);
     // Fields in tables may be presented in a different order than the graded parts.
     $html = preg_replace_callback('~<input[^>]*type="?text"?[^>]*>~i', static function ($m) use ($numberBoxes) {
@@ -103,22 +115,22 @@ function textView(string $html, bool $numberBoxes = false): string {
         }
         return ' ____ ';
     }, $html);
-    $html = preg_replace('~<textarea\b.*?</textarea>~is', ' [essay box] ', $html);
+    $html = preg_replace('~<textarea\b.*?</textarea>~is', ' [written response] ', $html);
     $html = preg_replace('~<select\b.*?</select>~is', ' [pick] ', $html);
     $html = preg_replace('~<input[^>]*type="?radio"?[^>]*>~i', ' ( ) ', $html);
     $html = preg_replace('~<input[^>]*type="?checkbox"?[^>]*>~i', ' [ ] ', $html);
     $html = preg_replace('~</t[dh]>~i', ' | ', $html);
     $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/table|/h[1-6])\b[^>]*>~i', "\n", $html);
     $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
-    return trim(preg_replace(['/[ \t]+/', '/\n\s*\n+/'], [' ', "\n"], $text));
+    return strtr(trim(preg_replace(['/[ \t]+/', '/\n\s*\n+/'], [' ', "\n"], $text)), $code);
 }
 
-function show(array $row, int $seed): array {
+function show(array $row, int $seed, bool $keys = true): array {
     global $DBH;
     $a = new AssessStandalone($DBH);
     $a->setQuestionData(1, $row);
     $a->setState(engineState($seed));
-    return [$a, $a->displayQuestion(0, ['printformat' => true, 'hideans' => true, 'includeans' => true,
+    return [$a, $a->displayQuestion(0, ['printformat' => true, 'hideans' => true, 'includeans' => $keys,
         'showallparts' => true, 'showhints' => 0])];
 }
 
@@ -177,20 +189,29 @@ function checkPracticeHelp(array $row, int $seed, int $help, array $wrong): void
 
 $letter = fn(int $i) => chr(97 + $i);
 $files = glob("$work/q/*.q");
-natsort($files);
+$positions = array_flip(array_keys($manifest));
+usort($files, static function ($a, $b) use ($positions) {
+    $x = $positions[basename($a, '.q')] ?? PHP_INT_MAX;
+    $y = $positions[basename($b, '.q')] ?? PHP_INT_MAX;
+    return ($x <=> $y) ?: strnatcmp($a, $b);
+});
+$unmatched = array_fill_keys($only, true);
 $failed = $warned = $checked = 0;
 $blindText = $keyFile = '';
 foreach ($files as $file) {
     $id = basename($file, '.q');
-    if ($only && !array_filter($only, fn($p) => str_starts_with($id, $p))) {
+    $matches = array_filter($only, fn($p) => str_starts_with($id, $p));
+    if ($only && !$matches) {
         continue;
     }
+    foreach ($matches as $prefix) unset($unmatched[$prefix]);
     $checked++;
-    $errors = $notes = $byPart = $longest = $seen = [];
+    $errors = $notes = $byPart = $longest = $seen = $tests = [];
     try {
         $q = seedParse($file, $manifest);
     } catch (RuntimeException $e) {
         echo "FAIL $id: {$e->getMessage()}\n";
+        $results[$id] = ['errors' => [$e->getMessage()], 'warnings' => [], 'tests' => []];
         $failed++;
         continue;
     }
@@ -241,7 +262,11 @@ foreach ($files as $file) {
             }
             $types = $q['TYPE'] === 'multipart' ? $q['anstypes'] : [$q['TYPE']];
             $opts = inputs($html);
-            $key = $wrong = $keyText = $blindKey = $choicesShown = $numeric = [];
+            $key = $wrong = $keyText = $blindKey = $choicesShown = $numeric = $manual = [];
+            if (!$types || array_diff($types, SEED_PART_TYPES)) {
+                $errors[] = "$at: missing or unsupported part types";
+                break 2;
+            }
             foreach ($types as $i => $type) {
                 $name = 'qn' . ($q['TYPE'] === 'multipart' ? 1000 + $i : 0);
                 if (!str_contains($html, $name)) {
@@ -250,6 +275,7 @@ foreach ($files as $file) {
                 }
                 if ($type === 'essay') {
                     $keyText[$i] = 'teacher-graded';
+                    $manual[$i] = $name;
                     continue;
                 }
                 $a = $ans[$i] ?? null;
@@ -305,8 +331,12 @@ foreach ($files as $file) {
                         }
                     }
                     $blindKey[$i] = implode(',', $picked);
-                    if (count($sel) < count($labels)) {
-                        $wrong[$i][] = [$name => array_combine(array_keys($labels), array_map('strval', array_keys($labels)))];
+                    // Invert every checkbox, so even a partial-credit scorer must award zero.
+                    $opposite = array_diff_key($labels, $sel);
+                    if ($opposite) {
+                        $wrong[$i][] = [$name => array_combine(array_keys($opposite), array_map('strval', array_keys($opposite)))];
+                    } else {
+                        $errors[] = "$at: select-all needs at least one distractor";
                     }
                 } elseif ($type === 'matching') {
                     $letters = preg_split('/\s+/', trim(strip_tags((string)$a)));
@@ -330,10 +360,24 @@ foreach ($files as $file) {
                     $keyText[$i] = implode('; ', $shown);
                     $blindKey[$i] = implode(',', $inOrder);
                     $wrong[$i][] = $rot;
+                } elseif (in_array($type, ['numfunc', 'interval', 'calcinterval', 'chemeqn'], true)) {
+                    // The engine adds AsciiMath delimiters, and renders interval U as uu.
+                    // Decode entities *after* removing markup so '<' in a relation survives.
+                    $value = trim(norm((string)$a), " \t\n\r\x60");
+                    if ($type === 'calcinterval') $value = str_replace('uu', 'U', $value);
+                    $keyText[$i] = $blindKey[$i] = $value;
+                    $key[$i] = [$name => $value];
+                    $bad = match ($type) {
+                        'numfunc' => preg_match('/[<>=]/', $value) ? $value . '+7' : "($value)+7",
+                        'chemeqn' => str_contains($value, '->') ? 'H2 + O2 -> H2O2' : 'XeF_6',
+                        default => '[765431,765432]',
+                    };
+                    $wrong[$i][] = [$name => $bad];
                 } else {
-                    $first = trim(preg_split('/\s+or\s+/', strip_tags(html_entity_decode((string)$a)))[0]);
+                    $value = html_entity_decode(strip_tags((string)$a), ENT_QUOTES, 'UTF-8');
+                    $first = trim(preg_split('/\s+(?:or|\*or\*)\s+/', $value)[0]);
                     $key[$i] = [$name => $first];
-                    $keyText[$i] = $blindKey[$i] = strip_tags(html_entity_decode((string)$a));
+                    $keyText[$i] = $blindKey[$i] = $value;
                     if ($type !== 'string') {
                         $numeric[$i] = [$name, $first];
                     }
@@ -366,21 +410,32 @@ foreach ($files as $file) {
                     $errors[] = "$at: $warning";
                 }
             }
-            $score = function (int $i, array $post) use ($DBH, $row, $seed, &$errors, $at) {
+            $score = function (int $i, array $post) use ($DBH, $row, $seed, &$errors, &$warnings, $at) {
                 $_POST = $post;
+                $warnings = [];
+                $level = ob_get_level();
                 try {
                     $engine = new AssessStandalone($DBH);
                     $engine->setQuestionData(1, $row);
                     $engine->setState(engineState($seed));
                     ob_start();
                     $res = $engine->scoreQuestion(0, [$i => true]);
-                    ob_end_clean();
+                    $noise = trim(ob_get_clean());
+                    if ($noise !== '' || $warnings || !empty($res['errors'])) {
+                        throw new RuntimeException(trim(strip_tags($noise)) . ' ' . implode(' ', $warnings) .
+                            ' ' . json_encode($res['errors'] ?? []));
+                    }
+                    if (!isset($res['raw'][$i]) || !is_numeric($res['raw'][$i]) || !is_finite((float)$res['raw'][$i])) {
+                        throw new RuntimeException('engine did not return a finite raw score');
+                    }
                 } catch (Throwable $e) {
-                    ob_get_level() && ob_end_clean();
                     $errors[] = "$at: scoring part " . ($i + 1) . ': ' . $e->getMessage();
                     return null;
+                } finally {
+                    while (ob_get_level() > $level) ob_end_clean();
+                    $_POST = [];
                 }
-                return (float)($res['raw'][$i] ?? 0);
+                return (float)$res['raw'][$i];
             };
             // A graph the widget cannot draw leaves plain boxes and no message, so look for that here.
             $dom = new DOMDocument();
@@ -616,19 +671,38 @@ foreach ($files as $file) {
                     $notes['steps'] = 'a graph has more than 200 stops, too fine to drag';
                 }
             }
+            foreach ($manual as $i => $name) {
+                // A nonblank essay must create a manual grading task. It has no automatic key.
+                $submitted = $score($i, [$name => 'A sample response.']);
+                $blank = $score($i, []);
+                if ($submitted !== -2.0 || $blank !== 0.0) {
+                    $errors[] = "$at: part " . ($i + 1) . ' requires teacher scoring for a response and zero for blank';
+                }
+                $tests[] = ['version' => $v, 'seed' => $seed, 'part' => $i + 1, 'type' => 'essay',
+                    'manual' => $submitted, 'blank' => $blank];
+            }
             foreach ($key as $i => $post) {
                 $got = $score($i, $post);
-                if ($got !== null && $got < 0.999) {
+                if ($got !== null && abs($got - 1) > 0.000001) {
                     $errors[] = "$at: part " . ($i + 1) . " keyed answer scores $got: " . json_encode($post, JSON_UNESCAPED_UNICODE);
                 }
-                if ($score($i, []) > 0.001) {
+                $blank = $score($i, []);
+                if ($blank !== null && abs($blank) > 0.000001) {
                     $errors[] = "$at: part " . ($i + 1) . ' blank answer earns credit';
                 }
+                $probes = [];
+                if (empty($wrong[$i])) {
+                    $errors[] = "$at: part " . ($i + 1) . ' has no wrong-answer test';
+                }
                 foreach ($wrong[$i] ?? [] as $bad) {
-                    if ($score($i, $bad) > 0.999) {
-                        $errors[] = "$at: part " . ($i + 1) . ' wrong answer earns full credit: ' . json_encode($bad);
+                    $probe = $score($i, $bad);
+                    $probes[] = $probe;
+                    if ($probe !== null && abs($probe) > 0.000001) {
+                        $errors[] = "$at: part " . ($i + 1) . " wrong answer scores $probe: " . json_encode($bad);
                     }
                 }
+                $tests[] = ['version' => $v, 'seed' => $seed, 'part' => $i + 1, 'type' => $types[$i],
+                    'keyed' => $got, 'wrong' => $probes, 'blank' => $blank];
             }
             // Rounding: the answer rounded as the prompt asks must pass; one step off must not.
             foreach ($numeric as $i => [$name, $text]) {
@@ -701,15 +775,37 @@ foreach ($files as $file) {
                     }
                 }
                 if ($blind) {
-                    $blindText .= "\n## $id version $v\n" . textView($html, true) . "\n";
+                    // Render again without answers. Never serialize the teacher's JS parameters.
+                    ob_start();
+                    try {
+                        [$studentEngine, $student] = show($row, $seed, false);
+                        $studentHtml = (string)($student['html'] ?? '');
+                        if (!empty($student['errors']) || !empty($student['jsparams']['ans'])
+                                || $studentEngine->getQuestion()->getErrors() || !$studentHtml
+                                || inputs($studentHtml) !== $opts || textView($studentHtml) !== $view) {
+                            throw new RuntimeException('student view failed or changed when keys were removed');
+                        }
+                    } catch (Throwable $e) {
+                        $errors[] = "$at: blind render: " . $e->getMessage();
+                    } finally {
+                        if (trim(ob_get_clean()) !== '') $errors[] = "$at: output during blind render";
+                    }
+                    $blindText .= "\n## $id version $v\n" . textView($studentHtml ?? '', true) . "\n";
                     foreach ($choicesShown as $i => $list) {
                         $blindText .= 'Part ' . ($i + 1) . ' options: '
                             . implode('  ', array_map(fn($n, $o) => $letter($n) . ') ' . $o, array_keys($list), $list)) . "\n";
                     }
                     ksort($blindKey);
                     foreach ($blindKey as $i => $k) {
+                        if (strpbrk($k, "\r\n") !== false) {
+                            $errors[] = "$at: part " . ($i + 1) . ' key cannot fit the comparison format';
+                            continue;
+                        }
                         $keyFile .= "$id|$v|" . ($i + 1) . "|{$types[$i]}|$k\n";
                         $blindText .= "Answer as: $id|$v|" . ($i + 1) . "|\n";
+                    }
+                    foreach ($manual as $i => $name) {
+                        $blindText .= 'Part ' . ($i + 1) . " needs a written response for teacher review.\n";
                     }
                 }
             }
@@ -737,13 +833,37 @@ foreach ($files as $file) {
         $warned++;
         echo "WARN $id\n  " . implode("\n  ", $notes) . "\n";
     }
+    $results[$id] = ['versions' => $q['versions'], 'errors' => array_values(array_unique($errors)),
+        'warnings' => array_values($notes), 'tests' => $tests];
 }
-if ($blind) {
-    is_dir("$work/review") || mkdir("$work/review");
-    file_put_contents("$work/review/blind.txt", "Answer every 'Answer as:' line by appending your answer after the last |.\n"
+restore_error_handler();
+if ($unmatched) {
+    echo "FAIL no question files matched: " . implode(' ', array_keys($unmatched)) . "\n";
+    $failed++;
+}
+function writeReviewFile(string $file, string $text): void {
+    if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0700)) {
+        throw new RuntimeException('cannot create private review directory');
+    }
+    $tmp = tempnam(dirname($file), '.check-');
+    try {
+        if ($tmp === false || file_put_contents($tmp, $text) !== strlen($text) || !rename($tmp, $file)) {
+            throw new RuntimeException('could not write review output');
+        }
+    } finally {
+        if ($tmp && file_exists($tmp)) unlink($tmp);
+    }
+}
+if ($report) {
+    writeReviewFile("$work/review/check.json", json_encode(['checked' => $checked, 'failed' => $failed,
+        'warned' => $warned, 'unmatched' => array_keys($unmatched), 'questions' => $results],
+        JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n");
+}
+if ($blind && !$failed && $checked) {
+    writeReviewFile("$work/review/keys.txt", $keyFile);
+    writeReviewFile("$work/review/blind.txt", "Answer every 'Answer as:' line by appending your answer after the last |.\n"
         . "Choices: the option letter. Select all: letters joined by commas. Matching: the option letter for each row, "
-        . "top to bottom, joined by commas. Otherwise the number or word.\n" . $blindText);
-    file_put_contents("$work/review/keys.txt", $keyFile);
+        . "top to bottom, joined by commas. Otherwise enter the requested value, expression or term.\n" . $blindText);
 }
 echo "\nchecked $checked, failed $failed, warned $warned\n";
 exit($failed || !$checked ? 1 : 0);

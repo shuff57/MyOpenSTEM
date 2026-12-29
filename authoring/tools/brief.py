@@ -8,6 +8,10 @@
 W/groups.tsv, if present, lists runs of items that become one question: `first<TAB>first,next,...`.
 """
 import argparse, json, os, re, shlex, sys
+if __package__:
+    from . import preflight
+else:
+    import preflight
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIGURE_WORDS = {'stem': r'stem[- ]?(and[- ]leaf|plot)|stemplot', 'histogram': r'histogram', 'bar': r'bar (graph|chart)',
@@ -131,6 +135,7 @@ def run_body(work, members):
 
 
 def plan_brief(work, section):
+    preflight.workspace(work, 'plan')
     ids = [i for i, s in manifest(work).items() if s == section]
     if not ids:
         sys.exit(f'no items in section {section}')
@@ -150,6 +155,7 @@ def interaction_guides(source):
 
 
 def write_brief(work, writer, ids):
+    binding = preflight.workspace(work, 'write')
     if not re.fullmatch(r'[a-z0-9-]+', writer):
         sys.exit('writer name: lower case letters, digits, dashes')
     known = manifest(work)
@@ -196,6 +202,11 @@ def write_brief(work, writer, ids):
            'Do not open anything under authoring/, engine or library source, other items or book files, and do '
            'not render or screenshot questions or graphs: the graph calls shown here are already verified.',
            read(f'{ROOT}/stages/03-write/references/format.md')]
+    if binding:
+        out.insert(0, f'# Check the built text before writing\n\nRun '
+                   f'`python3 {shlex.quote(ROOT + "/tools/preflight.py")} --work {shlex.quote(str(work))} --stage write` '
+                   'immediately before writing. Stop on failure or a changed binding. '
+                   f'Include the following header in each fresh draft. Never reuse a held draft.\n\n    SOURCE: {binding}')
     if any(i in runs for i in ids):
         out.append(LINKED)
     out += guides_for(['writing'] + types + figures)
@@ -226,7 +237,13 @@ def main():
     work = os.path.abspath(a.work)
     if a.mode == 'write' and not a.ids:
         sys.exit('name the item ids')
-    name, out = plan_brief(work, a.name) if a.mode == 'plan' else write_brief(work, a.name, a.ids)
+    try:
+        stamp = preflight.workspace(work, a.mode)
+        name, out = plan_brief(work, a.name) if a.mode == 'plan' else write_brief(work, a.name, a.ids)
+        if preflight.workspace(work, a.mode) != stamp:
+            sys.exit('HOLD: source binding changed during briefing')
+    except (ValueError, OSError, TypeError, KeyError) as error:
+        sys.exit(f'HOLD: {error}')
     text = '\n\n'.join(s.strip() for s in out) + '\n'
     path = f'{work}/briefs/{name}.md'
     with open(path, 'w', encoding='utf-8') as f:

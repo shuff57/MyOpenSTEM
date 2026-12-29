@@ -5,6 +5,10 @@
 
 The answers file holds the reader's 'ID|version|part|answer' lines."""
 import re, sys
+if __package__:
+    from . import preflight
+else:
+    import preflight
 
 
 def lines(path):
@@ -43,7 +47,12 @@ def same(kind, key, answer):
 
 
 def main():
-    work, answers = sys.argv[1], lines(sys.argv[2])
+    work = sys.argv[1]
+    try:
+        preflight.workspace(work, 'compare')
+    except (ValueError, OSError, TypeError, KeyError) as error:
+        sys.exit(f'HOLD: {error}')
+    answers = lines(sys.argv[2])
     keys = lines(f'{work}/review/keys.txt')
     bad = []
     for ref, (kind, *key) in keys.items():

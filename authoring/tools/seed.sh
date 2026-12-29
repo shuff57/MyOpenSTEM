@@ -3,8 +3,14 @@
 #   REVIEW_APP=<app container> sh seed.sh <work dir>
 # The review teacher is "reviewer"; the password is in ~/.cache/question-review/password.
 set -eu
+umask 077
+unset SSLKEYLOGFILE
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(cd "$1" && pwd)
+receipt=$(python3 "$here/preflight.py" --work "$work" --stage seed --receipt)
+if [ "$receipt" != unmanaged ]; then
+    exec python3 "$here/seed_review.py" "$work"
+fi
 app=${REVIEW_APP:?set REVIEW_APP to the app container of your review stack}
 pw="$HOME/.cache/question-review/password"
 [ -s "$pw" ] || (umask 077; mkdir -p "$(dirname "$pw")"; openssl rand -hex 12 > "$pw")

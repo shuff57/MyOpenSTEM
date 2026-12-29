@@ -15,8 +15,10 @@ import re
 import sys
 
 if __package__:
+    from .preflight import COMPONENTS, binding, chapter_of, managed_location, require
     from .sources import SECTION, digest, discover, read_source
 else:
+    from preflight import COMPONENTS, binding, chapter_of, managed_location, require
     from sources import SECTION, digest, discover, read_source
 
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
@@ -118,6 +120,10 @@ def solution(node):
     return node.has('solution') or node.has('cluster-solution') or node.has('solution-content')
 
 
+def exercise(node):
+    return any(node.has(c) for c in ('example', 'problem', 'problem-set', 'inv-panel', 'collaborative-exercise'))
+
+
 def plain(node):
     if isinstance(node, str):
         return node
@@ -190,7 +196,7 @@ def reference_index(pages):
     index = defaultdict(list)
     for row, root in pages:
         for n in root.walk():
-            if any(solution(p) for p in ancestors(n)):
+            if any(solution(p) or ('components' in row and exercise(p)) for p in ancestors(n)):
                 continue
             if n.tag == 'table':
                 caption = next((kid for kid in as_nodes(n) if kid.tag == 'caption'), None)
@@ -431,16 +437,22 @@ def supplemental(main, row, index, records, serials):
 def page_items(main, row, index):
     records, concepts, serials = [], [], Counter()
     section = row['section']
+    allowed = {COMPONENTS[c] for c in row.get('components', ())}
     for n in main.walk():
         if n.tag in SKIP or any(solution(a) or a.tag in SKIP for a in ancestors(n)):
             continue
         if n.has('example'):
+            if allowed and not allowed.intersection(('ex', 'tin')):
+                continue
             title = next((line(text(k)) for k in n.walk() if k.has('example-title')), '')
             m = re.match(rf'(Example|Try It Now)\s+({SECTION})\.(\d+)\b', title, re.I)
             if m and m[2] == section:
                 kind = 'ex' if m[1].lower() == 'example' else 'tin'
-                records.append(make_item(row, [n], kind, int(m[3]), title, index))
+                if not allowed or kind in allowed:
+                    records.append(make_item(row, [n], kind, int(m[3]), title, index))
             elif title.startswith('Concepts in Practice'):
+                if allowed:
+                    continue
                 # Each solution terminates one scenario, not the entire callout.
                 block = []
                 for kid in as_nodes(n):
@@ -458,12 +470,18 @@ def page_items(main, row, index):
                 reason = 'example label disagrees with section' if m else 'unrecognized example title'
                 records.append(ambiguous(row, n, 'example', reason))
         elif n.has('definition') or n.has('important-rule') or n.has('theorem'):
-            if not any(solution(k) for k in ancestors(n)):
+            if not any(solution(k) or (allowed and exercise(k)) for k in ancestors(n)):
                 concepts.append(clean(text(n, True)))
         elif n.has('problem-set'):
-            problem_items(n, row, index, records)
+            if not allowed or 'p' in allowed:
+                if allowed and any(k.has('example') or k.has('inv-panel') for k in n.walk()):
+                    raise ValueError(f'{section}: mixed exercise families inside problem set')
+                problem_items(n, row, index, records)
         elif n.has('problem') and not any(p.has('problem-set') for p in ancestors(n)):
-            records.append(ambiguous(row, n, 'problem', 'problem outside a problem set'))
+            if not allowed or 'p' in allowed:
+                records.append(ambiguous(row, n, 'problem', 'problem outside a problem set'))
+        elif allowed:
+            continue
         elif n.has('inv-panel') or n.has('collaborative-exercise'):
             kind = 'inv' if n.has('inv-panel') else 'co'
             serials[kind] += 1
@@ -472,8 +490,63 @@ def page_items(main, row, index):
                                      issues=['supplemental activity: verify boundaries, evidence and scoring']))
         elif n.has('sim-inline'):
             records.append(entry(row, n, 'simulation', status='skipped', reason='embedded simulation requires manual adaptation'))
-    supplemental(main, row, index, records, serials)
+    if not allowed:
+        supplemental(main, row, index, records, serials)
     return sorted(records, key=lambda r: r['line']), concepts
+
+
+def built_review(main, row, index):
+    """A separate built review can contain problem sets or numbered Markdown paragraphs.
+
+    A link to a PDF or a source file with no tasks on the page never becomes a review.
+    """
+    records = []
+    sets = [n for n in main.walk() if n.has('problem-set') and not any(solution(p) for p in ancestors(n))]
+    if sets:
+        for group in sets:
+            problem_items(group, row, index, records)
+    else:
+        # Keep paragraph and table boundaries. Numbered subparts without a bold
+        # leading number stay with their question, as in the source review.
+        parts = defaultdict(list)
+        answers = defaultdict(list)
+        shared = {}
+        setup, active = [], []
+        destination = parts
+        current = None
+        for node in as_nodes(main):
+            if node.tag in ('h1', 'h2', 'h3', 'h4', 'hr'):
+                if re.match(r'^Answer key\b', line(text(node)), re.I):
+                    destination = answers
+                current, active, setup = None, [], []
+                continue
+            children = as_nodes(node)
+            first = children[0] if children and node.tag == 'p' else None
+            match = (re.fullmatch(r'(\d+)[.)]', line(text(first)))
+                     if first and first.tag in ('strong', 'b') else None)
+            if match:
+                number = int(match[1])
+                require(number not in destination, f"{row['section']}: duplicate built review number {number}")
+                current = destination[number]
+                if destination is parts:
+                    if setup:
+                        active, setup = setup, []
+                    shared[number] = active
+            if current is not None:
+                current.append(node)
+            elif destination is parts and not solution(node):
+                setup.append(node)
+        require(not set(answers).difference(parts), f"{row['section']}: unmatched built review answer")
+        for number, nodes in parts.items():
+            records.append(make_item(row, nodes, 'p', number, 'Review', index,
+                                     setup=shared[number], answers=answers[number]))
+    for record in records:
+        if record['status'] != 'extracted':
+            continue
+        number = int(record['id'].split('-p')[-1])
+        record.update(kind='review', id=f'R-{number:02d}', section='Review', source_section=row['section'],
+                      title=f"Chapter {row['chapter']} Review, Problem {number}")
+    return records, []
 
 
 def review_items(raw, row):
@@ -537,21 +610,34 @@ def review_items(raw, row):
     return sorted(records, key=lambda r: r['line'])
 
 
-def extract(book, sources):
+def extract(book, sources, *, verified_pages=None):
     """Return a deterministic ledger plus private files. Ambiguities stay in the ledger, never in the ID map."""
     pages, reviews, records, files = [], [], [], {}
     sources = [dict(r) for r in sources]
     for row in sources:
         try:
             if row['status'] == 'reader':
-                pages.append((row, load(read_source(book, row))))
+                if verified_pages is None:
+                    source = read_source(book, row)
+                else:
+                    # Never discover sibling files in a managed conversion.
+                    data = verified_pages[row['section']]
+                    if digest(data) != row['sha256']:
+                        raise ValueError('reader changed after preflight')
+                    source = data.decode('utf-8-sig')
+                pages.append((row, load(source)))
             elif row['status'] == 'review':
+                if verified_pages is not None:
+                    raise ValueError('only built reader bytes are eligible')
                 reviews.append((row, read_source(book, row)))
         except (ValueError, OSError, RecursionError) as error:
             row.update(status='failed', reason=str(error))
     index = reference_index(pages)
     for row, root in pages:
-        found, concepts = page_items(root, row, index)
+        if 'chapter_review' in row.get('components', []):
+            found, concepts = built_review(root, row, index)
+        else:
+            found, concepts = page_items(root, row, index)
         files[f"concepts/{row['section']}.md"] = '\n\n'.join(concepts) + '\n'
         records.extend(found)
         if not found:
@@ -574,6 +660,37 @@ def extract(book, sources):
     files['manifest.tsv'] = ''.join(manifest)
     ledger = {'sources': sources, 'items': records,
               'generated': {key: digest(value.encode()) for key, value in files.items()}}
+    return ledger, files
+
+
+def extract_signed(book, pins, pages):
+    """Isolate signed components and reconcile counts before producing any writer files."""
+    rows = []
+    expected = {}
+    for section, pin in pins.items():
+        selection = pin['components']
+        for name, decision in selection.items():
+            expected[section, COMPONENTS[name]] = decision['count']
+        rows.append(dict(path=f'{section}.html', section=section, chapter=chapter_of(section), status='reader',
+                         sha256=pin['page_sha256'], components=sorted(selection)))
+    rows.sort(key=lambda r: 'chapter_review' in r['components'])
+    require(sum('chapter_review' in r['components'] for r in rows) <= 1, 'conflicting chapter reviews')
+    ledger, files = extract(None, rows, verified_pages=pages)
+    ledger['binding'] = binding(book, pins)
+    for row in ledger['sources']:
+        require(row['status'] == 'reader', f"{row['path']}: {row.get('reason', 'failed to read')}")
+    observed = Counter()
+    for item in ledger['items']:
+        section = item.get('source_section', item['section'])
+        require(item['status'] == 'extracted',
+                f"{section}, line {item['line']}: {item.get('reason', 'unresolved item')}")
+        kind = item['kind']
+        require((section, kind) in expected, f'{section}: unexpected {kind} item')
+        prefix = 'R-' if kind == 'review' else f'{section}-{kind}'
+        require(re.fullmatch(re.escape(prefix) + r'\d+', item['id']), f"{section}: unexpected item ID")
+        observed[section, kind] += 1
+    for key, count in expected.items():
+        require(observed[key] == count, f'{key[0]} {key[1]}: signed count {count}, extracted {observed[key]}')
     return ledger, files
 
 
@@ -618,6 +735,8 @@ def main():
     slug = a.slug or re.sub(r'[^a-z0-9]+', '-', folder.lower()).strip('-') + suffix
     base = os.environ.get('QUESTION_WORK') or os.path.expanduser('~/question-work')
     work = a.work or Path(base) / slug
+    if managed_location(work):
+        sys.exit('HOLD: use batch.py prepare with explicit cleared section IDs for a managed bank')
     try:
         sources = [r for r in discover(a.book) if r.get('chapter') == str(a.chapter)]
         ledger, files = extract(a.book, sources)

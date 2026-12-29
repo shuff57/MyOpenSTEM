@@ -7,6 +7,16 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 require __DIR__ . '/parse.php';
+$work = rtrim($argv[1], '/');
+seedRequirePreflight($work);
+$book = seedBook($work);
+$managed = isset($book['text_gate']);
+if ($managed && (!in_array(parse_url((string)getenv('IMATHAS_URL'), PHP_URL_HOST), ['127.0.0.1', 'localhost', '[::1]'], true)
+    || getenv('STEM_REVIEW_BINDING') !== $book['text_gate']['binding'])) {
+    throw new RuntimeException('HOLD: use a private local review environment for this revision');
+}
+$questions = seedQuestions($work);
+if (!$questions) throw new RuntimeException('No questions to seed');
 chdir('/var/www/html');
 require '/var/www/html/config.php';
 ini_set('display_errors', 'stderr');
@@ -27,16 +37,14 @@ function ins(string $table, array $row): int {
     return (int)$DBH->lastInsertId();
 }
 
-$work = rtrim($argv[1], '/');
-$book = seedBook($work);
-$questions = seedQuestions($work);
 $chapterLabel = seedChapterLabel($book);
 $courseName = "{$book['book']} - $chapterLabel review";
-$pw = trim((string)stream_get_contents(STDIN));
+$pw = trim((string)fgets(STDIN));
 if (strlen($pw) < 12) {
     fwrite(STDERR, "Pass the review teacher's password on stdin.\n");
     exit(1);
 }
+if ($managed) $DBH->beginTransaction();
 $now = time();
 $owner = (int)one('SELECT id FROM imas_users WHERE SID=?', ['reviewer']);
 if (!$owner) {
@@ -79,11 +87,11 @@ foreach ($questions as $id => $q) {
     if ($qsid && one('SELECT lastmoddate>adddate FROM imas_questionset WHERE id=?', [$qsid])) {
         $kept[] = $id;
     } else if ($qsid) {
-        $DBH->prepare('UPDATE imas_questionset SET description=?,qtype=?,control=?,qtext=?,solution=?,solutionopts=?,extref=?,adddate=?,lastmoddate=?,deleted=0 WHERE id=?')
-            ->execute([...array_values($row), $now, $now, $qsid]);
+        $DBH->prepare('UPDATE imas_questionset SET description=?,qtype=?,control=?,qtext=?,solution=?,solutionopts=?,extref=?,license=?,otherattribution=?,adddate=?,lastmoddate=?,deleted=0 WHERE id=?')
+            ->execute([...array_values($row), $book['license'] ?? 3, $book['attribution'], $now, $now, $qsid]);
     } else {
         $qsid = ins('imas_questionset', $row + ['uniqueid' => seedUid($book, $id), 'adddate' => $now, 'lastmoddate' => $now, 'ownerid' => $owner,
-            'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => 3, 'qcontrol' => '', 'answer' => '',
+            'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => $book['license'] ?? 3, 'qcontrol' => '', 'answer' => '',
             'ancestors' => '', 'ancestorauthors' => '', 'otherattribution' => $book['attribution'], 'isrand' => 1, 'deleted' => 0]);
     }
     $lib = library($q['section'], $chapter, $owner);
@@ -128,5 +136,16 @@ foreach ($sets as $name => $qsids) {
     $items[] = (int)one("SELECT id FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND typeid=?", [$cid, $aid]);
 }
 $DBH->prepare('UPDATE imas_courses SET itemorder=? WHERE id=?')->execute([serialize($items), $cid]);
+if ($managed) {
+    // The host rechecks the independent evidence and every staged input before
+    // this disposable database commits. EOF, failure or a changed file rolls back.
+    echo "RECHECK\n";
+    flush();
+    if (!hash_equals((string)getenv('STEM_PREFLIGHT_INPUT'), trim((string)fgets(STDIN)))) {
+        $DBH->rollBack();
+        throw new RuntimeException('HOLD: review inputs changed during seeding');
+    }
+    $DBH->commit();
+}
 echo json_encode(['cid' => $cid, 'questions' => count($questions), 'assignments' => array_map('count', $sets),
     'keptYourEdits' => $kept]), "\n";

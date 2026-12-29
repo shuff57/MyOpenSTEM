@@ -11,6 +11,13 @@ repo=$(CDPATH= cd -P -- "$(dirname "$0")/../.." && pwd)
 work=$(CDPATH= cd -P -- "$1" && pwd)
 shift
 case "$work" in "$repo"|"$repo"/*) fail 'keep the work directory outside the checkout' ;; esac
+preflight() {
+    python3 "$repo/authoring/tools/preflight.py" --work "$work" --stage pack --receipt
+}
+receipt=$(preflight) || exit 1
+if [ "$receipt" != unmanaged ] && [ "$#" -ne 1 ]; then
+    fail 'managed book conversions produce local --draft packs only'
+fi
 review=$work/review
 [ ! -L "$review" ] || fail 'review must not be a symlink'
 mkdir -p -- "$review"
@@ -43,12 +50,14 @@ run_php() {
     script=$1
     shift
     "${ENGINE:-podman}" run --rm --pull=never --network none --read-only --log-driver=none --security-opt label=disable \
-        -v "$repo":/app:ro -v "$work":/work:ro --entrypoint php "${CHECK_IMAGE:-localhost/studio-release-app:latest}" \
+        -v "$repo":/app:ro -v "$work":/work:ro -e "STEM_PREFLIGHT_INPUT=$receipt" \
+        --entrypoint php "${CHECK_IMAGE:-localhost/studio-release-app:latest}" \
         -d display_errors=stderr -d log_errors=0 "/app/authoring/tools/$script" "$@"
 }
 run_php pack.php /work > "$stage/candidate.imas"
 run_php roundtrip.php /work "/work/review/${stage##*/}/candidate.imas" "$@" > "$stage/report.json"
 [ -s "$stage/candidate.imas" ] && [ "$(tail -n 1 "$stage/report.json")" = '}' ] || fail 'incomplete pack or report'
+[ "$receipt" = "$(preflight)" ] || fail 'source, evidence or question files changed during packing'
 
 chmod 600 "$stage/candidate.imas" "$stage/report.json"
 

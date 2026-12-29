@@ -83,6 +83,15 @@ function packBook(string $work): array {
         throw new PackError('book.json needs a non-placeholder plain text attribution');
     }
     packCheckField($credit, 'attribution');
+    // Existing banks used license 3. Managed drafts must not infer a Creative
+    // Commons grant from the source book or the presence of an attribution.
+    if (!array_key_exists('license', $book)) {
+        $book['license'] = isset($book['text_gate']) ? 0 : 3;
+    }
+    require_once dirname(__DIR__, 2) . '/includes/questionlicenses.php';
+    if (!is_int($book['license']) || !isset(questionLicenseChoices()[$book['license']])) {
+        throw new PackError('unknown question license ID');
+    }
     return $book;
 }
 
@@ -100,7 +109,7 @@ function packQuestion(string $file, string $id, array $manifest): array {
     $keys = array_keys($q);
     $fields = array_slice($keys, 0, array_search('BOOK', $keys, true) + 1);
     $blocks = array_splice($fields, array_search('CONTROL', $fields, true));
-    if (array_diff($fields, ['ID', 'TITLE', 'TYPE', 'NOTES', 'FIXED'])
+    if (array_diff($fields, ['ID', 'TITLE', 'TYPE', 'NOTES', 'FIXED', 'SOURCE'])
         || !preg_match('/^CONTROL QTEXT( SOLUTION)?( RESOURCES)? BOOK$/D', implode(' ', $blocks))) {
         throw new PackError("$id has an unknown header or out-of-order question blocks");
     }
@@ -119,6 +128,7 @@ function packQuestion(string $file, string $id, array $manifest): array {
 }
 
 function packInputs(string $work): array {
+    seedRequirePreflight($work);
     foreach (['book.json', 'manifest.tsv', 'q'] as $name) {
         $path = "$work/$name";
         if (is_link($path) || !($name === 'q' ? is_dir($path) : is_file($path))) {
@@ -223,7 +233,7 @@ function packBytes(array $input): string {
     $qid = 1;
     foreach ($questions as $id => $q) {
         $o .= "\nSTART QUESTION\nQID\n" . $qid++ . "\n\nUQID\n" . seedUid($book, $id) . "\n\nLASTMOD\n$stamp\n\nDESCRIPTION\n{$q['TITLE']}\n\nAUTHOR\nMyOpenSTEM\n\nOWNERID\n1\n\nUSERIGHTS\n0\n"
-            . "\nCONTROL\n{$q['CONTROL']}\n\nQCONTROL\n\n\nQTYPE\n{$q['TYPE']}\n\nQTEXT\n{$q['QTEXT']}\n\nANSWER\n\n\nSOLUTION\n{$q['SOLUTION']}\n\nSOLUTIONOPTS\n{$q['solutionopts']}\n\nEXTREF\n{$q['extref']}\n\nLICENSE\n3\n\nANCESTORAUTHORS\n\n\nOTHERATTRIBUTION\n{$book['attribution']}\n";
+            . "\nCONTROL\n{$q['CONTROL']}\n\nQCONTROL\n\n\nQTYPE\n{$q['TYPE']}\n\nQTEXT\n{$q['QTEXT']}\n\nANSWER\n\n\nSOLUTION\n{$q['SOLUTION']}\n\nSOLUTIONOPTS\n{$q['solutionopts']}\n\nEXTREF\n{$q['extref']}\n\nLICENSE\n{$book['license']}\n\nANCESTORAUTHORS\n\n\nOTHERATTRIBUTION\n{$book['attribution']}\n";
     }
     return $o;
 }
