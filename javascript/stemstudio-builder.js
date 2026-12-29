@@ -294,7 +294,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         form.querySelector('input').focus();
     }
 
-    async function illustrationEditor(source,figure,details,img,review,item) {
+    async function illustrationEditor(source,figure,details,img,review,item,applyToCopy=null) {
         const native=Object.hasOwn(nativeSettings,source);
         const values={...figure.params};
         const parse=data=>new DOMParser().parseFromString(data,'image/svg+xml').documentElement;
@@ -378,6 +378,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         }
         async function save() {
             const canvas=await draw(values);
+            if (applyToCopy) return applyToCopy(canvas.toDataURL(),{...values},preview);
             const form=new FormData();
             form.set('file',await new Promise(resolve=>canvas.toBlob(resolve)),'illustration.png');
             const {id}=await api('saveIllustration',form);
@@ -608,7 +609,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (dialog) details.inert=true;
             const params={...values};
             let result;
-            try { result=await renderFigure(source,params); }
+            try {
+                if (commit.applyToCopy) return await commit.applyToCopy(params,preview);
+                result=await renderFigure(source,params);
+            }
             catch (error) { preview.failure(error);throw error; }
             finally { if (dialog) details.inert=false; }
             return commit(result.id,params,preview);
@@ -970,7 +974,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         answerPositions(board,img,parts,review,clear);
         field(panel,'Optional draggable labels, separated by commas',figure.labels,v=>{figure.labels=v;invalidateDraft();}).maxLength=400;
     }
-    function answerPositions(board,img,parts,review,clear) {
+    function answerPositions(board,img,parts,review,clear,changed=invalidateDraft) {
         const missing=()=>parts.findIndex(part=>!part.pin);
         let current=Math.max(0,missing());
         const status=node('p');
@@ -1008,8 +1012,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             clear();
             select(0);
             partChoice.focus();
-            invalidateDraft();
+            changed();
         });
+        if (!clear) below.hidden=true;
         const clamp=n=>Math.min(100,Math.max(0,Math.round(n*100)/100));
         function move({x,y},advance=false) {
             const pin=parts[current].pin;
@@ -1020,7 +1025,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             review();
             const unplaced=missing();
             select(advance && unplaced!==-1 ? unplaced : current);
-            invalidateDraft();
+            changed();
         }
         function select(index) {
             current=index;
@@ -1138,5 +1143,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         byId('finish').hidden=!state.draft.published;
         byId('new').disabled=items.length>=100 && !state.draft.published;
     }
-    return {figureEditor,editTarget,summary,append};
+    // A worksheet uses these same controls on a detached snapshot. Its Apply
+    // callback collects the rendered pixels without saving an assignment asset.
+    const worksheetFigures={load,illustrationEditor,parameterEditor,answerPositions,studentEdits,
+        previewImage:async (id,params)=>(await previewImage(id,params)).src};
+    return {figureEditor,editTarget,summary,append,worksheetFigures};
 }
