@@ -176,6 +176,26 @@ def assert_exchange(page):
     assert blocks[0]['content'][0]['content'][1]['type'] == 'ordered-list'
     assert blocks[1]['content'][0]['source'] == 'x+ y'
     assert '|' not in json.dumps(blocks)
+    choice = '<div role="group"><ol type="A"><li>A|B</li><li>C|D</li></ol></div>'
+    units = r'\(|v|=3\text{ m/s}\) \(P(\text{A}|\text{B})\)'
+    cases = worksheet({'html': units, 'key': units}, {'html': choice, 'key': 'A|B\n\nC|D'},
+                      {'html': '<table><tr><td><ol><li>AA</li><li>BB</li></ol></td></tr></table>'},
+                      {'html': '<table><tr><td><blockquote>AA<br>BB</blockquote></td></tr></table>'},
+                      {'html': '<ul><li>A<ol type="a" start="3"><li>B</li></ol></li></ul>'})
+    result = exchange(page, project(cases)['vershion'])
+    assert 'file' in result, result.get('error')
+    items = result['file']['questionBanks'][0]['record']['bank']['questions']
+    assert '|' not in json.dumps(items[0]) and items[1]['type'] == 'multiple-choice'
+    notes = ' '.join(result['notes'])
+    assert all('Question ' + n + ' uses line breaks' in notes for n in ['3', '4'])
+    assert 'Question 5 has a nested list' in notes
+    for body in ['<blockquote><p>A|B</p><p>C|D</p></blockquote>',
+                 '<ol><li>A|B<ol type="a"><li>C|D</li></ol></li></ol>']:
+        assert 'adjacent lines' in exchange(page, project(worksheet({'html': body}))['vershion'])['error']
+    part = worksheet({'html': '<div class="question"><strong>Part 1</strong><p>X|Y</p>' + choice +
+                      '<strong>Part 2</strong><p>P2</p></div>', 'parts': [1, 1], 'points': 2,
+                      'key': 'Part 1. A|B\nPart 2. K2'})
+    assert 'adjacent lines' in exchange(page, project(part)['vershion'])['error']
 
 
 def assert_pins(page):

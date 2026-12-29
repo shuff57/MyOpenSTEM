@@ -20,11 +20,29 @@ export function fragmentOf(html) {
     return template.content;
 }
 
+function barInArgument(source) {
+    if (!source.includes('|')) return false;
+    for (const match of source.matchAll(/\\verb\*?([^a-zA-Z\s])(.*?)\1/g)) {
+        if (match[1] === '|' || match[2].includes('|')) return true;
+    }
+    const literal = /\\(?:text[a-z]*|mbox|operatorname\*?|begin\s*\{(?:array|tabular)\})\s*\{/g;
+    for (const token of source.matchAll(literal)) {
+        let depth = 1;
+        for (let i = token.index + token[0].length; i < source.length && depth; i++) {
+            if (source[i] === '|') return true;
+            if (source[i] === '\\' && /[{}\\]/.test(source[i + 1] || '')) i++;
+            else if (source[i] === '{') depth++;
+            else if (source[i] === '}') depth--;
+        }
+    }
+    return false;
+}
+
 function equation(source, where) {
     if (source.includes('\n') && /(?:^|[^\\])(?:\\\\)*%/.test(source)) {
         throw new Error(where + ' has a multiline equation with a TeX comment. Remove the comment for verSHion.');
     }
-    if (source.includes('|') && /\\(?:begin|verb|text|operatorname)\b/.test(source)) {
+    if (barInArgument(source)) {
         throw new Error(where + ' has a vertical bar inside a TeX command. Write it with a bar command or keep the editable worksheet.');
     }
     // The desktop reader splits adjacent pipe rows into a table before it
@@ -42,9 +60,9 @@ function tokens(value, marks = [], keepWhitespace = false, where = 'An answer') 
     });
 }
 
-export function answerDocument(value) {
+export function answerDocument(value, where = 'An answer') {
     const content = value ? [paragraph([])] : [];
-    for (const token of tokens(value, [], true)) {
+    for (const token of tokens(value, [], true, where)) {
         if (token.type !== 'text') content.at(-1).content.push(token);
         else token.text.split(/\r?\n/).forEach((line, i) => {
             if (i) content.push(paragraph([]));
@@ -70,8 +88,13 @@ export function checkPipeRows(documents, where) {
         if (node.type === 'table') return '';
         if (node.type === 'hard-break') return '\n';
         if (node.type === 'text') return node.text;
-        const join = ['document', 'panel', 'blockquote'].includes(node.type) ? '\n\n' :
-            ['bullet-list', 'ordered-list'].includes(node.type) ? '\n' : '';
+        if (node.type === 'list-item') {
+            const list = child => ['bullet-list', 'ordered-list'].includes(child.type);
+            const first = node.content.filter(child => !list(child)).map(lines).join(' ').replaceAll('\n', ' ');
+            return [first, ...node.content.filter(list).map(lines)].join('\n');
+        }
+        const join = ['document', 'panel'].includes(node.type) ? '\n\n' :
+            ['bullet-list', 'ordered-list', 'blockquote'].includes(node.type) ? '\n' : '';
         return (node.content || []).map(lines).join(join);
     }
     const rows = documents.map(lines).join('\n').split('\n');
@@ -107,14 +130,19 @@ function imageNode(node, media, figures) {
 
 export function parrotWriter(figures, media, notes, where) {
     const flattened = entry => {
-        const parts = entry.content.filter(n => n.type !== 'ordered-list' && n.type !== 'bullet-list');
-        if (parts.some(n => n.content?.some(child => n.type === 'code-block' && child.type === 'hard-break' ||
-            child.marks?.includes('inline-code') && child.text.includes('\n')))) {
-            throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');
+        const parts = entry.content.filter(n => entry.type === 'table-cell' || !['ordered-list', 'bullet-list'].includes(n.type));
+        let joined = parts.length > 1;
+        function inspect(node) {
+            if (node.type === 'code-block' && node.content.some(c => c.type === 'hard-break') ||
+                node.marks?.includes('inline-code') && node.text.includes('\n')) {
+                throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');
+            }
+            if (node.type === 'hard-break' || ['ordered-list', 'bullet-list', 'panel', 'blockquote'].includes(node.type) &&
+                node.content.length > 1) joined = true;
+            node.content?.forEach(inspect);
         }
-        if (parts.length > 1 || parts.some(n => n.content?.some(child => child.type === 'hard-break'))) {
-            notes.add(where + ' uses line breaks in cells or lists. verSHion joins those lines.');
-        }
+        parts.forEach(inspect);
+        if (joined) notes.add(where + ' uses line breaks in cells or lists. verSHion joins those lines.');
     };
     function blocks(element) {
         const content = [];
@@ -203,8 +231,8 @@ export function parrotWriter(figures, media, notes, where) {
                 }
                 if (nested && tag === 'OL') {
                     let depth = 0;
-                    for (let li = nested; li; li = li.parentElement?.closest('li')) depth++;
-                    if ((list.listType || '1') !== ['1', 'a', 'i'][depth % 3]) {
+                    for (let li = nested; li?.parentElement?.tagName === 'OL'; li = li.parentElement.closest('li')) depth++;
+                    if (list.start > 1 || (list.listType || '1') !== ['1', 'a', 'i'][depth % 3]) {
                         notes.add(where + ' has a nested list. Check its numbering in verSHion.');
                     }
                 }

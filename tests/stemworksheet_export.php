@@ -18,6 +18,26 @@ verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace('role="grou
 verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace(['role="group"', 'AA'],
     ['role="radiogroup"', 'B: ' . $picture], $options)) === 'Part 1. B: [Figure]',
     'An explicit letter takes priority over an option containing the letter itself');
+$matching = '<div role="group" id="qnwrap0"><div class="match"><ul class="matchans"><li>' . $picture . '</li></ul></div></div>';
+verifyStudio(stemWorksheetAnswer(['b a'], '', $matching) === 'Part 1. b a', 'Retain a matching key when the word bank has a picture');
+foreach (['horiz', 'inline', 'column'] as $layout) {
+    $tag = $layout === 'inline' ? 'span' : 'div';
+    $group = '<' . $tag . ' id="qnwrap0" role="group">';
+    foreach (['AA', $picture, 'CC'] as $i => $option) {
+        $choice = '<input type="checkbox"><label>' . $option . '</label>';
+        $group .= match ($layout) {
+            'horiz' => '<div class="choice">' . $choice . '</div>',
+            'inline' => '<span class="inline-choice">' . $choice . '</span>',
+            'column' => '<div class="match"><ul><li>' . $choice . '</li></ul></div>',
+        };
+    }
+    $group .= '</' . $tag . '>';
+    $plain = stemStudioWorksheetHtml($group, origin: 'native');
+    verifyStudio(substr_count($plain, '<li>') === 3 && str_contains($plain, '<ol type="A">') &&
+        !str_contains($plain, $private), 'Keep the printed letter sequence for ' . $layout);
+    verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', $group) === "Part 1. B: [Figure]\nC: CC",
+        'Resolve the complete picture key in ' . $layout);
+}
 foreach (['role="button"', 'tabindex="0"', 'onclick="void(0)"'] as $attrs) {
     $markup = '<div class="drawcanvas" ' . $attrs . '><img src="/img/quickscience/waves.png"></div>';
     verifyStudio(str_contains(stemStudioWorksheetHtml($markup, origin: 'native'), 'worksheet-unsupported'),

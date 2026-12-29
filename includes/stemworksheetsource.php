@@ -11,8 +11,14 @@ function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer): ?str
     $groups = $xp->query('//*[' . $selector . '][@role="group" or @role="radiogroup"][.//img]');
     if (!$groups->length) return null;
     $group = $groups->item(0);
-    $options = $xp->query('./ol/li/label | ./ul/li/label', $group);
-    if ($groups->length !== 1 || $options->length < 2 || $options->length > 26) return _('Teacher review');
+    // Matching already supplies letters for the printed order. Its labels
+    // are not checkbox choices, even if the word bank contains pictures.
+    if ($xp->query('.//select | .//*[contains(concat(" ",normalize-space(@class)," ")," matchans ")]', $group)->length) return null;
+    $options = $xp->query('./ol/li/label | ./ul/li/label | ./div[@class="choice"]/label | ' .
+        './span[@class="inline-choice"]/label | ./div[@class="match"]/*[self::ol or self::ul]/li/label', $group);
+    if ($groups->length !== 1 || $options->length < 2 || $options->length > 26) {
+        return preg_match('~<img\b~i', $answer) ? _('Teacher review') : null;
+    }
     $signature = static function (string $html): ?array {
         $clean = stemStudioWorksheetHtml($html, origin: 'file');
         if (str_contains($clean, 'worksheet-unsupported') || str_contains($clean, 'worksheet-missing-figure')) return null;
