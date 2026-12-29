@@ -330,6 +330,30 @@ def assert_exchange(page):
     assert blocks[1]['content'][0]['source'] == 'x+ y'
     assert '|' not in json.dumps(blocks)
     choice = '<div role="group"><ol type="A"><li>A|B</li><li>C|D</li></ol></div>'
+    # A pictured option or an expression between two selections cannot
+    # be the native translated conjunction. Keep each option separate.
+    pictures = fixture()['questions'][2]
+    for html, key in ((pictures['html'], pictures['key'] + '\nC: AA'), (choice, 'A|B\nC|D\nAA')):
+        legacy = worksheet({'html': html.replace('</ol>', '<li>AA</li></ol>'), 'key': key})
+        output = exchange(page, project(legacy)['vershion'])
+        assert 'file' in output, output.get('error')
+        item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        assert item['type'] == 'multiple-choice' and item['allowMultiple']
+        assert len(item['choices']) == 3 and all(c['correct'] for c in item['choices'])
+        assert 'Check the selected choices' in ' '.join(output['notes'])
+        if html == choice:
+            assert all(label in json.dumps(c) for label, c in zip(('A|B', 'C|D', 'AA'), item['choices']))
+        else:
+            assert all('block-image' in json.dumps(c) for c in item['choices'][:2])
+        reopened = project(output['file'])
+        assert reopened['vershion']['questions'][0]['choiceSets'] == [['ABC']]
+        for kind in ('print', 'docx'):
+            assert 'choiceSets' not in reopened[kind]['questions'][0]
+    # Pictures elsewhere in the list do not verify a plain-text separator.
+    # A written response cannot hold both images. Refuse to drop either one.
+    mixed = worksheet({'html': pictures['html'].replace('</ol>', '<li>ou</li></ol>'),
+                       'key': pictures['key'].replace('\n', '\nC: ou\n')})
+    assert 'pictures verSHion cannot keep' in exchange(page, project(mixed)['vershion'])['error']
     units = r'\(|v|=3\text{ m/s}\) \(P(\text{A}|\text{B})\)'
     cases = worksheet({'html': units, 'key': units}, {'html': choice, 'key': 'A|B\n\nC|D'},
                       {'html': '<table><tr><td><ol><li>AA</li><li>BB</li></ol></td></tr></table>'},

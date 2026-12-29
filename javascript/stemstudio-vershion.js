@@ -8,6 +8,7 @@ const groupSelector = '[role="radiogroup"], [role="group"]';
 // Studio surrounds converted TeX with spaces in a prompt, but not in a key.
 // Ignore whitespace only when comparing a key with the visible options.
 const normalized = value => value.replace(/\s+/gu, '');
+const simpleMath = /^(?:\p{N}+|[\p{L}\p{N}]+\p{Sm}[\p{L}\p{N}]+)$/u;
 const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
 
 function choiceRecord(group, key, id, write, sets) {
@@ -20,18 +21,13 @@ function choiceRecord(group, key, id, write, sets) {
     const labels = options.map(option => normalized(option.textContent));
     const correct = new Set();
     const hasPictures = !!lists[0].querySelector('img');
-    const rows = multiple ? key.trim().split('\n') : [key];
+    let rows = multiple ? key.trim().split('\n') : [key];
     // A structured verSHion choice stores one correct set. Preserve every
     // alternative in a written-response key, including older unmarked keys.
     if (sets && (!multiple || sets.length !== 1 || sets[0].length !== rows.length)) return null;
-    // Old keys have no source locale. Any interior line, even one with
-    // a letter matching an option, could be a translated separator.
-    if (!sets && rows.length > 1) {
-        const lines = rows.map(row => row.trim()).filter(Boolean);
-        if (lines.length > 2 || lines.some(line => /^(?:or|— .+ —)$/i.test(line))) return null;
-    }
+    if (!sets && multiple && !hasPictures) rows = rows.filter(row => row.trim());
+    if (!sets && rows.length > 1 && rows.some(row => /^(?:or|— .+ —)$/i.test(row.trim()))) return null;
     for (const [position, row] of rows.entries()) {
-        if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
         if (sets && (!match || match[1] !== sets[0][position])) return null;
         if (multiple && hasPictures && !match) return null;
@@ -39,13 +35,19 @@ function choiceRecord(group, key, id, write, sets) {
         // an option too, its letter could falsely identify a different one.
         const literal = labels.indexOf(normalized(row));
         const index = match ? match[1].charCodeAt(0) - 65 : literal;
+        const pictured = match && options[index]?.querySelector('img');
+        const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));
+        // Old keys omit the locale. A word between selections might be
+        // a translated separator, even with a letter. The native separator
+        // cannot match a picture, a number or a binary math expression.
+        if (!sets && position > 0 && position < rows.length - 1) {
+            if (/^or$/i.test(value) || (!pictured && !simpleMath.test(value))) return null;
+        }
         if (multiple && !sets && match && literal >= 0) {
             if (hasPictures || labels[index] === normalized(match[2]) || labels.lastIndexOf(normalized(row)) !== literal) return null;
             correct.add(literal);
             continue;
         }
-        const pictured = match && options[index]?.querySelector('img');
-        const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));
         if (index < 0 || index >= options.length || (!match && labels.lastIndexOf(value) !== index)) return null;
         if ((!pictured && !value) || value !== labels[index]) return null;
         correct.add(index);
@@ -108,6 +110,9 @@ function answerRecord(fragment, key, id, write, notes, where, part = false, sets
         structured = group.querySelector('.match') ? !part && matchingRecord(group, key, id, write) :
             choiceRecord(group, key, id, write, sets);
         if (structured) {
+            if (!sets && structured.allowMultiple && structured.choices.filter(choice => choice.correct).length > 2) {
+                notes.add(where + ' uses an older key without saved selections. Check the selected choices in verSHion.');
+            }
             // Keep column headings and any other prose around the lists.
             const selector = structured.type === 'matching' ? '.match > ol, .matchans' : ':scope > ol, :scope > ul';
             group.querySelectorAll(selector).forEach(list => list.remove());
