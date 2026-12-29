@@ -35,6 +35,29 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result
 
+    def test_legacy_spaced_filename_and_chapter_specific_ambiguity(self):
+        self.page('0.1 Overview', '<div class="problem-set"><div class="problem">Problem 1. Sample</div></div>')
+        self.page('0.2', '<div class="problem-set"><div class="problem">Problem 2. Sample</div></div>')
+        self.page('0.3a', 'unrecognized')
+        self.page('Chapter_0_assembled', 'byproduct')
+        self.run_split(status=1)
+        self.assertEqual(list(brief.manifest(self.work)), ['0.1-p01', '0.2-p02'])
+        ledger = json.loads((self.work / 'inventory.json').read_text())
+        self.assertEqual({r['path']: r['status'] for r in ledger['sources']}, {
+            'html/0.1 Overview.html': 'reader', 'html/0.2.html': 'reader', 'html/0.3a.html': 'ambiguous',
+            'html/Chapter_0_assembled.html': 'skipped'})
+
+    def test_solution_content_collected_exactly_once(self):
+        self.page('0.1', """<div class="problem-set"><div class="problem">Problem 1. Sample
+          <div class="solution-content">PRIVATE1</div></div><div class="problem">Problem 2. Sample
+          <details class="solution"><div class="solution-content">PRIVATE2</div></details></div></div>""")
+        ledger, files = self.extract()
+        for item in ledger['items']:
+            self.assertEqual(item['solutions'], 1)
+            body = files['items/' + item['id'] + '.md']
+            self.assertEqual(body.count('PRIVATE'), 1)
+            self.assertNotIn('PRIVATE', body.split('## Book answer')[0])
+
     def test_flat_problems_code_and_multiple_scenarios(self):
         self.page('0.10_sample', """
         <div class="example"><p class="example-title">Concepts in Practice: Tasks</p>

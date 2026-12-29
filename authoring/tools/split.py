@@ -16,10 +16,10 @@ import sys
 
 if __package__:
     from .preflight import COMPONENTS, binding, chapter_of, managed_location, require
-    from .sources import SECTION, digest, discover, read_source
+    from .sources import SECTION, digest, discover, order, read_source
 else:
     from preflight import COMPONENTS, binding, chapter_of, managed_location, require
-    from sources import SECTION, digest, discover, read_source
+    from sources import SECTION, digest, discover, order, read_source
 
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 SKIP = {'script', 'style', 'svg', 'nav', 'video', 'audio'}
@@ -124,6 +124,19 @@ def exercise(node):
     return any(node.has(c) for c in ('example', 'problem', 'problem-set', 'inv-panel', 'collaborative-exercise'))
 
 
+def answer_heading(node):
+    return node.tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6') and re.match(
+        r'^(?:(?:chapter\s+\d+\s+)?(?:review\s+)?answer(?:s|\s+key)|solutions)\b', line(text(node)), re.I)
+
+
+def visible_material(root):
+    """A review key may be ordinary paragraphs and tables following a heading."""
+    for node in root.walk():
+        if answer_heading(node) and not any(exercise(p) or solution(p) for p in ancestors(node)):
+            break
+        yield node
+
+
 def plain(node):
     if isinstance(node, str):
         return node
@@ -195,8 +208,11 @@ def reference_index(pages):
     """Only index visible material. Never borrow a table from a solution as a given."""
     index = defaultdict(list)
     for row, root in pages:
-        for n in root.walk():
-            if any(solution(p) or ('components' in row and exercise(p)) for p in ancestors(n)):
+        for n in visible_material(root):
+            if n.tag not in ('table', 'figure', 'figcaption') and not n.has('def-figure'):
+                continue
+            if any(solution(p) or ('components' in row and exercise(p))
+                   for p in (*ancestors(n), *n.walk())):
                 continue
             if n.tag == 'table':
                 caption = next((kid for kid in as_nodes(n) if kid.tag == 'caption'), None)
@@ -238,12 +254,12 @@ def references(body, nodes, index, issues):
     return body, links
 
 
-def assets(nodes):
+def assets(nodes, *, answer=False):
     found = []
     for n in dict.fromkeys(n for node in nodes for n in node.walk()):
         if n.tag not in ('img', 'svg'):
             continue
-        item = dict(line=n.line, kind=n.tag, role='answer' if any(solution(a) for a in ancestors(n)) else 'prompt',
+        item = dict(line=n.line, kind=n.tag, role='answer' if answer or any(solution(a) for a in ancestors(n)) else 'prompt',
                     description='UNRESOLVED:' not in text(n))
         if n.tag == 'img':
             item['src'] = n.attrs.get('src') or ''
@@ -264,7 +280,13 @@ def ambiguous(row, node, kind, reason):
 def make_item(row, nodes, kind, number, title, index, *, setup=(), answers=(), issues=()):
     """Keep the private answer separate from the prompt, including inline and shared solutions."""
     nodes = list(nodes)
-    problems = [n for node in nodes for n in node.walk() if n.has('solution')]
+    if 'components' in row:
+        for node in (*setup, *nodes):
+            nested = [n for n in node.walk() if n is not node and exercise(n)]
+            require(not nested and (node not in setup or not exercise(node)),
+                    f"{row['section']}, line {node.line}: nested exercise or mixed component in prompt")
+    problems = [n for node in nodes for n in node.walk() if solution(n)
+                and not any(solution(p) for p in ancestors(n))]
     parts = [clean(text(n)) for n in problems] + [clean(text(n)) for n in answers]
     prompt = clean(''.join(text(n, True) for n in nodes))
     shared = clean(''.join(text(n, True) for n in setup))
@@ -278,7 +300,7 @@ def make_item(row, nodes, kind, number, title, index, *, setup=(), answers=(), i
     for obj, label in re.findall(r'\b(Table|Figure)\s+' + REFERENCE, '\n'.join(parts), re.I):
         if (obj.title(), label) not in index and f'{obj} {label}' not in prompt:
             issues.append(f'{obj.title()} {label}: verify solution-only reference')
-    figures = assets([*all_nodes, *answers])
+    figures = assets(all_nodes) + assets(answers, answer=True)
     if any(obj['role'] == 'prompt' for obj in figures):
         issues.append('verify the student figure and its text alternative')
     if any(not obj['description'] for obj in figures):
@@ -380,7 +402,7 @@ def problem_items(group, row, index, records):
                     content = [el for el in as_nodes(node)[j:] if not solution(el)]
                     ranges.append((max(first, number + 1), last, content))
         extra = answers.pop(number, [])
-        if len(extra) > 1 or (extra and any(k.has('solution') for n in nodes for k in n.walk())):
+        if len(extra) > 1 or (extra and any(solution(k) for n in nodes for k in n.walk())):
             records.append(ambiguous(row, node, 'problem', f'multiple answers for problem {number}'))
             continue
         records.append(make_item(row, nodes, 'p', number, f'Problem Set {section}, Problem {number}', index,
@@ -438,7 +460,7 @@ def page_items(main, row, index):
     records, concepts, serials = [], [], Counter()
     section = row['section']
     allowed = {COMPONENTS[c] for c in row.get('components', ())}
-    for n in main.walk():
+    for n in visible_material(main) if allowed else main.walk():
         if n.tag in SKIP or any(solution(a) or a.tag in SKIP for a in ancestors(n)):
             continue
         if n.has('example'):
@@ -449,6 +471,8 @@ def page_items(main, row, index):
             if m and m[2] == section:
                 kind = 'ex' if m[1].lower() == 'example' else 'tin'
                 if not allowed or kind in allowed:
+                    require(not allowed or not any(exercise(p) for p in ancestors(n)),
+                            f'{section}, line {n.line}: example inside a different exercise')
                     records.append(make_item(row, [n], kind, int(m[3]), title, index))
             elif title.startswith('Concepts in Practice'):
                 if allowed:
@@ -470,11 +494,14 @@ def page_items(main, row, index):
                 reason = 'example label disagrees with section' if m else 'unrecognized example title'
                 records.append(ambiguous(row, n, 'example', reason))
         elif n.has('definition') or n.has('important-rule') or n.has('theorem'):
-            if not any(solution(k) or (allowed and exercise(k)) for k in ancestors(n)):
+            if not any(solution(k) or (allowed and exercise(k)) for k in ancestors(n)) and not (
+                    allowed and any(exercise(k) for k in n.walk())):
                 concepts.append(clean(text(n, True)))
         elif n.has('problem-set'):
             if not allowed or 'p' in allowed:
-                if allowed and any(k.has('example') or k.has('inv-panel') for k in n.walk()):
+                if allowed and (any(exercise(p) for p in ancestors(n)) or
+                                any(k.has('example') or k.has('inv-panel') or k.has('collaborative-exercise')
+                                    for k in n.walk())):
                     raise ValueError(f'{section}: mixed exercise families inside problem set')
                 problem_items(n, row, index, records)
         elif n.has('problem') and not any(p.has('problem-set') for p in ancestors(n)):
@@ -495,14 +522,32 @@ def page_items(main, row, index):
     return sorted(records, key=lambda r: r['line']), concepts
 
 
+def review_number(node):
+    children = as_nodes(node)
+    first = children[0] if children and node.tag == 'p' else None
+    return (re.fullmatch(r'(\d+)[.)]', line(text(first)))
+            if first and first.tag in ('strong', 'b') else None)
+
+
 def built_review(main, row, index):
     """A separate built review can contain problem sets or numbered Markdown paragraphs.
 
     A link to a PDF or a source file with no tasks on the page never becomes a review.
     """
     records = []
-    sets = [n for n in main.walk() if n.has('problem-set') and not any(solution(p) for p in ancestors(n))]
+    visible = [n for n in visible_material(main) if not any(solution(p) for p in ancestors(n))]
+    sets = [n for n in visible if n.has('problem-set')]
+    for node in visible:
+        require(not (node.has('example') or node.has('inv-panel') or node.has('collaborative-exercise')),
+                f"{row['section']}, line {node.line}: mixed exercise families in chapter review")
+        in_group = any(p.has('problem-set') for p in ancestors(node))
+        if node.has('problem') and not in_group:
+            raise ValueError(f"{row['section']}, line {node.line}: review problem outside a problem set")
+        if review_number(node) and not in_group and (sets or node.parent is not main):
+            raise ValueError(f"{row['section']}, line {node.line}: mixed or nested numbered review layout")
     if sets:
+        require(not any(answer_heading(n) and not any(exercise(p) for p in ancestors(n)) for n in main.walk()),
+                f"{row['section']}: separate answer key with problem sets needs explicit association")
         for group in sets:
             problem_items(group, row, index, records)
     else:
@@ -515,15 +560,12 @@ def built_review(main, row, index):
         destination = parts
         current = None
         for node in as_nodes(main):
-            if node.tag in ('h1', 'h2', 'h3', 'h4', 'hr'):
-                if re.match(r'^Answer key\b', line(text(node)), re.I):
+            if node.tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'):
+                if answer_heading(node):
                     destination = answers
                 current, active, setup = None, [], []
                 continue
-            children = as_nodes(node)
-            first = children[0] if children and node.tag == 'p' else None
-            match = (re.fullmatch(r'(\d+)[.)]', line(text(first)))
-                     if first and first.tag in ('strong', 'b') else None)
+            match = review_number(node)
             if match:
                 number = int(match[1])
                 require(number not in destination, f"{row['section']}: duplicate built review number {number}")
@@ -534,10 +576,14 @@ def built_review(main, row, index):
                     shared[number] = active
             if current is not None:
                 current.append(node)
+            elif destination is answers and clean(text(node)):
+                raise ValueError(f"{row['section']}, line {node.line}: unnumbered review answer")
             elif destination is parts and not solution(node):
                 setup.append(node)
         require(not set(answers).difference(parts), f"{row['section']}: unmatched built review answer")
         for number, nodes in parts.items():
+            require(not answers[number] or not any(solution(k) for node in nodes for k in node.walk()),
+                    f"{row['section']}: multiple answers for review problem {number}")
             records.append(make_item(row, nodes, 'p', number, 'Review', index,
                                      setup=shared[number], answers=answers[number]))
     for record in records:
@@ -673,7 +719,7 @@ def extract_signed(book, pins, pages):
             expected[section, COMPONENTS[name]] = decision['count']
         rows.append(dict(path=f'{section}.html', section=section, chapter=chapter_of(section), status='reader',
                          sha256=pin['page_sha256'], components=sorted(selection)))
-    rows.sort(key=lambda r: 'chapter_review' in r['components'])
+    rows.sort(key=lambda r: ('chapter_review' in r['components'], order(r['section'])))
     require(sum('chapter_review' in r['components'] for r in rows) <= 1, 'conflicting chapter reviews')
     ledger, files = extract(None, rows, verified_pages=pages)
     ledger['binding'] = binding(book, pins)

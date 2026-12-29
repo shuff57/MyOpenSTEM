@@ -64,7 +64,7 @@ def write_json(path, value):
 def make_chapter(root, book, chapter, title, credit, license_id, pages, extraction):
     pins = {s: values[0] for s, values in pages.items()}
     identity = preflight.binding(book, pins)
-    slug = book + (f'-ch{chapter}' if chapter.isdigit() else f'-appendix-{chapter.lower()}')
+    slug = preflight.chapter_slug(book, chapter)
     inventory, files = extraction
     gate = dict(schema=1, book=book, root=str(root), sections=pins, binding=identity,
                 inventory_sha256=digest(as_json(inventory)))
@@ -78,7 +78,7 @@ def make_chapter(root, book, chapter, title, credit, license_id, pages, extracti
         if not work.exists():
             with tempfile.TemporaryDirectory(dir=parent, prefix='.prepare-') as tmp:
                 split.write_split(tmp, config, inventory, files)
-                preflight.workspace(tmp, 'plan')
+                preflight.workspace(tmp, 'plan', preparing=True)
                 os.rename(tmp, work)
         preflight.require(work.is_dir() and not work.is_symlink(), 'unsafe chapter workspace')
         preflight.require(preflight.read_json(work / 'book.json') == config, 'book settings changed, preserve this revision')

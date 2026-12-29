@@ -7,7 +7,7 @@ import re
 
 CHAPTER = r'(?:[0-9]+|[A-Z])'
 SECTION = rf'{CHAPTER}\.[0-9]+'
-PAGE = re.compile(rf'({SECTION})(?:[_-].*)?\.html$')
+PAGE = re.compile(rf'({SECTION})(?:[ _-].*)?\.html$')
 REVIEW = re.compile(rf'(Chapter|Appendix)_({CHAPTER})_Review\.md$')
 # Include credits in revision identity even when they are not embedded in a page.
 METADATA = ('book_manifest.yaml', 'source_access.yaml', 'SOURCES.md', 'attribution.md')
@@ -15,6 +15,8 @@ METADATA = ('book_manifest.yaml', 'source_access.yaml', 'SOURCES.md', 'attributi
 
 def order(value):
     """Chapter zero, other numbers, appendices, then review."""
+    if re.fullmatch(r'review-\d+', str(value)):
+        return ((0, int(value.split('-')[1])), (2, 0))
     return tuple((0, int(part)) if part.isdigit() else (1, part) for part in str(value).split('.'))
 
 
@@ -51,7 +53,10 @@ def discover(book):
             match = PAGE.fullmatch(path.name)
             if not match:
                 assembled = re.fullmatch(r'Chapter_(\d+)_assembled\.html', path.name)
+                named = re.match(rf'(?:(?:Chapter|Appendix)[ _-])?({CHAPTER})[. _-]', path.name, re.I)
+                chapter = dict(chapter=named[1].upper()) if named else {}
                 rows.append(source_row(book, path, status='skipped' if assembled else 'ambiguous',
+                                       **chapter,
                                        reason='assembled chapter copy' if assembled else 'unrecognized reader filename'))
                 continue
             section = match[1]
@@ -62,7 +67,9 @@ def discover(book):
         for path in sorted(folder.glob('*_Review.md')):
             match = REVIEW.fullmatch(path.name)
             if not match or (match[1] == 'Chapter') != match[2].isdigit():
-                rows.append(source_row(book, path, status='ambiguous', reason='unrecognized review filename'))
+                named = re.match(rf'(?:Chapter|Appendix)[ _-]({CHAPTER})[. _-]', path.name, re.I)
+                chapter = dict(chapter=named[1].upper()) if named else {}
+                rows.append(source_row(book, path, status='ambiguous', **chapter, reason='unrecognized review filename'))
                 continue
             rows.append(source_row(book, path, chapter=match[2], section='Review', status='review'))
     # A dedicated appendix has always taken priority over the root fallback.

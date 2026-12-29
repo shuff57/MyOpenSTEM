@@ -125,6 +125,66 @@ class GateFixture(unittest.TestCase):
 
 
 class TextGateTest(GateFixture):
+    def test_review_heading_disambiguation_and_mixed_categories(self):
+        path = self.root / '10.3_review.html'
+        for title in ['10.3 Chapter 99 Review', '10.3 Quiz Review', '10.3 Chapter 10 Review of Chapter 2']:
+            for review in [False, True]:
+                with self.subTest(title=title, review=review), self.assertRaises(preflight.Hold):
+                    preflight.page_identity(path, f'<h1>{title}</h1>'.encode(), '10.3', review)
+        for title in ['10.3 Chapter Review', '10.3 Chapter 10 Review', '10.3 Review']:
+            preflight.page_identity(path, f'<h1>{title}</h1>'.encode(), '10.3', True)
+        self.rows[0]['components']['chapter_review'] = self.decision(self.rows[0], 1)
+        self.pin()
+        self.check_hold('mixed review')
+        self.rows[0]['components'].pop('chapter_review')
+        self.publish_fixture()
+        self.check_hold('mixed review')
+
+    def test_review_answer_table_cannot_supply_a_prompt_or_a_concept(self):
+        row = self.add_review()
+        path = Path(row['page'])
+        path.write_text(path.read_text().replace('</main>',
+            '<table><caption>Table 10.2.1</caption><tr><td>PRIVATE</td></tr></table>'
+            '<img src="answer.svg" alt="PRIVATE"></main>'))
+        self.pin()
+        work = self.selected('10.1:examples', 'review-10:chapter_review')
+        item = (work / 'items/10.1-ex01.md').read_text()
+        self.assertIn('UNRESOLVED: Table 10.2.1', item)
+        self.assertNotIn('PRIVATE', item)
+        self.assertIn('PRIVATE', (work / 'items/R-01.md').read_text())
+        self.assertNotIn('PRIVATE', '\n'.join(brief.plan_brief(work, 'Review')[1]))
+        ledger = json.loads((work / 'inventory.json').read_text())
+        self.assertEqual(ledger['items'][-1]['figures'][0]['role'], 'answer')
+
+    def test_mixed_layout_and_embedded_unsigned_exercise_stop_before_writing(self):
+        row = self.add_review()
+        path = Path(row['page'])
+        group = '<div class="problem-set"><div class="problem">Problem 2. Sample</div></div>'
+        path.write_text(path.read_text().replace('</h1>', '</h1>' + group))
+        self.pin()
+        with self.assertRaisesRegex(ValueError, 'mixed or nested'):
+            self.selected('review-10:chapter_review')
+        path = Path(self.rows[0]['page'])
+        path.write_text(path.read_text().replace('Table 10.2.1', group))
+        self.pin()
+        with self.assertRaisesRegex(ValueError, 'nested exercise'):
+            self.selected('10.1:examples')
+        self.assertFalse((self.root / 'banks').exists())
+
+    def test_private_settings_and_assignment_paths_are_bound(self):
+        work = self.prepare()
+        settings = json.loads((work / 'book.json').read_text())
+        for field in ('attribution', 'book', 'slug', 'license'):
+            save(work / 'book.json', dict(settings, **{field: 'different'}))
+            with self.assertRaises(preflight.Hold):
+                preflight.workspace(work, 'seed')
+        save(work / 'book.json', settings)
+        for name in ('groups.tsv', 'plan.tsv', 'probes'):
+            (work / name).symlink_to(self.proof)
+            with self.assertRaises(preflight.Hold):
+                preflight.workspace(work, 'seed')
+            (work / name).unlink()
+
     def test_default_hold_and_forged_boolean(self):
         self.listing.unlink()
         self.check_hold('eligible.json')

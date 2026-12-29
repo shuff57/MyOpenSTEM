@@ -81,6 +81,10 @@ def chapter_of(section):
     return section.removeprefix('review-').split('.')[0]
 
 
+def chapter_slug(book, chapter):
+    return book + (f'-ch{chapter}' if chapter.isdigit() else f'-appendix-{chapter.lower()}')
+
+
 def selections(sections, components):
     """Build an explicit product or a per-section list. Never infer 'all'."""
     request = {}
@@ -111,15 +115,22 @@ def page_identity(path, raw, section, review):
     require(len(parser.headings) == 1, 'page must have one unambiguous section heading')
     title = ' '.join(parser.headings[0].split())
     heading = re.search(rf'(?<![\w.])({SECTION})(?!\w|\.\d)', title)
+    chapter = chapter_of(section)
+    named_chapters = re.findall(r'\b(?:Chapter|Appendix)\s+(\d+|[A-Z])\b', title, re.I)
     if section.startswith('review-'):
-        require(not heading and re.search(rf'\bChapter\s+{chapter_of(section)}\b', title, re.I),
-                'unnumbered review heading disagrees with chapter')
+        require(not heading and named_chapters == [chapter], 'unnumbered review heading disagrees with chapter')
     else:
-        require(heading and heading[1] == section, 'built page heading disagrees with section')
+        require(heading and heading[1] == section and not title[:heading.start()].strip(' #.:-'),
+                'built page heading disagrees with section')
     if review:
-        require(re.search(r'\breview\b', title, re.I), 'expected a dedicated built chapter review')
+        require(not named_chapters or named_chapters == [chapter], 'review heading disagrees with chapter')
+        label = title[heading.end():].strip(' #.:-–—') if heading else title
+        role = 'Chapter' if chapter.isdigit() else 'Appendix'
+        dedicated = rf'(?:{role}(?:\s+{chapter})?[\s:–—-]+Review|Review\s+of\s+{role}\s+{chapter})\b'
+        require(re.match(dedicated, label, re.I) or label.casefold() == 'review',
+                'expected a dedicated built chapter review')
     else:
-        require(not re.search(r'\bchapter(?:\s+\d+)?\s+review\b', title, re.I), 'review cannot authorize ordinary items')
+        require(not re.search(r'\breview\b', title, re.I), 'review cannot authorize ordinary items')
 
 
 def positive_rows(root):
@@ -193,9 +204,11 @@ def verify_section(root, book, section, components):
     chapter = chapter_of(section)
     for row in (record, pin):
         require(str(row.get('chapter', None if review else chapter)) == chapter, f'{target}: missing or wrong chapter')
-        if review:
-            require(not (set((row.get('components') or {})) & {'problems', 'examples', 'tins'}),
-                    f'{target}: mixed review and section signoffs')
+        signed = row.get('components')
+        require(isinstance(signed, dict) and signed, f'{target}: missing component signoff')
+        require(set(signed) <= COMPONENTS.keys(), f'{target}: unknown component')
+        require('chapter_review' not in signed or set(signed) == {'chapter_review'},
+                f'{target}: mixed review and section signoffs')
     for flag in ('built', 'passed', 'verified'):
         require(record.get(flag) is True, f'{target}: {flag} is not true')
     require(record.get('unresolved') == [], f'{target}: unresolved or unreported issues')
@@ -261,7 +274,7 @@ def check_native(work, identity):
         require(stamps == [identity], f'{path.stem}: missing or stale SOURCE binding')
 
 
-def workspace(work, stage='plan'):
+def workspace(work, stage='plan', *, preparing=False):
     """All sections are checked, including shared context. No inherited clearance for old banks."""
     work = Path(work).resolve()
     location = managed_location(work)
@@ -313,6 +326,15 @@ def workspace(work, stage='plan'):
         fields = row.split('\t', 2)
         require(len(fields) == 3 and f'items/{fields[0]}.md' in generated,
                 'unbound manifest item or section')
+    slug = chapter_slug(book, str(config['chapter']))
+    require(config.get('slug') == slug and work.parent == root / 'banks' / book / 'conversion' / slug,
+            'wrong conversion directory or chapter slug')
+    require((preparing and work.name.startswith('.prepare-')) or work.name == signature(config),
+            'book settings changed, prepare a new revision')
+    for folder in ('briefs', 'scratch', 'items', 'concepts', 'review', 'q', 'probes'):
+        require(not (work / folder).is_symlink(), f'{folder} must be a local directory')
+    for name in ('plan.tsv', 'groups.tsv'):
+        require(not (work / name).is_symlink(), f'{name} must be a local file')
     if stage in ('check', 'pack', 'compare', 'seed'):
         check_native(work, identity)
     return identity
