@@ -105,7 +105,7 @@ Add the surrounding tags in the student prompt.</p>
   &lt;span class="stem-entry" data-mode="count"&gt;$answerbox[0]&lt;/span&gt;&lt;/p&gt;
   &lt;p&gt;Find the probability of drawing a green tile. Use 2 decimal places.
   &lt;span class="stem-entry" data-mode="probability" data-places="2"&gt;$answerbox[1]&lt;/span&gt;&lt;/p&gt;
-  &lt;p&gt;What percentage of the tiles are blue? Round to the nearest whole percent.
+  &lt;p&gt;What percentage of the tiles are blue? Give a whole percent.
   &lt;span class="stem-entry" data-mode="percent" data-places="0"&gt;$answerbox[2]&lt;/span&gt; %&lt;/p&gt;
   &lt;p&gt;Which colors have at least 10 tiles? Select all that apply.&lt;/p&gt;
   $answerbox[3]
@@ -270,8 +270,10 @@ the spread of simulated sample means. Grade the prediction from the population m
 <h3>Student prompt (QTEXT)</h3>
 <pre><code class="qtext">&lt;p&gt;The masses of small parcels are normally distributed with mean
 $mu grams and standard deviation $sigma grams. For independent random
-samples of $n parcels, predict the standard error of the sample mean.
-Then draw samples and compare the spread with your prediction.&lt;/p&gt;
+samples of $n parcels, calculate the standard error of the sample mean.
+Enter your prediction before running the simulation. Only that prediction is graded.
+As an optional check, draw 100 samples and compare the standard deviation
+of the 100 sample means with your prediction.&lt;/p&gt;
 &lt;div class="stem-sampling" data-mean="$mu" data-sd="$sigma"
      data-n="$n" data-step="0.01"&gt;
   &lt;div&gt;Standard error in grams, to 2 decimal places $answerbox&lt;/div&gt;
@@ -440,7 +442,8 @@ Ask for a value in the original units.</p>
 <h3>Student prompt (QTEXT)</h3>
 <pre><code class="qtext">&lt;p&gt;Packing times are normally distributed with mean
 $mu seconds and standard deviation $sigma seconds. Find the cutoff
-below which $percent% of packing times fall.&lt;/p&gt;
+below which $percent% of packing times fall. Use an inverse normal calculator
+and round only the final cutoff.&lt;/p&gt;
 &lt;div class="stem-axis" data-precision="1" data-label="Cutoff"
      data-min="20" data-max="80" data-step="0.01"
      data-kind="normal" data-mean="$mu" data-sd="$sigma" data-shade="left"&gt;
@@ -511,8 +514,9 @@ For two independently graded limits, use <a href="#interval">Draw a confidence i
 <p>Choose <strong>Multipart</strong>. Give the probabilities for individual values. Grade one cumulative probability at each step.</p>
 <h3>Student prompt (QTEXT)</h3>
 <pre><code class="qtext">&lt;p&gt;A sensor reports 0, 1 or 2 alerts per hour. The probabilities
-are $p0, $p1 and $p2 respectively. Set each step height to
-the probability of at most that many alerts. Use decimals.&lt;/p&gt;
+are $p0, $p1 and $p2 respectively. At each alert count, enter the probability
+of that many alerts or fewer. This is the level of the cumulative graph
+at that count. Use decimals.&lt;/p&gt;
 &lt;div class="stem-series" data-type="steps" data-labels="0|1|2"
   data-max="1" data-step="0.01"&gt;
   &lt;div&gt;At most 0 $answerbox[0]&lt;/div&gt;
@@ -578,8 +582,9 @@ Give one field for each expected count.</p>
 <h3>Student prompt (QTEXT)</h3>
 <pre><code class="qtext">&lt;p&gt;A game awards 0, 1 or 2 tokens with probabilities 0.50, 0.30
 and 0.20, respectively. In $plays plays, the observed counts were
-32, 29 and 19 in that order. Draw or enter the expected counts
-as whole numbers.&lt;/p&gt;
+32, 29 and 19 in that order. Use the probabilities to find the expected
+counts for $plays plays. Enter whole numbers or draw the bars.
+You can compare your predictions with the observed counts afterward.&lt;/p&gt;
 &lt;div class="stem-series" data-type="bars" data-labels="0|1|2"
      data-observed="32,29,19" data-max="$plays" data-step="1"&gt;
   &lt;div&gt;0 tokens $answerbox[0]&lt;/div&gt;
@@ -757,7 +762,7 @@ $abstolerance = 0.05</code></pre>
 <h2>Draw a box plot from the data</h2>
 <p>Choose <strong>Multipart</strong>. Use one Number field for each value in the five-number summary. The whiskers extend to the minimum and maximum.</p>
 <h3>Student prompt (QTEXT)</h3>
-<pre><code class="qtext">&lt;p&gt;Delivery times in minutes, in order, were $data.
+<pre><code class="qtext">&lt;p&gt;Delivery times in minutes, from smallest to largest, were $data.
 Draw the box plot. Use the median of each half for the
 quartiles and extend the whiskers to the extreme values.&lt;/p&gt;
 &lt;div class="stem-graph" data-type="box" data-min="0"
@@ -791,7 +796,8 @@ $abstolerance = 0.01</code></pre>
 <h3>Student prompt (QTEXT)</h3>
 <pre><code class="qtext">&lt;p&gt;A model predicts travel time in minutes as $base plus
 $rate times the distance in kilometers. A $km km trip took
-$actual minutes. Mark its residual in minutes.&lt;/p&gt;
+$actual minutes. Mark the residual (observed time minus predicted time)
+on the vertical scale or enter its value in minutes.&lt;/p&gt;
 &lt;div class="stem-axis" data-precision="1" data-orientation="vertical"
   data-min="-10" data-max="10" data-step="0.1"
   data-label="Residual" data-marker="0"&gt;

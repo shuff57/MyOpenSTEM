@@ -11,6 +11,7 @@
 | Change how a question type or chart is written | the one file in `guides/` (see `guides/INDEX.md`) |
 | Change what the in-app AI is sent | `includes/stemstudioguides.php` |
 
-Stages run in order. Each one reads the previous stage's files in `$W` and writes its own there;
-a person may edit any of them between stages. Outputs sit in `$W` instead of inside the stage
-folders because they hold answer keys.
+Stages run in order. Each one reads the previous stage's files in `$W` and writes its own
+there. For signed conversions, start with **Signed sections** in stage 01 and keep the
+generated source files and settings unchanged. Plans, drafts and review notes stay editable.
+All work stays outside this checkout because it contains answer keys.

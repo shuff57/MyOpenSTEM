@@ -4,7 +4,7 @@ One question per file, `q/<ID>.q`:
 
     ID: 2.2-p01                  (equals the file name)
     TITLE: 2.2 Problem 1: Cars sold per week      (book label, colon, short topic)
-    TYPE: multipart              (number | calculated | choices | multans | matching | string | essay | multipart)
+    TYPE: multipart              (number | calculated | numfunc | interval | calcinterval | choices | multans | matching | string | essay | multipart)
     NOTES: optional, one line: anything the teacher should know
     === CONTROL
     question code (PHP-like; statements on their own lines)
@@ -43,7 +43,8 @@ to open during a try in RESOURCES. See `guided-practice.md` for an example.
 - A literal dollar sign is `\$` in both CONTROL strings and QTEXT.
 - Math goes in backticks as AsciiMath (`` `bar x = 3.2` ``).
 - Join a list for display with `arraytolist($a,true)`; `implode` and `array_slice` are rejected.
-- Only `loadlibrary("stats")` may be loaded. Do not set `$showanswer`. No JavaScript, no outside images.
+- Only `loadlibrary("stats")` may be loaded. Do not set `$showanswer`. No JavaScript, custom stylesheets or outside images.
+  Keep keys and worked steps out of the prompt, including hidden elements.
 
 ## Done means
 

@@ -238,7 +238,12 @@ Try a model | https://example.org/model
     try:
         path.write_text(guided)
         run('sh', TOOLS / 'check.sh', work, '--blind')
-        assert (work / 'review/blind.txt').read_text() == blind
+        # The receipt changes with the question source, even for invisible help edits.
+        # All student content after that opaque header must remain byte-identical.
+        before, _, body = blind.partition('\n')
+        after, _, guided_body = (work / 'review/blind.txt').read_text().partition('\n')
+        assert before.startswith('Packet: ') and after.startswith('Packet: ') and before != after
+        assert guided_body == body
         run('sh', TOOLS / 'pack.sh', work)
         pack = (work / 'review/pack.imas').read_text()
         assert '\nSOLUTION\n<div class="stem-walkthrough">' in pack
