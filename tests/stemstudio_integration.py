@@ -409,29 +409,36 @@ def check_choice_edit(page, out):
         'name': 'parts.json', 'mimeType': 'application/json', 'buffer': json.dumps(package).encode()}))
     page.locator('#studio-sheet-items .ws-item-name').click()
     editor.locator('li').first.evaluate(edit_option)
-    for action in ['options', 'key']:
-        if action == 'key':
+    for action in ['options', 'key', 'indent']:
+        if action != 'options':
             page.locator('#studio-undo').click()
             page.locator('#studio-sheet-items summary').filter(has_text='Teacher key').click()
             key = page.get_by_label('Answer for this version', exact=True)
-            key.fill(key.input_value().replace('A: AA', 'A: BB', 1))
+            if action == 'key':
+                key.fill(key.input_value().replace('A: AA', 'A: BB', 1))
+            else:
+                key.fill(' ' + key.input_value().replace('\nPart 2.', '\n\tPart 2.'))
         path = out / ('part-' + action + '.json')
         download(page, 'download', path)
         saved, = json.loads(path.read_bytes())['worksheet']['questions']
-        assert saved['choiceSets'] == {'1': ['ABC']}
+        assert saved.get('choiceSets') == ([['ABC'], ['ABC']] if action == 'indent' else {'1': ['ABC']})
         assert 'Part 2. A: AA\nB: or\nC: BB' in saved['key']
         with page.expect_popup() as window:
             page.locator('#studio-key').click()
         tab = window.value
         tab.locator('.sheet-toolbar button').wait_for()
         wait_ready(page)
-        expect(tab.locator('.sheet-answer')).to_contain_text('Part 1. Teacher review Part 2. A: AA B: or C: BB')
+        expected = 'A: AA B: or C: BB' if action == 'indent' else 'Teacher review'
+        expect(tab.locator('.sheet-answer')).to_contain_text('Part 1. ' + expected + ' Part 2. A: AA B: or C: BB')
         tab.close()
         path = out / ('part-' + action + '.parrot.json')
         download(page, 'vershion', path)
         again, = json.loads(path.read_bytes())['questionBanks'][0]['record']['bank']['questions']
         first, second = again['parts']
-        assert first['type'] == 'short-answer' and 'Teacher review' in json.dumps(first['suggestedAnswer'])
+        if action == 'indent':
+            assert first['allowMultiple'] and all(option['correct'] for option in first['choices'])
+        else:
+            assert first['type'] == 'short-answer' and 'Teacher review' in json.dumps(first['suggestedAnswer'])
         assert second['allowMultiple'] and all(option['correct'] for option in second['choices'])
 
 

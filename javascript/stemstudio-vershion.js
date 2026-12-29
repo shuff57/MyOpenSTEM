@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=1';
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=2';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
@@ -20,7 +20,7 @@ function choiceRecord(group, key, id, write, sets) {
     const labels = options.map(option => normalized(option.textContent));
     const correct = new Set();
     const hasPictures = !!lists[0].querySelector('img');
-    const rows = multiple ? key.split('\n') : [key];
+    const rows = multiple ? key.trim().split('\n') : [key];
     // A structured verSHion choice stores one correct set. Preserve every
     // alternative in a written-response key, including older unmarked keys.
     if (sets && (!multiple || sets.length !== 1 || sets[0].length !== rows.length)) return null;

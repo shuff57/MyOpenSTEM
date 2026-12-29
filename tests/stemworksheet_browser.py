@@ -131,6 +131,23 @@ def assert_choice_reopen(page, package):
             assert again['parts'][0]['type'] == 'short-answer'
             again = again['parts'][1]
         assert again['allowMultiple'] and all(c['correct'] for c in again['choices'])
+    # A written response can contain exactly the same lines as a select-all
+    # key. A group in a different part must never cause it to be rewritten.
+    parts = mixed['questionBanks'][0]['record']['bank']['questions'][0]['parts']
+    lines = literal_choice()['key'].removeprefix('Part 1. ').splitlines()
+    parts[0]['suggestedAnswer']['content'] = [
+        {'type': 'paragraph', 'content': [{'type': 'text', 'text': text}]} for text in lines]
+    for written in (0, 1):
+        if written:
+            parts.reverse()
+        opened = project(mixed)
+        for kind in ('key', 'vershion'):
+            key = opened[kind]['questions'][0]['key']
+            assert 'Teacher review' not in key and all(line in key for line in lines)
+        exported = exchange(page, opened['vershion'])['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        assert exported['parts'][1 - written]['allowMultiple']
+        answer = exported['parts'][written]['suggestedAnswer']
+        assert all(line in json.dumps(answer) for line in lines)
 
 
 def assert_exchange(page):

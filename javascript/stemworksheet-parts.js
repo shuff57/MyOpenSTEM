@@ -26,7 +26,10 @@ export function splitParts(root, count) {
 
 export function numberedKeys(key, partLabel = 'Part %d') {
     const pattern = partLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('%d', '([1-9]\\d*)');
-    const matches = Array.from(key.matchAll(new RegExp('^(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim')));
-    if (matches[0]?.index !== 0 || !matches.every((match, i) => Number(match[1] ?? match[2]) === i + 1)) return [];
+    // Indentation before a heading belongs to the layout, not to the
+    // preceding answer. Preserve significant spaces inside written keys.
+    const matches = Array.from(key.matchAll(new RegExp('^[^\\S\\r\\n]*(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim')));
+    if (!matches.length || key.slice(0, matches[0].index).trim() ||
+        !matches.every((match, i) => Number(match[1] ?? match[2]) === i + 1)) return [];
     return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).replace(/[\n\r]+$/, ''));
 }

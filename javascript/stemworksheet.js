@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=1';
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=2';
 import {renderPages} from './stemworksheet-pages.js?v=5';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
 import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
@@ -47,7 +47,7 @@ function trackChoices(data, partLabel) {
         const current = lists();
         const updated = numberedKeys(data.key, partLabel);
         const keep = Object.keys(sets).filter(i => original[i] && original[i] === current[i] &&
-            (key === data.key || (keys[i] !== undefined && keys[i] === updated[i])));
+            (key === data.key || (keys[i] !== undefined && keys[i].trim() === updated[i]?.trim())));
         if (!keep.length) delete data.choiceSets;
         else if (keep.length === Object.keys(sets).length) data.choiceSets = sets;
         else data.choiceSets = Object.fromEntries(keep.map(i => [i, sets[i]]));
@@ -602,7 +602,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=14');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=15');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

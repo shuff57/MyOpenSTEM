@@ -192,13 +192,31 @@ function stemWorksheetReferences(array $sheet): array {
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form): string {
     $key = $form['key'];
-    if (!str_contains($form['html'], 'role="group"') || !str_contains($key, "\n")) return $key;
-    $label = str_replace('%d', '[1-9]\d*', preg_quote(_('Part %d'), '/'));
-    $parts = preg_split('/\n(?=(?:' . $label . '|Part [1-9]\d*)\.)/iu', $key);
+    $ambiguous = '/\n[A-Z]:\h*(?:or|' . preg_quote(_('or'), '/') . ')\h*\n/iu';
+    if (!str_contains($form['html'], 'role="group"') || !preg_match($ambiguous, $key)) return $key;
+
+    // A written answer can contain those same lines. Associate only real
+    // select-all lists with the part headings or native end markers.
+    $label = str_replace('%d', '([1-9]\d*)', preg_quote(_('Part %d'), '/'));
+    $heading = '(?:' . $label . '|Part ([1-9]\d*))';
+    $xp = new DOMXPath(stemWorksheetDom($form['html']));
+    $select = [];
+    $part = 0;
+    foreach ($xp->query('//*[@role="group"][ol or ul] | //*[@class="afterquestion"] | ' .
+        '//*[@class="question"]/*[self::strong or self::b]') as $node) {
+        if ($node->getAttribute('role') === 'group') $select[$part] = true;
+        elseif ($node->getAttribute('class') === 'afterquestion') ++$part;
+        elseif (preg_match('/^' . $heading . '$/iu', trim($node->textContent), $match)) {
+            $part = (int)($match[1] ?: $match[2]) - 1;
+        }
+    }
+    $parts = preg_split('/\n(?=\h*' . $heading . '\.)/iu', $key);
     foreach ($parts as $index => $text) {
-        if (empty($form['choiceSets'][$index]) &&
-            preg_match('/\n[A-Z]:\h*(?:or|' . preg_quote(_('or'), '/') . ')\h*\n/iu', $text)) {
-            $parts[$index] = (count($parts) > 1 ? sprintf(_('Part %d'), $index + 1) . '. ' : '') . _('Teacher review');
+        if (!preg_match($ambiguous, $text)) continue;
+        $part = preg_match('/^\h*' . $heading . '\./iu', $text, $match) ? (int)($match[1] ?: $match[2]) - 1 : 0;
+        if (isset($select[$part]) && empty($form['choiceSets'][$part])) {
+            $prefix = count($parts) > 1 ? sprintf(_('Part %d'), $part + 1) . '. ' : '';
+            $parts[$index] = $prefix . _('Teacher review');
         }
     }
     return implode("\n", $parts);
