@@ -1,13 +1,13 @@
 // Only the server stores a durable copy. Keep undo history private to this tab.
-export function draftSession({state, cropSources, byId, api, renderDraft, invalidateDraft, renderEngineCheck}) {
+export function draftSession({state, cropSources, byId, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {
     const undo=[], redo=[];
     const status=byId('sync');
     let current, saved, timer, pending, lastInput, lastTime, previewTimer, request=0;
-    let active=0;
+    let issue;
     // Keep the source associations for the previous order, including after
     // deletion or reorder. Local files never enter serialized draft data.
     let refs=[];
-    const remember=()=>({json:current,files:refs.map(item=>cropSources?.get(item))});
+    const remember=()=>({json:current,place:navigation?.position(),files:refs.map(item=>cropSources?.get(item))});
     const snapshot=()=>JSON.stringify(state.draft);
     function controls() {
         byId('undo-draft').disabled=!undo.length;
@@ -21,30 +21,47 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
     }
     function acknowledge() {
         clearTimeout(timer);
+        issue=null;
+        onSaveIssue?.(null);
         current=saved=snapshot();
         refs=state.draft.questions.slice();
-        status.textContent=state.draft.published?'Added to assessment':state.draftRev?'Saved':'';
+        status.textContent=state.draft.published?'Added to assignment':state.draftRev?'Saved':'';
         preview();
+    }
+    function failed(error) {
+        clearTimeout(timer);
+        issue=error;
+        status.textContent='Not saved';
+        onSaveIssue?.(error);
     }
     function schedule() {
         clearTimeout(timer);
-        if (current===saved) { status.textContent='Saved'; return; }
+        // An undo can match the last confirmed copy while a different copy
+        // is still in flight. Wait for its revision before promising "Saved".
+        if (pending || issue?.status===409) return;
+        if (current===saved && !issue) { status.textContent='Saved'; return; }
         status.textContent='Unsaved changes';
         timer=setTimeout(save,1100);
     }
-    async function save() {
-        if (current===saved) return;
-        if (state.busy || pending) return schedule();
+    function save() {
+        if (pending || issue?.status===409 || (current===saved && !issue)) return pending;
+        if (state.busy) return schedule();
+        clearTimeout(timer);
         const sent=current;
         status.textContent='Saving…';
         pending=api('autosave',{draft:JSON.parse(sent),revision:state.draftRev}).then(result=>{
-            if (!Number.isInteger(result.revision)) throw new Error('Save not confirmed.');
+            if (!Number.isInteger(result.revision) || result.revision!==state.draftRev+1) throw new Error('Save not confirmed.');
             state.draftRev=result.revision;
             saved=sent;
-            if (current===sent) status.textContent='Saved';
-            else schedule();
-        }).catch(error=>{status.textContent='Unsaved · '+error.message;}).finally(()=>{pending=null;});
-        await pending;
+            issue=null;
+            onSaveIssue?.(null);
+            pending=null;
+            schedule();
+        }).catch(error=>{
+            pending=null;
+            failed(error);
+        });
+        return pending;
     }
     function change() {
         if (current===undefined) return;
@@ -69,14 +86,14 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
     function restore(from,to) {
         if (!from.length || state.busy) return;
         to.push(remember());
-        const {json,files}=from.pop();
+        const {json,files,place}=from.pop();
         current=json;
         state.draft=JSON.parse(current);
         refs=state.draft.questions.slice();
         refs.forEach((item,i)=>{if (files[i]) cropSources.set(item,files[i]);});
         lastInput=null;
         invalidateDraft();
-        renderDraft();
+        renderDraft(place);
         controls();
         schedule();
         preview();
@@ -85,8 +102,9 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
         const panel=byId('live');
         const ticket=++request;
         clearTimeout(previewTimer);
+        const active=navigation?.position().index || 0;
         const item=state.draft.questions[active] || state.draft.questions[0];
-        panel.hidden=!item || !byId('live-toggle').checked;
+        panel.hidden=!item || (!byId('live-toggle').checked && !byId('student').open);
         panel.replaceChildren();
         if (panel.hidden) return;
         const title=document.createElement('h3');
@@ -101,20 +119,30 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
                 if (ticket!==request) return;
                 content.replaceChildren();
                 if (check.error) content.textContent=check.error;
-                else renderEngineCheck(content,check);
+                else {
+                    renderEngineCheck(content,check,{student:true,index:active});
+                    const picture=item.diagram && content.querySelector('img[alt]');
+                    if (picture?.alt) {
+                        const info=document.createElement('details');
+                        info.className='studio-image-description';
+                        const label=document.createElement('summary');
+                        label.textContent='Image description';
+                        const description=document.createElement('p');
+                        description.textContent=picture.alt;
+                        info.append(label,description);
+                        content.append(info);
+                    }
+                }
             } catch(error) { if (ticket===request) content.textContent=error.message; }
         },480);
     }
-    byId('draft-questions').addEventListener('focusin',event=>{
-        const next=[...byId('draft-questions').children].findIndex(card=>card.contains(event.target));
-        if (next>=0 && next!==active) { active=next; preview(); }
-    });
     byId('live-toggle').onchange=preview;
     byId('undo-draft').onclick=()=>restore(undo,redo);
     byId('redo-draft').onclick=()=>restore(redo,undo);
     window.addEventListener('beforeunload',e=>{
-        if (saved!==current || pending) { e.preventDefault(); e.returnValue=''; }
+        if (saved!==current || pending || issue) { e.preventDefault(); e.returnValue=''; }
     });
-    document.addEventListener('visibilitychange',()=>{ if (document.hidden && current!==saved) save(); });
-    return {change,reset,acknowledge,settle:()=>pending};
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden && current!==saved && !issue) save(); });
+    return {change,reset,acknowledge,preview,settle:()=>pending,save,failed,
+        savedDraft:()=>JSON.parse(saved),conflict:()=>issue?.status===409};
 }
