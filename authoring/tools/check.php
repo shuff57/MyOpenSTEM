@@ -731,6 +731,21 @@ foreach ($files as $file) {
                 $after = $box ? substr($q['QTEXT'], $box[0][1] + strlen($box[0][0])) : ($segments[1] ?? '');
                 $segment = end($segment) . ' ' . preg_split('~\$answerbox|</(?:p|div|td|li)>|\n~i', $after, 2)[0];
                 $tip = $r['jsparams'][(int)substr($name, 2)]['tip'] ?? '';
+                // The first box can follow a whole table of results with different
+                // rounding rules. Prefer a visible instruction on the individual
+                // field, retaining explicit significant-figure requirements.
+                if ($q['TYPE'] === 'multipart' && str_contains($segment, 'stem-responses')
+                        && !preg_match('/\b(?:exactly|at least)\s+\w+\s+sig/i', $segment . ' ' . $tip)) {
+                    $container = $xp->query('//input[@name="' . $name . '"]/ancestor::div['
+                        . 'contains(concat(" ",normalize-space(@class)," "), " stem-work ") or '
+                        . 'contains(concat(" ",normalize-space(@class)," "), " stem-axis ")][1]')->item(0);
+                    if ($container && $xp->query('.//input[@type="text"]', $container)->length === 1) {
+                        $local = textView($dom->saveHTML($container));
+                        if (preg_match('/\b(?:\w+\s+decimal places?|nearest (?:tenth|hundredth|thousandth|whole))\b/i', $local)) {
+                            $segment = $local;
+                        }
+                    }
+                }
                 if (!preg_match('/\b(?:places?|nearest|whole|significant|sig)\b/i', $segment)
                         && preg_match('/\bexactly \d+ significant figures\b/i', $tip, $precision)) {
                     $segment .= ' ' . $precision[0];

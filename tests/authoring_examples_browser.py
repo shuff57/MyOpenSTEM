@@ -78,6 +78,8 @@ def mount(page, root, fixture, html, layout, case):
             names.every(name => markers.some(m => m.name === name + '-multans' && m.value === ''));
     }"""), case
     fields = page.locator('.question input[name^="qn"]:not([type="hidden"])')
+    if not fields.count():
+        fields = page.locator('.question select[name^="qn"]')
     assert fields.count() and fields.evaluate_all('els => els.every(e => e.getClientRects().length)'), case
     assert page.locator('.question input[type="text"]:not([value=""]), .question input:checked').count() == 0, case
     numbers = page.locator('.question input[type="text"][name^="qn"]').count()
@@ -98,11 +100,14 @@ def question(page, root, fixture, html, prompt, layout, case):
         assert page.locator('.stem-entry-step').count() == 2 * numbers, case
         assert page.get_by_role('button', name='Clear selections').is_disabled(), case
     if page.locator('.stem-chem .sc-precision').count():
-        assert not page.locator('.stem-editor').is_visible(), case
-        page.locator('.sc-precision summary').click()
+        assert not page.locator('.stem-editor:visible').count(), case
+        for summary in page.locator('.sc-precision summary').all():
+            summary.click()
     for cls in widgets:
         widget = page.locator(f'.question div.{cls}[data-stem="1"]')
-        assert widget.is_visible() and widget.locator('svg:visible, button:visible').count(), (case, cls)
+        assert widget.count(), (case, cls)
+        for instance in widget.all():
+            assert instance.is_visible() and instance.locator('svg:visible, button:visible').count(), (case, cls)
     for width in WIDTHS:
         page.set_viewport_size({'width': width, 'height': 900})
         check_width(page, case)
@@ -120,6 +125,24 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-surface').press('ArrowUp')
         assert fields.input_value() == '0.01', case
         assert page.locator('.stem-editor').is_visible(), case
+    if page.locator('.sc-factor').count():
+        page.locator('.sc-factor .sc-counter').last.get_by_role('button', name='Increase').press('Space')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '1', ''], case
+    if page.locator('.sc-comparison').count():
+        page.locator('.sc-comparison .sc-surface').last.press('End')
+        assert fields.first.input_value() == '', case
+        assert fields.last.input_value() == ('125' if 'writer-yield' in case else '0.600'), case
+    if page.locator('.sc-role').count():
+        pick = page.get_by_role('button', name='CO · Limiting')
+        pick.press('Space')
+        assert fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent)") == ['CO'], case
+        pick.click()
+        assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
+    if page.locator('.sc-tray').count():
+        page.locator('.sc-tray').first.press('Enter')
+        page.locator('.sc-tray').last.press('Enter')
+        assert fields.first.input_value() == '1' and fields.last.input_value() == '', case
+        assert not page.locator('input:checked').count(), case
     if page.locator('.stem-chem[data-kind=gas-volumes]').count():
         page.locator('.sc-vessel[role=slider]').last.press('ArrowUp')
         assert fields.first.input_value() == '' and fields.last.input_value() == '0.01', case

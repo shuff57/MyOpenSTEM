@@ -384,6 +384,73 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-btn.sc-h.sc-connect
 .stem-chem .sc-units .sc-btn.sc-answered::before { width: .4em; height: .4em; background: currentColor; }
 .stem-chem .sc-legend .sc-lone::before { background: var(--sc-copper); }
 .stem-chem .sc-domains { margin-top: 7px; gap: 4px; }
+/* A conversion factor is read top to bottom, including on a phone. */
+.stem-chem .sc-factor {
+  max-width: 31rem;
+  margin: auto;
+  padding-inline: 8px;
+  border-radius: 10px;
+  background: var(--sc-wash);
+}
+.stem-chem .sc-factor-term { padding: 9px 0; }
+.stem-chem .sc-factor-term + .sc-factor-term { border-top: 2px solid var(--sc-slate); }
+.stem-chem .sc-factor .sc-counter { margin-top: 2px; }
+.stem-chem .sc-factor .sc-counter-label { font-size: 1.04em; color: var(--sc-slate); }
+.stem-chem .sc-comparison + .sc-comparison { border-top: 1px solid var(--sc-rule); padding-top: 12px; }
+.stem-chem .sc-comparison-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.stem-chem .sc-comparison-tools .sc-instrument-value { font-size: 1.12em; }
+.stem-chem .sc-comparison-tools .sc-fine { margin: 0 0 0 auto; }
+.stem-chem .sc-comparison .sc-note { margin: 0 0 8px; }
+.stem-chem .sc-comparison .sc-note:empty { display: none; }
+.stem-chem .sc-strip { display: block; width: 100%; max-width: 31rem; margin: auto; }
+.stem-chem .sc-track { fill: var(--sc-rule); }
+.stem-chem .sc-thumb { stroke: var(--sc-slate); fill: var(--sc-sheet); stroke-width: 4; }
+.stem-chem .sc-role-cards, .stem-chem .sc-trays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.stem-chem .sc-role { padding: 10px; background: var(--sc-wash); border-radius: 10px; justify-content: center; }
+.stem-chem .sc-role strong { flex-basis: 100%; text-align: center; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-tray {
+  flex-direction: column;
+  justify-content: start;
+  padding: 10px 6px;
+  gap: 10px;
+}
+.stem-chem .sc-supply, .stem-chem .sc-products {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.stem-chem .sc-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  color: var(--sc-sea);
+  background: currentColor;
+  border: 1.5px solid currentColor;
+}
+.stem-chem .sc-tray:last-child .sc-supply .sc-dot,
+.stem-chem .sc-couple .sc-dot + .sc-dot { color: var(--sc-copper); border-radius: 3px; }
+.stem-chem .sc-tray[aria-pressed=true] .sc-supply .sc-dot { color: white; }
+.stem-chem .sc-dot.sc-used { background: transparent; border-style: dotted; }
+.stem-chem .sc-products:not(:empty) { padding: 12px; margin-top: 8px; background: var(--sc-wash); border-radius: 8px; }
+.stem-chem .sc-couple { display: inline-flex; }
+@container (max-width: 390px) {
+  .stem-chem .sc-comparison-tools { justify-content: space-between; }
+  .stem-chem .sc-comparison-tools .sc-fine { flex-basis: 100%; }
+  .stem-chem .sc-factor .sc-counter, .stem-chem .sc-trays ~ .sc-counter { justify-content: center; }
+  .stem-chem .sc-factor .sc-counter-label, .stem-chem .sc-trays ~ .sc-counter .sc-counter-label { flex-basis: 100%; }
+  .stem-chem .sc-role-cards { grid-template-columns: minmax(0, 1fr); }
+}
 .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: 100%; }
 .stem-chem .sc-instrument-edit { text-align: center; min-width: 0; }
 .stem-chem .sc-instrument-edit .sc-counter { justify-content: center; }

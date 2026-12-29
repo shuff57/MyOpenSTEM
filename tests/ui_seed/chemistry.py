@@ -122,7 +122,39 @@ def fixture():
             {number(67)}
           </div>
         </div>
+        <div class="stem-chem" id="ratio" data-kind="mole-ratio" data-labels="B|A">
+          {number(75)} {number(76)}
+        </div>
+        <div class="stem-chem" id="compare" data-kind="reactant-comparison"
+             data-labels="A|B" data-precision="5" data-max="0.25">{number(77)} {number(78)}</div>
+        <div class="stem-chem" id="recovery" data-kind="yield" data-labels="First|Second">
+          <div class="stem-axis" data-min="0" data-max="125" data-step="0.1" data-precision="1">{number(79)}</div>
+          <div class="stem-axis" data-min="0" data-max="125" data-step="1" data-precision="0">{number(80)}</div>
+        </div>
+        <div class="stem-chem" id="pairs" data-kind="particle-pairs" data-labels="A|B|AB" data-counts="3|2">
+          <div class="stem-axis" data-min="0" data-max="3" data-step="1" data-precision="0">{number(81)}</div>
+          {choices(82, ['B', 'A', 'Neither'])}
+          <div class="stem-axis" data-min="0" data-max="3" data-step="1" data-precision="0">{number(83)}</div>
+        </div>
+        <div class="stem-chem" id="roles" data-kind="reactant-roles" data-labels="A|B" data-amounts="1.0|1.5">
+          <div class="match"><ul>
+            <li><select id="role-b" name="qn84-0"><option value="-">-</option>
+              <option value="0">a</option><option value="1">b</option></select><label for="role-b">B</label></li>
+            <li><select id="role-a" name="qn84-1"><option value="-">-</option>
+              <option value="0">a</option><option value="1">b</option></select><label for="role-a">A</label></li>
+          </ul></div>
+          <div class="match"><ul class="matchans"><li><span class="matchletter">a.</span> Excess</li>
+            <li><span class="matchletter">b.</span> Limiting</li></ul></div>
+        </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="mole-ratio" data-labels="A|A">{number(85)} {number(86)}</div>
+          <div class="stem-chem" data-kind="reactant-comparison" data-labels="A|B"
+               data-max="3.25" data-precision="1">{number(87)} {number(88)}</div>
+          <div class="stem-chem" data-kind="yield" data-labels="A">{number(89)}</div>
+          <div class="stem-chem" data-kind="particle-pairs" data-labels="A|B|AB" data-counts="2|3">
+            {number(90)} {number(91)}
+          </div>
+          <div class="stem-chem" data-kind="reactant-roles" data-labels="A|B" data-amounts="1|2">{number(92)}</div>
           <div class="stem-chem" data-kind="balance" data-equation="Fe( → Fe">{number(36)} {number(37)}</div>
           <div class="stem-chem" data-kind="balance" data-equation="C + O₂ → CO₂">{number(38)}</div>
           <div class="stem-chem" data-kind="pressure" data-units="atm|km">{number(39)} {number(40)}</div>
@@ -378,6 +410,75 @@ def stoichiometry(page):
     expect(wet.locator('.sc-wet-gas strong')).to_have_text(['95 kPa', '2.0 kPa'])
 
 
+def reactions(page):
+    ratio = page.locator('#ratio')
+    ratio.get_by_role('button', name='Increase mol B').tap()
+    ratio.get_by_role('button', name='Increase mol A').press('Enter')
+    ratio.locator('input').first.fill('3')
+    expect(ratio.locator('.sc-readout')).to_have_text(['3', '1'])
+    ratio.get_by_role('button', name='Clear mol A').tap()
+    assert values(ratio) == ['3', '']
+
+    compare = page.locator('#compare')
+    compare.locator('input').first.fill('0.12500')
+    compare.get_by_role('slider').last.press('End')
+    compare.get_by_role('slider').first.press('ArrowDown')
+    assert values(compare) == ['0.12499', '0.25000']
+    compare.locator('input').last.fill('0.30')
+    expect(compare.locator('.sc-note').last).to_contain_text('Outside')
+    compare.get_by_role('slider').last.press('Delete')
+    expect(compare.locator('.sc-note').last).to_have_text('')
+
+    yields = page.locator('#recovery')
+    markers = yields.locator('.sc-surface')
+    markers.first.press('End')
+    markers.first.press('ArrowLeft')
+    markers.last.press('End')
+    assert values(yields) == ['124.9', '125']
+    yields.locator('input.text').first.evaluate('e => {e.value = "99.0"; e.readOnly = true}')
+    page.evaluate('window.imathasAssess.init()')
+    expect(markers.first).to_have_attribute('aria-valuetext', '99.0 %')
+    markers.first.press('Delete')
+    markers.last.press('ArrowDown')
+    assert values(yields) == ['99.0', '124']
+
+    pairs = page.locator('#pairs')
+    trays = pairs.locator('.sc-tray')
+    trays.first.tap()
+    trays.first.tap()
+    assert values(pairs) == ['', '']
+    pairs.get_by_role('button', name='Set to zero · Molecules left').tap()
+    pairs.locator('input[type=radio]').first.check()
+    for n in range(1, 4):
+        trays.last.tap()
+        trays.first.press('Enter')
+        assert values(pairs) == [str(n), '0']
+        expect(pairs.locator('.sc-couple')).to_have_count(n)
+    expect(pairs.locator('.sc-couple .sc-used')).to_have_count(1)
+    pairs.get_by_role('button', name='Decrease AB').tap()
+    assert values(pairs) == ['2', '0']
+    pairs.get_by_role('button', name='Clear AB').tap()
+    assert values(pairs) == ['', '0']
+    expect(pairs.locator('input[type=radio]').first).to_be_checked()
+    trays.first.tap()
+    pairs.locator('input.text').first.evaluate('e => e.disabled = true')
+    expect(trays.last).to_be_disabled()
+    expect(trays.first).to_have_attribute('aria-pressed', 'false')
+
+    roles = page.locator('#roles')
+    pick = roles.get_by_role('button', name='A · Limiting')
+    pick.tap()
+    expect(page.locator('#role-a')).to_have_value('1')
+    expect(page.locator('#role-b')).to_have_value('-')
+    pick.press('Space')
+    expect(page.locator('#role-a')).to_have_value('-')
+    page.locator('#role-b').evaluate('s => {s.value = "0"; s.disabled = true}')
+    page.evaluate('window.imathasAssess.init()')
+    restored = roles.get_by_role('button', name='B · Excess')
+    expect(restored).to_have_attribute('aria-pressed', 'true')
+    expect(restored).to_be_disabled()
+
+
 def aqueous(page):
     cooling = page.locator('#cooling')
     scale = cooling.get_by_role('slider')
@@ -498,9 +599,9 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(28)
+    expect(page.locator('.sc-model')).to_have_count(33)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(16)
+    expect(page.locator('#invalid input:visible')).to_have_count(24)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -510,6 +611,7 @@ def run(page, path, student):
     structures(page)
     gases(page)
     stoichiometry(page)
+    reactions(page)
     aqueous(page)
     for width in (1280, 320):
         page.set_viewport_size({'width': width, 'height': 960})

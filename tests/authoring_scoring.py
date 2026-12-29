@@ -165,6 +165,21 @@ class ScoreTest(unittest.TestCase):
                      '<p>Only one $answerbox[0]</p>')
         self.check('missing', ok=False)
 
+    def test_multipart_measurement_uses_its_own_rounding_label(self):
+        control = '$anstypes = array("number","number")\n$answer = array(16.04,3.2)\n$abstolerance = array(0.005,0.05)'
+        template = ('<table><tr><td>Final result</td><td>3 significant figures</td></tr></table>'
+                    '<div class="stem-responses"><div class="stem-work">Intermediate mass · 2 decimal places '
+                    '$answerbox[0]</div><div>Report to one decimal place $answerbox[1]</div></div>')
+        self.fixture('local', 'multipart', control, template)
+        self.check()
+        self.fixture('conflict', 'multipart', control, template.replace('2 decimal places', 'nearest whole number'))
+        self.fixture('strict', 'multipart', control, template.replace('3 significant', 'exactly 3 significant'))
+        self.fixture('hidden', 'multipart', control,
+                     template.replace('2 decimal places', '<span hidden>2 decimal places</span>'))
+        report = self.check('conflict', 'strict', 'hidden', ok=False)
+        for name in ('conflict', 'strict', 'hidden'):
+            self.assertIn('rejects the correctly rounded', report['questions'][name]['errors'][0])
+
     def test_significant_figures_in_prompt_require_matching_scoring(self):
         for name, value in [('decimal', '2.1'), ('small', '0.00321'), ('large', '12300'), ('integer', '13')]:
             self.fixture(name, 'number', '$answer = ' + value + '\n$reqsigfigs = "=3"',

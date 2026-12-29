@@ -202,6 +202,100 @@ $abstolerance = 0.05
 </div>
 ```
 
+### Build a mole ratio
+
+Give a balanced equation and specify the conversion direction. Put the desired species first in `data-labels` and the starting species second. Use two positive integer fields in that order. The horizontal line separates the numerator and denominator. Keep the result of the conversion in a separate field so students can revise the fraction without losing their calculation.
+
+```control mole-ratio
+$anstypes = array("number","number","number")
+$answer = array(2,1,1.50)
+$abstolerance = array(0.5,0.5,0.005)
+```
+
+```qtext mole-ratio
+<p>Use 2 SO₂ + O₂ → 2 SO₃. Convert 0.75 mol O₂ to moles of SO₃ with excess SO₂. Use the printed whole-number coefficients, including ones.</p>
+<div class="stem-chem" data-kind="mole-ratio" data-labels="SO₃|O₂">
+  <p>Numerator in mol SO₃ $answerbox[0]</p>
+  <p>Denominator in mol O₂ $answerbox[1]</p>
+</div>
+<p>Amount of SO₃ to two decimal places $answerbox[2] mol</p>
+```
+
+### Compare reactants
+
+Have students divide each starting mole amount by its coefficient. Two independent bars share a zero point and maximum. Choose a maximum above the plausible results across versions. Use the same number of decimal places on both bars and allow exact typing. Put any limiting-reactant choice, predicted product and remaining mass outside this model.
+
+```control reactant-comparison
+$anstypes = array("number","number")
+$answer = array(0.375,0.420)
+$abstolerance = 0.0005
+```
+
+```qtext reactant-comparison
+<p>Use 2 CO + O₂ → 2 CO₂ with 0.750 mol CO and 0.420 mol O₂. Divide each starting amount by its coefficient. Report both results to three decimal places.</p>
+<div class="stem-chem" data-kind="reactant-comparison" data-labels="CO|O₂" data-max="0.60" data-precision="3">
+  <p>CO $answerbox[0] mol</p>
+  <p>O₂ $answerbox[1] mol</p>
+</div>
+```
+
+### Assign reactant roles
+
+Use one matching part with two plain species labels and two distinct roles. Pair each label with the given amount in moles, in the same order in both attributes. The display looks up the printed species and the lettered options after shuffling. Selecting the same role twice clears that row. Students must assign each role themselves.
+
+```control reactant-roles
+$anstypes = array("matching")
+$questions[0] = array("CO","O₂")
+$answers[0] = array("Limiting","In excess")
+$matchlist[0] = "0,1"
+$noshuffle[0] = "answers"
+```
+
+```qtext reactant-roles
+<p>Use 2 CO + O₂ → 2 CO₂ with 4.0 mol CO and 3.0 mol O₂. Assign a role to each reactant.</p>
+<div class="stem-chem" data-kind="reactant-roles" data-labels="CO|O₂" data-amounts="4.0|3.0">
+  $answerbox[0]
+</div>
+```
+
+### Pair molecules
+
+Use a one-to-one particle model with one product per pair. List the two reactants and then the product. Supply only the two starting counts, each between 1 and 60. Set both whole-number scales from zero to the larger starting inventory. A pair uses one particle from each tray. An outlined spot in a pair shows a missing particle. Undoing a pair leaves the student's choice of excess species and leftover count alone.
+
+```control particle-pairs
+$anstypes = array("number","choices","number")
+$questions[1] = array("A","B","Neither")
+$answer = array(5,1,3)
+$abstolerance = 0.5
+```
+
+```qtext particle-pairs
+<p>In the model A + B → AB, start with 5 particles of A and 8 of B. Make as many whole pairs as possible.</p>
+<div class="stem-chem" data-kind="particle-pairs" data-labels="A|B|AB" data-counts="5|8">
+  <div class="stem-axis" data-min="0" data-max="8" data-step="1" data-precision="0">AB formed $answerbox[0]</div>
+  <p>Which reactant remains? $answerbox[1]</p>
+  <div class="stem-axis" data-min="0" data-max="8" data-step="1" data-precision="0">Particles left $answerbox[2]</div>
+</div>
+```
+
+### Report percent yield
+
+Use one or two native percentage axes. Start at zero, set a shared maximum above 100 and match each step to the requested decimal places. The dashed line is the 100% reference. A recovery above 100% can be the observation students need to explain. Leave the markers independent and keep explanations outside the model.
+
+```control yield
+$anstypes = array("number","number")
+$answer = array(94.5,103)
+$abstolerance = array(0.05,0.5)
+```
+
+```qtext yield
+<p>The theoretical yield is 8.00 g. Two samples weigh 7.56 g and 8.24 g. Report each measured yield as a percentage of the theoretical yield.</p>
+<div class="stem-chem" data-kind="yield" data-labels="Sample A|Sample B">
+  <div class="stem-axis" data-min="0" data-max="125" data-step="0.1" data-precision="1">A to one decimal place $answerbox[0] %</div>
+  <div class="stem-axis" data-min="0" data-max="125" data-step="1" data-precision="0">B to the nearest whole percent $answerbox[1] %</div>
+</div>
+```
+
 ### Dissolving and cooling
 
 Choose **solubility** when the student predicts masses in grams. Keep the water mass fixed. The dots and diamonds illustrate dissolved and solid material. Students use the scale on the right or type an exact mass. Each box stays blank until the student acts on it.
@@ -304,6 +398,8 @@ $answer = array(2)
 ## App fields
 
 For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a single submitted value for each measurement. Label the units, precision, chemical species and order explicitly. Balance whole coefficients in formula order, including ones. Use distinct fields for bond order, neighbors, central lone pairs and domain count when requested. For gas questions keep each prediction independent, including separate coefficient and exponent fields when required. Check charges, atom counts, central atoms, reciprocal-volume ordering and absolute temperatures. Keep all keys and intermediate results out of the prompt. Use the supplied draft schema. The interactive drawings are added in the HTML question editor or the book authoring workflow.
+
+For reaction stoichiometry, print the balanced equation. Ask for a mole ratio in the requested direction with separate numerator and denominator fields. Compare amounts in moles divided by each coefficient before choosing a limiting reactant. For one-to-one pairs, keep product count, excess species and leftover count independent. Distinguish measured and theoretical yield. Allow percent yield above 100% when interpreting experimental results. Never calculate or preselect another graded answer from a student's prediction.
 
 For gas stoichiometry, keep whole equation coefficients separate from the amounts and volume predictions. Print each gas's pressure and temperature. Use coefficient ratios for ideal gas volumes only under shared conditions. For scientific notation, request a normalized coefficient and signed exponent per quantity, preserving each unit and its own significant figures. For a molecular formula, give the measured volumes, request atom counts per molecule and leave any explanation for teacher review. For gas collected over water, print mixture and water vapor pressures in the same unit. The dry gas pressure is a separate prediction. Never fill one answer from another.
 
