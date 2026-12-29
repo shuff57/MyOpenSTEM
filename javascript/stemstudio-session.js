@@ -136,7 +136,7 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
                         const info=document.createElement('p');
                         info.className='studio-image-description';
                         const label=document.createElement('strong');
-                        label.textContent='Image description';
+                        label.textContent='Image description for screen readers';
                         info.append(label, ' ', picture.alt);
                         content.append(info);
                     }

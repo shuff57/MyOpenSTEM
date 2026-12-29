@@ -1,5 +1,5 @@
 import {renderPages} from './stemworksheet-pages.js?v=2';
-import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=2';
+import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=3';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',

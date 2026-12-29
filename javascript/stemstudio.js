@@ -1,15 +1,15 @@
 'use strict';
 
-import {worksheetStudio} from './stemworksheet.js?v=3';
+import {worksheetStudio} from './stemworksheet.js?v=4';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=4';
+import {draftSession} from './stemstudio-session.js?v=5';
 import {draftRecovery} from './stemstudio-recovery.js?v=3';
-import {builder} from './stemstudio-builder.js?v=45';
+import {builder} from './stemstudio-builder.js?v=46';
 import {draftChecks} from './stemstudio-checks.js?v=2';
-import {draftNavigation} from './stemstudio-navigation.js?v=5';
+import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
 (() => {
     const root = document.getElementById('stem-studio');
@@ -422,6 +422,11 @@ import {draftNavigation} from './stemstudio-navigation.js?v=5';
                 invalidateDraft();
                 editAt(destination(next));
             }).disabled = next < 0 || next >= siblings.length;
+        }
+        if (!part && siblings.length>2) {
+            const move = button('Move to…', actions, () => navigation.openMove(index));
+            move.dataset.moveQuestion = '';
+            move.setAttribute('aria-haspopup','dialog');
         }
         if (!part) button('Duplicate',actions,()=>{
             const duplicate=copy(item);

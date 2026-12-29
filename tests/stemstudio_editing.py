@@ -260,6 +260,7 @@ def touch(browser, html):
     page.wait_for_function("document.querySelector('#studio-student img')?.naturalWidth>0")
     assert picture.evaluate("""e=>Math.abs(e.width/e.height-e.naturalWidth/e.naturalHeight)<0.01""")
     expect(p('#studio-student .studio-image-description')).to_contain_text(description.input_value())
+    expect(p('#studio-student .studio-image-description')).to_contain_text('for screen readers')
     p('#studio-preview-back').tap()
     focused(page, description)
     p('#studio-save-draft').tap()
@@ -570,6 +571,12 @@ def repeat(browser, html):
             page.keyboard.type('#5')
             press('Enter')
         expect(p('#studio-position')).to_have_text('5 of 8')
+        if not mobile:
+            tab_to(page,p('#studio-preview-question'),reverse=True)
+            press('Enter')
+            focused(page,p('#studio-preview-back'))
+            press('Escape')
+            focused(page,p('#studio-preview-question'))
         for cancel in (True, False):
             if mobile:
                 p('#studio-questions-toggle').tap()
@@ -580,9 +587,16 @@ def repeat(browser, html):
             modal = p('#studio-move')
             focused(page,p('#studio-move-position'))
             expect(modal).to_contain_text('Slope triangle')
+            expect(p('#studio-questions-picker')).to_be_hidden()
+            hint = p('#studio-move-context')
+            expect(hint).to_have_text('After “Starting value” and before “Reflection”.')
             if cancel:
+                p('#studio-move-position').fill('9')
+                expect(p('#studio-confirm-move')).to_be_disabled()
+                expect(hint).to_have_text('Enter a whole number from 1 to 8.')
                 if mobile:
                     p('#studio-cancel-move').tap()
+                    focused(page,p('#studio-move-to'))
                     p('#studio-close-questions').tap()
                 else:
                     press('Escape')
@@ -592,10 +606,12 @@ def repeat(browser, html):
                 continue
             if mobile:
                 p('#studio-move-position').fill('3')
+                expect(hint).to_have_text('After “Two routes” and before “Compare plans”.')
                 p('#studio-confirm-move').tap()
             else:
                 press('Control+a')
                 press('3')
+                expect(hint).to_have_text('After “Two routes” and before “Compare plans”.')
                 press('Enter')
             expect(modal).to_be_hidden()
         focused(page,cards.nth(2).locator('[data-prompt]'))
@@ -626,6 +642,29 @@ def repeat(browser, html):
         expect(p('#studio-sync')).to_have_text('Saved')
         assert studio.document == example() and not prevents_unload(page)
         studio.close()
+
+
+def move_across(browser, html):
+    studio = Studio(browser, html, 390)
+    page = studio.open()
+    p = page.locator
+    cards = p(CARDS)
+    hint = p('#studio-move-context')
+    for old, new, expected in [(1, 8, 'Last, after “Exit question”.'),
+                               (8, 4, 'After “Starting value” and before “Slope triangle”.'),
+                               (4, 1, 'First, before “Two routes”.')]:
+        cards.nth(old-1).get_by_role('button',name='Move to…').tap()
+        expect(p('#studio-move-heading')).to_contain_text('Read a graph')
+        p('#studio-move-position').fill(str(new))
+        expect(hint).to_have_text(expected)
+        p('#studio-confirm-move').tap()
+        moved = cards.nth(new-1).locator('[data-prompt]')
+        focused(page, moved)
+        expect(moved).to_have_value('Read a graph')
+        expect(p('#studio-position')).to_have_text(f'{new} of 8')
+    expect(p('#studio-sync')).to_have_text('Saved')
+    assert studio.document == example() and not prevents_unload(page)
+    studio.close()
 
 
 def shortcuts(browser, html):
@@ -719,6 +758,6 @@ if __name__ == '__main__':
     html = page_html().replace(b'</head>', b'<link rel="stylesheet" href="/course/stemstudio-draft.css"></head>')
     with sync_playwright() as pw, pw.chromium.launch() as browser:
         for test in (keyboard, touch, checks, recovery, wording, wording_race, long_draft,
-                     repeat, shortcuts, stale_preview, last_question):
+                     repeat, move_across, shortcuts, stale_preview, last_question):
             test(browser, html)
             print(test.__name__, 'passed')
