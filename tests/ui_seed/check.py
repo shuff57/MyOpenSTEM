@@ -6042,28 +6042,13 @@ ONE_COLUMN = """() => {
     const title = all('h1')[0].getBoundingClientRect().left;
     const blocks = all(':is(.stem-todo > h2, .stem-work-group h2, .stem-todo > ul, .item, .stem-help, .stem-who > dt, .stem-who > dd, .stem-trouble > h2,' +
         ' table.gbstu, .stem-sofar-box, .stem-fold, .stem-bottom-bar, .bigquestionwrap, .block > h2, .enrollment-card, #names)');
-    // how far a button stands from the last words before it, in its own row
-    const far = all(':is(a.abutton, button, .stem-todo-go, .stem-practice)').map(button => {
-        const row = button.closest('li, tr, .stem-who dd > *, .itemhdr, .stem-bottom-bar, .stem-add-do'), edge = button.getBoundingClientRect();
-        if (!row || !edge.width) { return 0; }
-        const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), at = document.createRange();
-        let near = Infinity;
-        while (words.nextNode()) {
-            if (!words.currentNode.data.trim() || button.contains(words.currentNode)) { continue; }
-            at.selectNodeContents(words.currentNode);
-            for (const r of at.getClientRects()) {
-                near = r.width < 2 ? near : Math.min(near, Math.max(edge.left - r.right, 0));
-            }
-        }
-        return near === Infinity ? 0 : Math.round(near);
-    });
-    return {title: Math.round(title), blocks: blocks.map(e => [e.id || e.className || e.tagName, ...box(e)]), far: Math.max(0, ...far)};
+    return {title: Math.round(title), blocks: blocks.map(e => [e.id || e.className || e.tagName, ...box(e)])};
 }"""
 
 
-def check_one_reading_column(browser):
-    """A list or a form is one column of up to 720 px: what is on it shares the title's left edge, and no button stands far
-    from the words it is for. A wide table keeps its room."""
+def check_one_column(browser):
+    """A list or a form is the page's own column: what is on it shares the title's left edge and stays inside the 960 px. A wide
+    table keeps its room."""
     pages = {"jprice": ["/index.php", "/course/course.php?cid=1", "/course/gradebook.php?cid=1", "/forms.php?action=enroll"],
              "rrivera": ["/index.php", "/course/course.php?cid=1", "/course/addstudents.php?cid=1", "/course/isolateassessgrade.php?cid=1&aid=1",
                          "/course/gradebook.php?cid=1&stu=6", "/assess2/gbviewassess.php?cid=1&aid=1&uid=6", "/course/report-ungraded.php?cid=1",
@@ -6079,8 +6064,7 @@ def check_one_reading_column(browser):
                 seen, where = page.evaluate(ONE_COLUMN), "%s at %d" % (path, width)
                 for name, left, right in seen["blocks"]:
                     assert abs(left - seen["title"]) <= 2, "%s: %s starts at %d, the title at %d" % (where, name, left, seen["title"])
-                    assert right - left <= 722, "%s: %s is %d px wide" % (where, name, right - left)
-                assert seen["far"] <= 450, "%s: a button stands %d px from its words" % (where, seen["far"])
+                    assert right - left <= 962, "%s: %s is %d px wide" % (where, name, right - left)
                 assert overflow(page) <= 0, where
         if user == "rrivera":
             go(page, "/course/gradebook.php?cid=1")

@@ -210,6 +210,9 @@ Most signed-in pages (home, the class and assignment pages with their tabs, Grad
 about 240 px short of the Gradebook, the filled Students list and the question screens on a laptop, so the right edge
 jumps between tabs. And on a phone the "Add students" button crowds the class name above it.
 
+Both were fixed after the grading, at the owner's request, by going back to one width; an existing quiz can also no longer
+be saved with its number of takes left blank. That build has not been graded.
+
 Checks on b4e0f530b: `tests/ui_seed/check.py` 139 of 140, the one failure being a measurement taken between two draws
 of the player's card (the check now waits half a second first, and passed six times in a row); the Vue build with no file
 changes; `tests/sims_all.sh` and `tests/sim_pack_roles.sh` passed.
@@ -427,8 +430,8 @@ Declined after grading 5, with the reason:
 
 From grading 11 and the fresh users of the fifth run. "Both" means both members named it.
 
-- Fix first, from the last layout change: on a laptop most pages are about 240 px narrower than the Gradebook, the filled
-  Students list and the question screens, and on a phone "Add students" crowds the class name.
+- With one width again, a button on a wide row sits far from the words it is for, which the narrow column was meant to
+  cure.
 - Both: a score changed high on the score-review screen is saved by a button more than a screen lower (t6-adjust).
 - Both: after adding students, the print, copy and next buttons and the setup steps sit between each other and the
   password list; the passwords are still shown only once.
@@ -446,8 +449,6 @@ From grading 11 and the fresh users of the fifth run. "Both" means both members 
 - Fresh users: "Check answer" does not say it hands the answer in, and stays after "Correct"; due dates in lists carry no
   time; the teacher's note on a question is below the fold on a phone; the ready message offers no join link;
   "Start grading (4)" opens the oldest answer and does not say what the 4 counts.
-- An existing quiz can still be saved with the number of takes left blank, which stores 0 and locks out students who
-  have not started (More settings; as before this run).
 
 For the owner, seen by reviews and not changed:
 
