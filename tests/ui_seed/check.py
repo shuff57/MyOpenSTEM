@@ -264,8 +264,13 @@ def check_report_dialog_leaves_page_forms_alone(browser):
     for path in ("/admin/importitems2.php?cid=1", "/course/chgforums.php?cid=1", "/course/chgoffline.php?cid=1",
                  "/course/report-recentchg.php?cid=1", "/course/course.php?cid=1"):
         go(page, path)
+        assert page.locator("#stem-issue-title").count() == 0, "%s: the report form is among the page's" % path
+        page.locator("details.stem-menu > summary").click()
+        page.locator("details.stem-menu [data-stem-issue-open]").click()
         assert page.evaluate("""() => { const field = document.querySelector('#stem-issue-title');
             return !!field && !!field.form && document.querySelector('#stem-issue-dialog').contains(field.form); }"""), path
+        page.keyboard.press("Escape")
+        page.locator("#stem-issue-title").wait_for(state="detached")
     go(page, "/admin/importitems2.php?cid=1")
     with page.expect_navigation(timeout=10000):
         page.get_by_role("button", name="Submit", exact=True).click()
@@ -286,6 +291,28 @@ def check_report_dialog_leaves_page_forms_alone(browser):
             page.locator("#stem-issue-dialog [data-stem-issue-sent]").wait_for(timeout=10000)
             page.locator("#stem-issue-dialog button[data-stem-issue-close]:visible").last.click()
         assert not alerts, alerts
+        context.close()
+    finally:
+        restore()
+
+
+def check_forum_score_is_saved_before_replying(browser):
+    """A score typed on a graded thread is saved when Reply offers to save it, and nothing else is sent instead."""
+    try:
+        database("INSERT INTO imas_forums (id,courseid,name,description,postinstr,replyinstr,startdate,enddate,taglist,outcomes,autoscore,points) "
+                 "VALUES (900,1,'Graded talk','','','',0,2000000000,'','','',10)",
+                 "INSERT INTO imas_forum_threads (id,forumid,lastposttime,lastpostuser,views) VALUES (900,900,1,4,0)",
+                 "INSERT INTO imas_forum_posts (id,forumid,threadid,userid,postdate,views,parent,posttype,subject,message,files,tag) "
+                 "VALUES (900,900,900,4,1,0,0,0,'My answer','Slope is rise over run.','','')")
+        context, page = open_page(browser, "laptop", "rrivera")
+        page.on("dialog", lambda question: question.accept())
+        go(page, "/forums/posts.php?cid=1&forum=900&thread=900&page=1")
+        page.locator("input.scorebox").first.press_sequentially("7")
+        with page.expect_navigation():
+            page.get_by_role("link", name="Reply", exact=True).first.click()
+        page.wait_for_load_state("networkidle")
+        scores = database(ask="SELECT score FROM imas_grades WHERE gradetype='forum' AND gradetypeid=900 AND refid=900")
+        assert [float(row[0]) for row in scores] == [7.0], "stored %s, now on %s" % (scores, page.url)
         context.close()
     finally:
         restore()
