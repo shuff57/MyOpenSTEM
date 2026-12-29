@@ -5,7 +5,7 @@ import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=2';
-import {builder} from './stemstudio-builder.js?v=39';
+import {builder} from './stemstudio-builder.js?v=40';
 
 (() => {
     const root = document.getElementById('stem-studio');

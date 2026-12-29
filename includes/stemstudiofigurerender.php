@@ -9,6 +9,8 @@ function stemStudioFigureCatalog(): array {
 }
 
 function stemStudioFigureReady(): bool {
+    static $ready;
+    if (isset($ready)) return $ready;
     $source = dirname(STEM_STUDIO_FIGURE_ENGINE).'/source.json';
     if (!is_executable(STEM_STUDIO_FIGURE_ENGINE) || !is_readable($source)) return false;
     $package = json_decode(file_get_contents($source), true);
@@ -16,7 +18,27 @@ function stemStudioFigureReady(): bool {
     if (!is_array($package) || !is_array($expected)) return false;
     ksort($package);
     ksort($expected);
-    return ($expected['schema'] ?? null) === 2 && !empty($expected['contract']) && $package === $expected;
+    if (($expected['schema'] ?? null) !== 2 || empty($expected['contract']) || $package !== $expected) return false;
+    // The manifest and executable can get separated during a partial
+    // installation. Test the binary's embedded contract before model work.
+    $probe = proc_open(['/usr/bin/timeout','-k','1','3','/usr/bin/prlimit','--as=4294967296','--',
+        STEM_STUDIO_FIGURE_ENGINE,'verify',$expected['contract']],
+        [['file','/dev/null','r'],['file','/dev/null','w'],['file','/dev/null','w']],
+        $pipes, dirname($source), ['PATH'=>'/usr/bin:/bin']);
+    return $ready = is_resource($probe) && proc_close($probe) === 0;
+}
+
+function stemStudioRequireFigureContract(array $body): void {
+    $expected = stemStudioFigureCatalog()['vershion']['contract'] ?? null;
+    if (!is_string($expected) || $expected === '' || ($body['contract'] ?? null) !== $expected) {
+        throw new InvalidArgumentException(_('The figure library has changed. Reload Studio before editing.'));
+    }
+}
+
+function stemStudioRequireWorksheetRuntimes(): void {
+    if (!stemStudioFigureReady() || !is_executable(STEM_STUDIO_ENGINE)) {
+        throw new InvalidArgumentException(_('Ask the administrator to install matching worksheet and figure runtimes before importing.'));
+    }
 }
 
 function stemStudioFigureSettings(string $id, $params): string {
@@ -65,7 +87,7 @@ function stemStudioRenderPng(array $body, ?array &$labels = null): string {
     $id = stemStudioText($body['id'] ?? '', 90, true);
     $json = stemStudioFigureSettings($id, $body['params'] ?? null);
     $contract = stemStudioFigureCatalog()['vershion']['contract'] ?? '';
-    if (!stemStudioFigureReady() || ($body['contract'] ?? $contract) !== $contract) {
+    if (!stemStudioFigureReady() || (array_key_exists('contract', $body) && $body['contract'] !== $contract)) {
         throw new RuntimeException(_('The figure library and renderer must match. Reload Studio or ask the administrator to check the installation.'));
     }
     return stemStudioWorkspace(function ($dir) use ($id, $json, $contract, &$labels) {
@@ -77,6 +99,12 @@ function stemStudioRenderPng(array $body, ?array &$labels = null): string {
             [['file',"$dir/params.json",'r'], ['file',"$dir/render.png",'w'], ['file','/dev/null','w']],
             $pipes, $dir, ['CHEAPIMPORT_CLIP_CHECK'=>'1', 'PATH'=>'/usr/bin:/bin', 'HOME'=>$dir]);
         if (!is_resource($proc) || proc_close($proc) !== 0) {
+            if ($id === 'bar-chart') {
+                throw new InvalidArgumentException(_('Check each category and enter its count in digits.'));
+            }
+            if (in_array($id, ['scatterplot','residual-plot'], true)) {
+                throw new InvalidArgumentException(_('Check the axis bounds and enter one pair of numbers per row. Only the first row may contain column headings.'));
+            }
             throw new RuntimeException(_('Could not draw the figure. Check the settings and try again.'));
         }
         $png = file_get_contents("$dir/render.png");

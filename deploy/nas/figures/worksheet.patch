@@ -1,3 +1,14 @@
+diff --git a/src/figures/stats.rs b/src/figures/stats.rs
+--- a/src/figures/stats.rs
++++ b/src/figures/stats.rs
+@@ -9,3 +9,7 @@
+ pub(crate) mod bar;
++
++pub fn studio_bar_data(text: &str) -> Result<(), String> {
++    bar::parse(text).map(|_| ())
++}
+ pub(crate) mod pie;
+ pub(crate) mod tov;
 diff --git a/src/figures/stats/scatter.rs b/src/figures/stats/scatter.rs
 --- a/src/figures/stats/scatter.rs
 +++ b/src/figures/stats/scatter.rs
@@ -109,19 +120,21 @@ diff --git a/src/figures/science/chemistry.rs b/src/figures/science/chemistry.rs
 -                .line(146., 320., 182., 320., INK, 5.);
          }
          if temp {
-@@ -256,4 +272,11 @@
+@@ -256,4 +272,13 @@
                  .rect(160., y, 8., 317. - y, GOLD, GOLD, 1.)
                  .circle(164., 320., 17., GOLD, INK, 2.);
 +        } else if burette {
 +            // Straight rim and a continuous column through the tap and tip.
 +            let tip = "V 310 L 169 315 V 334 L 166 342 H 162 L 159 334 V 315 L 151 310";
-+            d.path(&format!("M {l} {} Q 164 {} {r} {} {tip} Z", y - 6., y + 6., y - 6.),
++            // Both views show 0.2 mL from the rim to the bottom of the meniscus.
++            let depth = 0.2 * 240. / 50.;
++            d.path(&format!("M {l} {} Q 164 {} {r} {} {tip} Z", y - depth, y + depth, y - depth),
 +                   PALE, BLUE, 2.);
 +            d.path(&format!("M {r} 30 {tip} V 30"), "none", INK, 2.5);
 +            d.line(146., 320., 182., 320., INK, 5.);
          } else {
              d.path(
-@@ -302,6 +325,6 @@
+@@ -302,6 +327,6 @@
      let detailed = matches!(kind, "Cylinder" | "Burette");
      if detailed {
 -        // Same divisions and direction as the main instrument. Leave the estimated
@@ -130,7 +143,19 @@ diff --git a/src/figures/science/chemistry.rs b/src/figures/science/chemistry.rs
 +        // resolves the tenths of a millilitre that its control accepts.
          let v = p.f("volume");
          let low = (v.round() - 2.).clamp(0., 46.);
-@@ -329,4 +352,13 @@
+@@ -315,6 +340,9 @@
+         };
+         let h = screen(v);
+-        d.line(164., point.1, 220., point.1, TEAL, 1.8)
+-            .line(220., point.1, 241., h, TEAL, 1.8);
++        let guides = up || p.b("labels");
++        if guides {
++            d.line(164., point.1, 220., point.1, TEAL, 1.8)
++                .line(220., point.1, 241., h, TEAL, 1.8);
++        }
+         d.rect(241., 59., 164., 211., "#fff", INK, 1.5);
+         d.path(
+@@ -329,4 +357,13 @@
              2.,
          );
 +        if !up {
@@ -144,14 +169,23 @@ diff --git a/src/figures/science/chemistry.rs b/src/figures/science/chemistry.rs
 +        }
          for x in [312., 386.] {
              d.line(x, 70., x, 259., INK, 2.);
-@@ -364,5 +396,5 @@
+@@ -338,5 +375,7 @@
+             label(&mut d, 269., y + 6., &format!("{mark:.0}"), INK);
+         }
+-        super::super::chemistry::dashed(&mut d, 292., h, 349., h, TEAL, 1.7);
++        if guides {
++            super::super::chemistry::dashed(&mut d, 292., h, 349., h, TEAL, 1.7);
++        }
+         if p.b("labels") {
+             label(&mut d, 323., 40., "Meniscus (mL)", INK);
+@@ -364,5 +403,5 @@
          label(
              &mut d,
 -            if kind == "Burette" { 305. } else { 210. },
 +            if kind == "Burette" { 184. } else { 210. },
              364.,
              kind,
-@@ -380,6 +412,9 @@
+@@ -380,6 +419,9 @@
              format!("{kind} reading {value}.")
          } else if detailed {
 -            let direction=if kind=="Burette" {"downward"}else{"upward"};

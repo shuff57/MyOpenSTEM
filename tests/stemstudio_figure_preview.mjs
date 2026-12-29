@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {matchesFigure,studentEdits,previewQueue} from '../javascript/stemstudio-figure-preview.js';
 execFileSync('python3',['-B',fileURLToPath(new URL('../util/studio_figures.py',import.meta.url)),'check'],{stdio:'inherit'});
 const lock=JSON.parse(readFileSync(new URL('../img/studio/vershion.lock.json',import.meta.url)));
-const {figures}=JSON.parse(readFileSync(new URL('../img/studio/catalog.json',import.meta.url)));
+const {figures,figureImages}=JSON.parse(readFileSync(new URL('../img/studio/catalog.json',import.meta.url)));
 function score(id,query) {
     const [title,subject,description,params]=figures[id];
     return matchesFigure({id,title,subject,description},params,query);
@@ -17,7 +17,8 @@ assert.ok(score('coordinate-grid','Coordinate grid'));
 assert.ok(score('volume-reading','volume-reading')>score('lab-apparatus','volume reading'));
 assert.equal(score('cell-diagram','no_such_thing'),0);
 const {prepareFigureCatalog,figureDisplayLabels,figureInput}=await import('../javascript/stemstudio-figure-controls.js');
-prepareFigureCatalog(figures);
+prepareFigureCatalog(figures,figureImages);
+assert.throws(()=>prepareFigureCatalog(figures,{...figureImages,spring:'spring'}));
 assert.throws(()=>prepareFigureCatalog({old:['','','',{size:['Size','integer','1..2',1]}]}));
 assert.equal(figureDisplayLabels(figures['titration-curve'][3]).molarity,'Acid molarity (M)');
 assert.equal(figureDisplayLabels(figures['titration-curve'][3],{}).molarity,'Analyte molarity (M)');

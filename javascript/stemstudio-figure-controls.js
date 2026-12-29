@@ -1,7 +1,10 @@
 // v2 settings contain the opening values actually used by the renderer.
 // Reject an old cached catalog instead of mixing it with current controls.
-export function prepareFigureCatalog(figures) {
-    for (const [,,,settings] of Object.values(figures)) {
+export function prepareFigureCatalog(figures, images) {
+    for (const [id,[,,,settings]] of Object.entries(figures)) {
+        if (images && Object.keys(settings).length && !/^vs-[a-f0-9]{64}$/.test(images[id])) {
+            throw new Error('Reload Studio to get the current figure images.');
+        }
         for (const field of Object.values(settings)) {
             if (!field[4]?.type) throw new Error('Reload Studio to get the current figure settings.');
         }
@@ -52,6 +55,8 @@ export function figureInput([,kind,,,meta]) {
 
 // Hide inactive controls without discarding values when a teacher switches modes.
 export function figureControlVisible(source, key, values) {
+    // The Half-equivalence point menu supersedes the old checkbox.
+    if (source === 'titration-curve' && key === 'half') return false;
     if (source === 'lab-apparatus') {
         const instrument = values.instrument ?? 'Cylinder';
         if (key === 'mass') return instrument === 'Balance';

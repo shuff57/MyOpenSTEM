@@ -132,6 +132,7 @@ try {
                 'previewPdf'=>$word ? base64_encode(stemStudioWordPdf($file['tmp_name'])) : null]);
             exit;
         }
+        stemStudioRequireWorksheetRuntimes();
         if (!StemStudioWorksheetModels::ready()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
         stemStudioUseModelBudget('worksheet',12);
         $job = ['title'=>$title,'started'=>time(),'state'=>'running','fingerprint'=>$fingerprint,
@@ -283,6 +284,7 @@ try {
             };
             break;
         case 'redrawCrop':
+            stemStudioRequireWorksheetRuntimes();
             if (!$usageDir || !StemStudioWorksheetModels::enabled() || !StemStudioWorksheetModels::ready()) {
                 throw new InvalidArgumentException(_('Configure worksheet inference and cost tracking first.'));
             }
@@ -315,6 +317,7 @@ try {
             $result=['diagram'=>$diagram,'usage'=>stemStudioImportStatus($job,$usageDir)];
             break;
         case 'renderFigure':
+            stemStudioRequireFigureContract($body);
             $preview = ($body['preview'] ?? false) === true;
             // Leave some of the shared rendering budget for applying edits.
             if ($preview) stemStudioUseModelBudget('render-preview', 90);
@@ -322,6 +325,7 @@ try {
             $result = $preview ? stemStudioFigurePreview($body) : ['id'=>stemStudioRenderFigure($body)];
             break;
         case 'convertWorksheet':
+            stemStudioRequireWorksheetRuntimes();
             stemStudioUseModelBudget('worksheet',12);
             $result = ['draft'=>stemStudioConvertDocument(stemStudioWorksheetAttachment($body['data'] ?? null),
                 stemStudioText($body['filename'] ?? '',254,true))];

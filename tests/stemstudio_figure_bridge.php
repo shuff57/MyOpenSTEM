@@ -26,8 +26,12 @@ while (($line = fgets(STDIN)) !== false) {
             $revision = $loaded['revision'];
             $item = $loaded['document']['questions'][0];
             $diagram = $item['diagram'];
-            $id = stemStudioRenderFigure(['id'=>$diagram['source'], 'params'=>$diagram['params']]);
-            if ($id !== $diagram['id']) throw new RuntimeException('Changed figure on reload');
+            // Default catalog art and older bare IDs refer to immutable image
+            // files. Only an applied edit should be regenerated into qimages.
+            if (str_starts_with($diagram['id'], 'studio-')) {
+                $id = stemStudioRenderFigure(['id'=>$diagram['source'], 'params'=>$diagram['params']]);
+                if ($id !== $diagram['id']) throw new RuntimeException('Changed figure on reload');
+            }
             $student = stemStudioCompileQuestion($item, true)['text'];
             $result = ['draft'=>$loaded['document'], 'student'=>$student, 'worksheet'=>stemStudioWorksheetHtml($student)];
         } elseif ($action === 'renderFigure' && ($body['preview'] ?? false) === true) {

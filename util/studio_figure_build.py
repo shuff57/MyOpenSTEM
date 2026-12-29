@@ -14,13 +14,19 @@ NAS = ROOT / 'deploy/nas'
 ADAPTER = NAS / 'figures'
 REPO = 'https://github.com/LeftHandDev57/verSHion'
 SCHEMA = 2
+# Release environment for the Debian Bookworm PHP container. Review these
+# alongside the patch stack when changing the Rust compiler or the app base.
+TARGET = 'x86_64-unknown-linux-gnu'
+GLIBC = (2, 36)
+RUSTC = 'rustc 1.101.0 (4fe83d837 2026-12-22)'
+CARGO = 'cargo 1.101.0 (6b5fa4792 2026-12-16)'
 # Reuse only the rendering hunks that support saved Studio settings. Science
 # is already upstream. Keep our neutral periodic-table caption for students.
 PATCHES = {
     'vershion-figures.patch': ['mod.rs', 'math.rs', 'physics/mechanics_figures/spring.rs', 'stats/scatter.rs'],
     'vershion-holdout.patch': ['math.rs', 'stats/scatter.rs'],
     'vershion-science.patch': ['chemistry/periodic.rs'],
-    'figures/worksheet.patch': ['stats/scatter.rs', 'math.rs', 'science/chemistry.rs', 'mod.rs'],
+    'figures/worksheet.patch': ['stats.rs', 'stats/scatter.rs', 'math.rs', 'science/chemistry.rs', 'mod.rs'],
 }
 
 
@@ -89,12 +95,12 @@ def prepare(dest):
     shutil.copyfile(ADAPTER / 'renderer.rs', bins / 'studio-figures.rs')
 
 
-def cargo(dest, cache, image, *args, network=False):
+def cargo(dest, cache, image, *args, network=False, program='cargo'):
     """The optional rootless build mounts just a staging tree and private Cargo caches."""
     home, target = cache / 'cargo', cache / 'target'
     for folder in (home, target):
         folder.mkdir(exist_ok=True)
-    env = dict(CARGO_HOME=str(home), CARGO_TARGET_DIR=str(target), CARGO_BUILD_JOBS='1',
+    env = dict(CARGO_HOME=str(home), CARGO_TARGET_DIR=str(target), CARGO_BUILD_TARGET=TARGET, CARGO_BUILD_JOBS='1',
                CARGO_PROFILE_DEV_DEBUG='0', CARGO_PROFILE_DEV_OPT_LEVEL='1',
                CARGO_PROFILE_DEV_INCREMENTAL='false', CARGO_PROFILE_DEV_STRIP='symbols',
                STUDIO_FIGURE_CONTRACT=provenance()['contract'])
@@ -110,8 +116,43 @@ def cargo(dest, cache, image, *args, network=False):
         for k, v in env.items():
             prefix += ['-e', f'{k}={v}']
         prefix.append(image)
-    return subprocess.check_output([*prefix, 'cargo', *args], cwd=dest / workspace,
-                                   env=dict(os.environ, **env) if not image else None)
+    # Do not inherit build flags, wrappers, Cargo profile overrides or linker
+    # settings. A private, reused cache must never pick up a stray executable.
+    host = {k: os.environ[k] for k in ('PATH', 'HOME', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN') if k in os.environ}
+    return subprocess.check_output([*prefix, program, *args], cwd=dest / workspace,
+                                   env=dict(host, **env) if not image else None)
+
+
+def executable(messages, cache, image):
+    candidates = []
+    for line in messages.splitlines():
+        item = json.loads(line)
+        if (item.get('reason') == 'compiler-artifact' and item['target']['name'] == 'studio-figures'
+                and item.get('executable')):
+            candidates.append(Path(item['executable']))
+    if len(candidates) != 1:
+        raise ValueError('Expected one Studio binary from Cargo')
+    root = cache / 'target'
+    path = candidates[0].relative_to('/target' if image else root)
+    if path.parts[0] != TARGET or '..' in path.parts or not (root / path).resolve().is_relative_to(root):
+        raise ValueError('Unexpected Cargo artifact path')
+    return root / path
+
+
+def manifest(package):
+    binary = package / 'figures'
+    with binary.open('rb') as stream:
+        header = stream.read(20)
+    if header[:6] != b'\x7fELF\x02\x01' or header[18:20] != b'\x3e\x00':
+        raise ValueError('Expected an x86-64 Linux renderer')
+    versions = subprocess.check_output(['readelf', '--version-info', binary], env={'LC_ALL': 'C'}, text=True)
+    libc = max((int(a), int(b)) for a, b in re.findall(r'GLIBC_(\d+)\.(\d+)', versions))
+    if libc > GLIBC:
+        raise ValueError(f'Renderer requires a newer glibc than {GLIBC}')
+    notices = {str(p.relative_to(package)): sha(p.read_bytes())
+               for p in sorted((package / 'licenses').rglob('*')) if p.is_file()}
+    return dict(target=TARGET, rustc=RUSTC, cargo=CARGO, glibc='.'.join(map(str, libc)),
+                executable=sha(binary.read_bytes()), notices=notices)
 
 
 def licenses(dest, package, cache, image):
@@ -144,12 +185,18 @@ def licenses(dest, package, cache, image):
 
 
 def build(dest, cache, image):
+    for program, expected in [('cargo', CARGO), ('rustc', RUSTC)]:
+        actual = cargo(dest, cache, image, '-V', program=program).decode().strip()
+        if actual != expected:
+            raise ValueError(f'Expected {expected}, got {actual}')
     prepare(dest)
-    cargo(dest, cache, image, 'build', '--frozen', '--bin', 'studio-figures')
+    messages = cargo(dest, cache, image, 'build', '--frozen', '--target', TARGET, '--bin', 'studio-figures',
+                     '--message-format=json-render-diagnostics')
     package = dest / 'runtime'
     package.mkdir()
-    shutil.copyfile(cache / 'target/debug/studio-figures', package / 'figures')
+    shutil.copyfile(executable(messages, cache, image), package / 'figures')
     (package / 'figures').chmod(0o755)
     licenses(dest, package, cache, image)
+    (package / 'build.json').write_text(json.dumps(manifest(package), indent=2) + '\n')
     (package / 'source.json').write_text(json.dumps(provenance(), indent=2) + '\n')
     return package

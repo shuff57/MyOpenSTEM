@@ -12,6 +12,7 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -29,6 +30,7 @@ HTML = f"""<!doctype html><html><head><meta charset="utf-8">
 <div id="stem-studio" class="stem-studio" data-root="" data-engine="1" data-api="/api?test"
      data-figure-contract="{LIBRARY['vershion']['contract']}">
 <section class="studio-panel"><div id="studio-draft-questions"></div></section>
+<p id="studio-message"></p>
 """ + PICKER + """</div>
 <script type="module">
 import {builder} from '/javascript/stemstudio-builder.js';
@@ -36,8 +38,13 @@ import {builder} from '/javascript/stemstudio-builder.js';
 const root=document.querySelector('#stem-studio');
 const byId=id=>document.getElementById('studio-'+id)||{};
 const state=window.state={};
+// Like Studio's run(), surface an Apply failure instead of leaving a rejected promise.
+async function run(_title,fn){
+    byId('message').textContent='';
+    try { await fn(); } catch (error) { byId('message').textContent=error.message; }
+}
 const editor=builder({root,byId,node,button,field,state,api,renderDraft,cropSources:new WeakMap(),
-    run:(_title,fn)=>fn(),message:msg=>{throw new Error(msg)},invalidateDraft(){state.changes++;}});
+    run,message:msg=>{throw new Error(msg)},invalidateDraft(){state.changes++;}});
 function renderDraft(){
     const host=byId('draft-questions');
     host.replaceChildren();
@@ -56,7 +63,7 @@ CASES = [
       'val_title': 'Trees counted', 'scale_auto': False, 'scale_max': 14, 'scale_step': 2},
      {'title': 'Courtyard trees'}),
     ('lab-apparatus', 'Liquid level in a graduated burette',
-     {'instrument': 'Burette', 'volume': 18.2}, {'volume': 32.6}),
+     {'instrument': 'Burette', 'volume': 18.2}, {'volume': 32.6, 'labels': False}),
     ('scatterplot', 'A scatterplot of study time and scores',
      {'pts': '6,8\n9,11\n12,17', 'fit': False, 'axes_mode': 'Manual',
       'xmin': 6, 'xmax': 13, 'ymax': 20, 'y_numbers': 'Every 5th line', 'break_x': True,
@@ -89,6 +96,17 @@ def pixels(image):
     }""")
 
 
+def save_draft(bridge, draft):
+    result = bridge('save', draft)
+    assert result.get('draft') == draft, result.get('error')
+    diagram = draft['questions'][0]['diagram']
+    directory = '/assessment/qimages/' if diagram['id'].startswith('studio-') else '/img/studio/'
+    for html in (result['student'], result['worksheet']):
+        assert f'{directory}{diagram["id"]}.png' in html
+        assert diagram['alt'] in html and 'show_answers' not in html and 'params' not in html
+    return result['draft']
+
+
 def exercise(page, bridge, saved, slug, alt, first, second):
     title, _, _, settings = CATALOG[slug]
     page.goto('https://studio.test/')
@@ -103,11 +121,22 @@ def exercise(page, bridge, saved, slug, alt, first, second):
         picker.get_by_text('Check the picture and its description', exact=False).wait_for()
     picker.get_by_role('button', name='Insert figure').click()
     page.get_by_label('Image description for students').fill(alt)
+    opening = page.evaluate('state.draft')
+    initial = opening['questions'][0]['diagram']
+    if slug != 'bar-chart':  # The hidden student copy above is already a rendered edit.
+        image_id = LIBRARY['figureImages'][slug]
+        assert re.fullmatch(r'vs-[a-f0-9]{64}', image_id)
+        assert initial == {'id': image_id, 'source': slug, 'alt': alt}, initial
+        loaded = save_draft(bridge, opening)
+        page.reload()
+        page.evaluate('loadDraft', loaded)
     details = page.locator('.studio-art details')
     board = page.locator('.studio-board img')
     preview = details.locator('.studio-edit-preview img')
     show = page.get_by_text('Edit figure parameters', exact=True)
     show.click()
+    if slug != 'bar-chart':
+        assert urlsplit(board.evaluate('img => img.src')).path == f'/img/studio/{image_id}.png'
 
     def control(key):
         return details.locator(f'[data-figure-setting="{key}"]')
@@ -126,14 +155,14 @@ def exercise(page, bridge, saved, slug, alt, first, second):
         expect(control('equations')).to_have_value('')
         control('polygons').fill('A: 1,1 5,1')
         details.get_by_text('Preview unavailable.', exact=False).wait_for()
-        assert page.evaluate('state.draft.questions[0].diagram.id') == slug
+        assert page.evaluate('state.draft') == opening
         details.get_by_role('button', name='Reset changes').click()
         expect(control('polygons')).to_have_value('')
     if slug == 'lab-apparatus':
         control('volume').fill('51')
         details.get_by_text('Check the highlighted fields', exact=False).wait_for()
         assert not control('volume').evaluate('el => el.validity.valid')
-        assert page.evaluate('state.draft.questions[0].diagram.id') == slug
+        assert page.evaluate('state.draft') == opening
 
     expected = {}
     if 'show_answers' in settings:
@@ -184,13 +213,9 @@ def exercise(page, bridge, saved, slug, alt, first, second):
         expected.update(changes)
         assert diagram['source'] == slug and diagram['alt'] == alt
         assert diagram['params'] == expected, (slug, diagram['params'])
-        result = bridge('save', draft)
-        assert result.get('draft') == draft, result.get('error')
-        for html in (result['student'], result['worksheet']):
-            assert f'/assessment/qimages/{diagram["id"]}.png' in html
-            assert alt in html and 'show_answers' not in html and 'params' not in html
+        loaded = save_draft(bridge, draft)
         page.reload()
-        page.evaluate('loadDraft', result['draft'])
+        page.evaluate('loadDraft', loaded)
         show.click()
         assert pixels(board) == candidate
         if slug == 'titration-curve':
@@ -204,6 +229,20 @@ def exercise(page, bridge, saved, slug, alt, first, second):
                 assert control(key).is_checked() is value
             else:
                 expect(control(key)).to_have_value(str(value))
+
+    if slug in ('bar-chart', 'scatterplot'):
+        # A valid row must not mask a bad row, even when the generator could
+        # return a partial chart. Exercise both web actions on the saved draft.
+        key, broken = ('data', 'Red, twelve\nBlue, 3') if slug == 'bar-chart' else ('pts', '6,8\n9,broken')
+        original = page.evaluate('state')
+        control(key).fill(broken)
+        details.get_by_text('Preview unavailable.', exact=False).wait_for()
+        assert page.evaluate('state') == original and pixels(board) == candidate
+        details.get_by_role('button', name='Apply figure changes').click()
+        details.get_by_text('Changes not applied.', exact=False).wait_for()
+        assert page.evaluate('state') == original and pixels(board) == candidate
+        details.get_by_role('button', name='Reset changes').click()
+        expect(control(key)).to_have_value(expected[key])
 
     # A newer file with an unknown setting must not replace the last saved art.
     bad = {'id': slug, 'params': {**expected, 'unrecognized_setting': True}}
@@ -230,6 +269,79 @@ def exercise(page, bridge, saved, slug, alt, first, second):
     return saved[diagram['id']]
 
 
+def legacy_titration(page, bridge):
+    slug = 'titration-curve'
+    draft = {'title': 'Legacy figure', 'questions': [{
+        'type': 'essay', 'points': 2, 'prompt': 'Explain the result.', 'rubric': 'Uses evidence | 2',
+        'diagram': {'id': slug, 'alt': 'Titration curve'},
+    }]}
+    details = page.locator('.studio-art details')
+    board = page.locator('.studio-board img')
+    warning = details.locator('.studio-answer-notice').filter(has_text='Hide marked points')
+    hide = details.get_by_role('button', name='Hide marked points')
+    half_mark = details.locator('[data-figure-setting="half_mark"]')
+
+    def reopen(document):
+        loaded = save_draft(bridge, document)
+        page.reload()
+        page.evaluate('loadDraft', loaded)
+        page.get_by_text('Edit figure parameters', exact=True).click()
+        assert page.evaluate('state.draft') == document
+
+    def apply():
+        details.get_by_text('Preview · not applied', exact=True).wait_for()
+        candidate = pixels(details.locator('.studio-edit-preview img'))
+        assert candidate != pixels(board)
+        details.get_by_role('button', name='Apply figure changes').click()
+        expect(details.locator('.studio-edit-area')).to_be_hidden(timeout=20000)
+        assert pixels(board) == candidate
+        return page.evaluate('state.draft')
+
+    # A previously saved bare slug must still open as its original image.
+    reopen(draft)
+    assert urlsplit(board.evaluate('img => img.src')).path == f'/img/studio/{slug}.png'
+    expect(half_mark).to_have_value('Not marked')
+
+    # With equiv off the warning depends solely on the old half flag, which
+    # still draws guides even when half_mark reads "Not marked".
+    params = {'kind': 'Weak acid with a strong base', 'equiv': 'Not marked',
+              'half': True, 'half_mark': 'Not marked'}
+    seed = bridge('renderFigure', {'id': slug, 'params': params})
+    assert 'id' in seed, seed.get('error')
+    draft['questions'][0]['diagram'].update(id=seed['id'], source=slug, params=params)
+    reopen(draft)
+    expect(warning.locator('span')).to_be_visible()
+    expect(hide).to_be_visible()
+    details.locator('[data-figure-setting="volume"]').fill('20')
+    marked = apply()
+    assert marked['questions'][0]['diagram']['params']['half'] is True
+
+    # Both controls must produce the same drawing as an explicitly unmarked
+    # curve, including after the editor has been rebuilt from stored JSON.
+    plain = bridge('renderFigure', {'id': slug, 'params': {**params, 'volume': 20, 'half': False}})
+    assert 'id' in plain, plain.get('error')
+    for direct in (False, True):
+        reopen(marked)
+        expect(hide).to_be_visible()
+        if direct:
+            half_mark.select_option('Dot')
+            half_mark.select_option('Not marked')
+        else:
+            hide.click()
+        expect(warning).to_be_hidden()
+        unmarked = apply()
+        diagram = unmarked['questions'][0]['diagram']
+        assert diagram['params']['half'] is False and diagram['id'] == plain['id']
+        for key in ('equiv', 'half_mark'):
+            assert diagram['params'].get(key, CATALOG[slug][3][key][3]) == 'Not marked'
+        current = pixels(board)
+        reopen(unmarked)
+        assert pixels(board) == current
+        expect(warning).to_be_hidden()
+        expect(half_mark).to_have_value('Not marked')
+        expect(details.locator('[data-figure-setting="equiv"]')).to_have_value('Not marked')
+
+
 def run(browser, process, output):
     page = browser.new_page(service_workers='block')
     page.set_default_timeout(20000)
@@ -242,7 +354,12 @@ def run(browser, process, output):
         line = process.stdout.readline()
         if not line:
             raise RuntimeError('PHP figure bridge stopped unexpectedly')
-        return json.loads(line)
+        result = json.loads(line)
+        if 'stored' in result:
+            data = base64.b64decode(result.pop('stored'))
+            assert result['id'] == 'studio-' + hashlib.sha256(data).hexdigest()
+            saved[result['id']] = data
+        return result
 
     def respond(route):
         url = urlsplit(route.request.url)
@@ -255,10 +372,6 @@ def run(browser, process, output):
             assert action == 'renderFigure'
             assert route.request.post_data_json['contract'] == LIBRARY['vershion']['contract']
             result = bridge(action, route.request.post_data_json)
-            if 'stored' in result:
-                data = base64.b64decode(result.pop('stored'))
-                assert result['id'] == 'studio-' + hashlib.sha256(data).hexdigest()
-                saved[result['id']] = data
             return route.fulfill(json=result)
         if url.path.startswith('/assessment/qimages/'):
             return route.fulfill(content_type='image/png', body=saved[Path(url.path).stem])
@@ -274,6 +387,9 @@ def run(browser, process, output):
         if output:
             (output / f'{number:02}.png').write_bytes(data)
         print(case[0], 'picker, preview, two edits, SQLite reloads, worksheet and invalid input passed')
+    legacy_titration(page, bridge)
+    assert not errors, errors
+    print('Legacy catalog IDs and both ways to clear titration guides passed')
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
 import {reviewFilter,suggestFigures} from './stemstudio-review.js';
-import {figureControlVisible,prepareFigureControls,prepareFigureCatalog,figureDisplayLabels,figureInput} from './stemstudio-figure-controls.js?v=5';
+import {figureControlVisible,prepareFigureControls,prepareFigureCatalog,figureDisplayLabels,figureInput} from './stemstudio-figure-controls.js?v=6';
 import {templates} from './stemstudio-templates.js';
 import {openCrop} from './stemstudio-crop.js?v=1';
 import {targetEditor} from './stemstudio-target.js?v=3';
@@ -54,10 +54,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v='+catalogVersion).then(async response => {
             if (!response.ok) throw new Error('Could not open the catalog.');
             catalog = await response.json();
-            if (contract && (catalog.vershion?.schema!==2 || catalog.vershion?.contract!==contract)) {
+            if (contract && (!catalog.figureImages || catalog.vershion?.schema!==2 || catalog.vershion?.contract!==contract)) {
                 throw new Error('The figure library has changed. Reload Studio to continue.');
             }
-            prepareFigureCatalog(catalog.figures);
+            prepareFigureCatalog(catalog.figures, catalog.figureImages);
             for (const [id, name, subject] of [['wave','Wave graph','Physics'],['punnett','Blank Punnett square','Biology'],['heating','Heating curve','Chemistry']]) {
                 catalog.figures['native-'+id]=[name,subject,'MyOpenSTEM',{}];
             }
@@ -72,6 +72,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         if (id.startsWith('studio-')) return '../assessment/qimages/'+id+'.png';
         return root.dataset.root+'/img/studio/'+id+'.png?v='+catalogVersion;
     };
+    // Preserve old draft IDs verbatim, including pre-positioned template
+    // answers. Only new picker selections use the current rendered pixels.
+    const pickerImage = id => catalog.figureImages?.[id] || id;
     function changed() {
         invalidateDraft();
         renderDraft();
@@ -107,7 +110,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     function select(entry, edited) {
         picker.close();
         if (entry.question) return append(structuredClone(entry.question));
-        const diagram = edited || (entry.id ? {id:entry.id,alt:entry.title} : null);
+        const id=entry.id && pickerImage(entry.id);
+        const diagram = edited || (id ? {id,alt:entry.title} : null);
+        if (!edited && id && id!==entry.id) diagram.source=entry.id;
         if (target) {
             delete target.pin;
             for (const part of target.parts || []) delete part.pin;
@@ -180,7 +185,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const image=node('img');
             zoomControl(view,image,node,button);
             image.alt=entry.title;
-            image.src=imageUrl(entry.id);
+            image.src=imageUrl(pickerImage(entry.id));
             const caption=node('p',entry.description || entry.section,view);
             const params=catalog.figures[entry.id][3];
             const hiddenParams=studentEdits(entry.id,params);
@@ -194,7 +199,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (canHide) {
                 choice=field(view,'Hide answer labels for students',false,async checked=>{
                     note.textContent='';
-                    image.src=imageUrl(entry.id);
+                    image.src=imageUrl(pickerImage(entry.id));
                     if (!checked) return;
                     use.disabled=choice.disabled=true;
                     note.textContent='Preparing a student copy…';
@@ -235,7 +240,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     const img = node('img',null,tile);
                     img.alt = '';
                     img.loading = 'lazy';
-                    img.src = imageUrl(id);
+                    img.src = imageUrl(entry.question ? id : pickerImage(id));
                 }
                 node('small',[entry.subject,entry.unit,entry.level,entry.source,entry.section].filter(Boolean).join(' · '),tile);
                 node('strong',entry.title,tile);
@@ -421,14 +426,28 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         button('Hide answers',answerNote,()=>editSettings(studentEdits(source,params,values)));
         // These guides can be givens or the very thing a student must find.
         // The renderer's student copy switches off the key, not the guides.
-        const markers=source==='titration-curve' ? ['equiv','half_mark'] : [];
-        const marked=()=>markers.filter(key=>(values[key]??params[key][3])!=='Not marked');
+        // Older weak-acid/base diagrams use half=true as a fallback when
+        // half_mark is 'Not marked'. Preserve that flag on unrelated edits.
+        const titration=source==='titration-curve';
+        const shownValue=key=>{
+            const value=values[key]??params[key][3];
+            return titration && key==='half_mark' && values.half && value==='Not marked'
+                ? 'Dot and lines to the axes' : value;
+        };
+        function unmark() {
+            const edits={};
+            for (const key of ['equiv','half_mark']) {
+                if (shownValue(key)!=='Not marked') edits[key]='Not marked';
+            }
+            if (values.half) edits.half=false;
+            return edits;
+        }
         let guideNote;
-        if (markers.length) {
+        if (titration) {
             guideNote=node('div',null,preview.body);
             guideNote.className='studio-answer-notice';
             node('span','The student copy includes marked points. Hide them if students should locate them.',guideNote);
-            button('Hide marked points',guideNote,()=>editSettings(Object.fromEntries(marked().map(key=>[key,'Not marked']))));
+            button('Hide marked points',guideNote,()=>editSettings(unmark()));
         }
         if (source==='molecular-structure') {
             node('p','After changing a molecule, supply the matching RDKit drawing. Check the bonds and charges before assigning.',preview.body);
@@ -449,7 +468,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             empty.hidden=count>0;
             answerNote.hidden=!Object.keys(studentEdits(source,params,values)).length;
-            if (guideNote) guideNote.hidden=!marked().length;
+            if (guideNote) guideNote.hidden=!Object.keys(unmark()).length;
         };
         function reset() {
             for (const key of Object.keys(values)) delete values[key];
@@ -458,7 +477,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             prepareFigureControls(source,values);
             for (const [key,input] of inputs) {
-                const value=values[key]??params[key][3];
+                const value=shownValue(key);
                 input.setCustomValidity?.('');
                 if (input.type==='checkbox') input.checked=value;
                 else input.value=value;
@@ -509,11 +528,15 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const controls=node('div',null,preview.body);
         controls.className='studio-fields studio-params';
         for (const [key,setting] of Object.entries(params)) {
-            const [,kind,,initial,meta]=setting;
+            const [,kind,,,meta]=setting;
             const numeric=['integer','number'].includes(kind);
             const options=figureInput(setting);
-            const input=field(controls,captions[key],values[key]??initial,v=>{
+            const input=field(controls,captions[key],shownValue(key),v=>{
                 values[key]=numeric?Number(v):v;
+                if (titration && key==='half_mark' && v==='Not marked' && values.half) {
+                    values.half=false;
+                    inputs.get('half').checked=false;
+                }
                 if (kind==='text' || kind==='multiline') {
                     const limit=kind==='text'?500:24000;
                     input.setCustomValidity?.(Array.from(v).length>limit?'Enter up to '+limit+' characters.':'');
