@@ -107,6 +107,22 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(Skip):
             hide_styled_content(doc, ["@import 'separate.css';"])
 
+    def test_nested_hiding_rules_and_grouped_pseudo_elements(self):
+        for css in (".learning-objectives { & li { display:none } }",
+                    ".learning-objectives { @media screen { opacity: 0 } }"):
+            with self.subTest(css=css), self.assertRaisesRegex(Skip, "unsupported-visibility-rule"):
+                hide_styled_content(BeautifulSoup(GOALS, "html.parser"), [css])
+        doc = BeautifulSoup(GOALS, "html.parser")
+        hide_styled_content(doc, [".empty::before, :is(.learning-objectives, .lesson) li {display:none}"])
+        self.assertEqual(shelf.objectives(doc, {}), [])
+
+    def test_inert_styles_do_not_skip_a_reader(self):
+        for wrapper in ("template", "noscript"):
+            inactive = '<link rel="stylesheet" href="/missing.css"><style>@import "missing";</style>'
+            doc = BeautifulSoup(f"<{wrapper}>{inactive}</{wrapper}>" + GOALS, "html.parser")
+            hide_styled_content(doc, self.reader.styles(doc, PAGE))
+            self.assertEqual(len(shelf.objectives(doc, {})), 2)
+
     def test_reject_ambiguous_json(self):
         for data in ('{"version":1,"version":2}', '[Infinity]', '[NaN]'):
             with self.assertRaises(ValueError):
@@ -138,6 +154,11 @@ class SafetyTests(unittest.TestCase):
             '<svg><title>nested</title></svg>',
             '<linearGradient id="abcdef"/><rect fill="url(#abcdef)"/>',
             '<path id="abcdef"/><use href="#abcdef"/>',
+            '<g class="exercise"><text>Later step</text></g>',
+            '<g>Internal note</g>',
+            '<text data-position="later">Later step</text><style>text[data-position]{display:none}</style>',
+            '<style>#abcdef{text-anchor:middle}</style><text id="abcdef">Label</text>',
+            '<text>Match #abcdef</text>',
             '<g aria-labelledby="absent"/>',
         ):
             with self.subTest(extra=extra), self.assertRaises(Skip):
@@ -146,6 +167,14 @@ class SafetyTests(unittest.TestCase):
     def test_only_local_fragment_links(self):
         extra = '<defs><path id="p" d="M0 0h1"/></defs><use href="#p"/>'
         illustration(tag(SVG.replace("</svg>", extra + "</svg>")))
+
+    def test_editor_colors_must_be_paint(self):
+        raw = '<svg viewBox="0 0 700 250" aria-label="Label"><style>#abcdef{text-anchor:middle}</style>' \
+              '<text id="abcdef">Label</text></svg>'
+        with self.assertRaisesRegex(Skip, "ambiguous-color-reference"):
+            illustration(tag(raw))
+        css = "text{--ink:#abcdef;fill:var(--ink)}"
+        illustration(tag(raw.replace("#abcdef{text-anchor:middle}", css)))
 
     def test_scope_rejects_keys_and_exercises(self):
         for outer in ("<details>", '<div id="answerKey">', '<section class="teacher-only">',
@@ -220,6 +249,21 @@ class SafetyTests(unittest.TestCase):
             xml, _, controls = renderer.render(revealed)
             self.assertEqual(controls["labels"], 2)
             self.assertIn("@media all", xml)
+            root = illustration(tag(SVG.replace(".box {", "svg:root text{display:none} .box {")))
+            with self.assertRaisesRegex(Skip, "hidden-svg-label"):
+                renderer.render(root)
+            for hidden in ('<text fill="transparent">Later</text>',
+                           '<text fill-opacity="0">Later</text>',
+                           '<text x="950" y="30">Later</text>',
+                           '<defs><text>Later</text></defs>'):
+                art = illustration(tag(SVG.replace("</svg>", hidden + "</svg>")))
+                with self.subTest(hidden=hidden), self.assertRaisesRegex(Skip, "hidden-svg-label"):
+                    renderer.render(art)
+            document = BeautifulSoup(SVG.replace(".box {", "svg{opacity:0} .box {")
+                                     .replace(".box{opacity:1}", "svg{opacity:1}"), "html.parser")
+            hide_styled_content(document, [])
+            self.assertIsNone(context(document.svg))
+            renderer.render(illustration(document.svg))
         no_preference = source.replace(".box{animation:a 4s infinite}",
                                        "@media (prefers-reduced-motion:no-preference){.box{animation:a 4s infinite}}")
         self.assertEqual(illustration(tag(no_preference)).motion, "motion-disabled")
@@ -363,7 +407,8 @@ class StageTests(unittest.TestCase):
         index = self.book / INDEX
         valid = index.read_text()
         for data in ("<!--" + valid + "-->", valid.replace("<script>", "<script>/*").replace("</script>", "*/</script>"),
-                     valid.replace("<script>", '<script type="text/plain">'), f"<template>{valid}</template>"):
+                     valid.replace("<script>", '<script type="text/plain">'), f"<template>{valid}</template>",
+                     valid.replace("<script>", "<script nomodule>")):
             save(index, data)
             self.git("commit", "-qam", "Inactive index")
             reader = shelf.Reader(self.book, self.git("rev-parse", "HEAD"))
