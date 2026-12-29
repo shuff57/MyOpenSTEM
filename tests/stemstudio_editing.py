@@ -384,6 +384,100 @@ def recovery(browser, html):
     studio.close()
 
 
+def wording(browser, html):
+    for width, keep in [(1280, 'mine'), (390, 'saved')]:
+        studio = Studio(browser, html, width)
+        page = studio.open()
+        p = page.locator
+        press = page.keyboard.press
+        prompt = p(CARDS).first.locator('[data-prompt]')
+        local, remote = 'Read a graph?', 'Read a graph.'
+        studio.document['questions'][0]['prompt'] = remote
+        studio.revision += 1
+        prompt.fill(local)
+        expect(p('#studio-review-draft')).to_be_visible()
+        press('Control+s')
+        review = p('#studio-review-draft')
+        focused(page, review)
+        press('Enter')
+        choices = p('#studio-wording')
+        confirm = p('#studio-save-wording')
+        expect(p('#studio-wording-mine')).to_have_text(local)
+        expect(p('#studio-wording-saved')).to_have_text(remote)
+        expect(choices.locator(':checked')).to_have_count(0)
+        expect(confirm).to_be_disabled()
+        selected = choices.locator(f'[value={keep}]')
+        if width==390:
+            selected.tap()
+        else:
+            press('Shift+Tab')
+            focused(page, choices.locator('[value=saved]'))
+            press('Shift+Tab')
+            focused(page, p('#studio-open-saved'))
+            press('Tab')
+            focused(page, selected)
+            press('ArrowDown')
+            press('ArrowUp')
+        expect(selected).to_be_checked()
+        expect(confirm).to_be_enabled()
+        press('Escape')
+        focused(page, review)
+        expect(prompt).to_have_value(local)
+        assert prevents_unload(page) and studio.revision == 2
+        press('Enter')
+        expect(choices).to_be_visible()
+        expect(confirm).to_be_disabled()
+        expect(choices.locator(':checked')).to_have_count(0)
+        if width==390:
+            selected.tap()
+            confirm.tap()
+        else:
+            tab_to(page, selected)
+            press('Space')
+            press('Tab')
+            focused(page, confirm)
+            press('Enter')
+        expect(p('#studio-sync')).to_have_text('Saved')
+        expect(p('#studio-check-note')).to_contain_text('wording for question 1')
+        expect(p('#studio-undo-draft')).to_be_disabled()
+        assert not prevents_unload(page)
+        wanted = example()
+        wanted['questions'][0]['prompt'] = local if keep=='mine' else remote
+        assert studio.document == wanted and studio.revision == 3
+        page.reload()
+        expect(prompt).to_have_value(wanted['questions'][0]['prompt'])
+        studio.close()
+
+
+def wording_race(browser, html):
+    studio = Studio(browser, html, 390)
+    page = studio.open()
+    p = page.locator
+    prompt = p(CARDS).first.locator('[data-prompt]')
+    studio.document['questions'][0]['prompt'] = 'Read a graph.'
+    studio.revision += 1
+    prompt.fill('Read a graph?')
+    p('#studio-review-draft').tap()
+    p('#studio-wording [value=mine]').tap()
+    # The saved wording is stale by the time the teacher decides. Keep both
+    # versions and offer no single-field resolution for a structural conflict.
+    studio.document['questions'].reverse()
+    studio.revision += 1
+    p('#studio-save-wording').tap()
+    expect(p('#studio-conflict-note')).to_contain_text('changed again')
+    expect(p('#studio-wording')).to_be_hidden()
+    p('#studio-keep-editing').tap()
+    p('#studio-review-draft').tap()
+    expect(p('#studio-open-saved')).to_be_visible()
+    expect(p('#studio-wording')).to_be_hidden()
+    expect(p('#studio-combine')).to_be_hidden()
+    p('#studio-keep-editing').tap()
+    expect(prompt).to_have_value('Read a graph?')
+    assert studio.document['questions'][-1]['prompt']=='Read a graph.'
+    assert prevents_unload(page) and studio.revision == 3
+    studio.close()
+
+
 def long_draft(browser, html):
     draft = example()
     draft['questions'] = [dict(draft['questions'][0],title=f'Item {i+1}') for i in range(100)]
@@ -611,6 +705,7 @@ def last_question(browser, html):
 if __name__ == '__main__':
     html = page_html().replace(b'</head>', b'<link rel="stylesheet" href="/course/stemstudio-draft.css"></head>')
     with sync_playwright() as pw, pw.chromium.launch() as browser:
-        for test in (keyboard, touch, checks, recovery, long_draft, repeat, shortcuts, stale_preview, last_question):
+        for test in (keyboard, touch, checks, recovery, wording, wording_race, long_draft,
+                     repeat, shortcuts, stale_preview, last_question):
             test(browser, html)
             print(test.__name__, 'passed')

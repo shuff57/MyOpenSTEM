@@ -242,12 +242,16 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         dialog.addEventListener('keydown', e => {
             if (e.key!=='Tab' || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('dialog')!==dialog) return;
             const stops = [...dialog.querySelectorAll('button, input, textarea, select, a[href], summary, [tabindex]')]
-                .filter(el=>el.tabIndex>=0 && !el.disabled && el.getClientRects().length);
+                .filter(el=>el.tabIndex>=0 && !el.matches(':disabled') && el.getClientRects().length);
+            // A named radio group is one Tab stop. With no selection the
+            // browser enters it at opposite ends for Tab and Shift+Tab.
+            const sameStop = (a,b) => a===b || (a?.type==='radio' && a.name && b.type==='radio' &&
+                a.name===b.name && a.form===b.form);
             const first = stops[0], last = stops.at(-1);
-            if (first && e.target===(e.shiftKey ? first : last)) {
-                e.preventDefault();
-                (e.shiftKey ? last : first).focus();
-            }
+            if (!sameStop(e.shiftKey ? first : last,e.target)) return;
+            e.preventDefault();
+            const destination = e.shiftKey ? last : first;
+            (stops.find(el=>el.checked && sameStop(destination,el)) || destination).focus();
         });
     }
 

@@ -1,7 +1,7 @@
 // Question order, parts, rubrics and source evidence are a single unit. There
 // are no stable question IDs with which to merge two edited lists safely.
 export function combineDrafts(base, local, remote) {
-    if (!base || !local || !remote || base.published || local.published || remote.published) return null;
+    if (![base,local,remote].every(draft=>Array.isArray(draft?.questions) && !draft.published)) return null;
     const merged = {};
     for (const field of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
         const original = JSON.stringify(base[field]);
@@ -14,6 +14,29 @@ export function combineDrafts(base, local, remote) {
     return merged;
 }
 
+// There is no need to match or merge lists when the entire draft is
+// identical apart from one prompt. Exclude ambiguous duplicates, imports,
+// checked sources and structured items. The teacher chooses the whole text.
+function promptDifference(base, local, remote) {
+    if (![base,local,remote].every(draft=>Array.isArray(draft?.questions) && !draft.published &&
+        draft.questions.length===base.questions.length)) return -1;
+    const index = base.questions.findIndex((q,i)=>q.prompt!==local.questions[i]?.prompt);
+    if (index<0) return -1;
+    const original = base.questions[index];
+    if (!['essay','number','numfunc','string','choices','multans','matching','chemeqn'].includes(original.type) ||
+        original.worksheetImport || original.diagram || original.variants || original.parts ||
+        original.sourceLabel || original.sourceCheck || 'approved' in original || 'verified' in original) return -1;
+    const values = [base,local,remote].map(draft=>draft.questions[index]?.prompt);
+    if (!values.every(text=>typeof text==='string' && text.trim()) || new Set(values).size!==3) return -1;
+    const signature = item=>JSON.stringify({...item,prompt:''});
+    const key = signature(original);
+    if (base.questions.some((q,i)=>i!==index && signature(q)===key)) return -1;
+    const exceptPrompt = draft=>JSON.stringify({...draft,questions:draft.questions.map((q,i)=>
+        i===index ? {...q,prompt:''} : q)});
+    const otherFields = exceptPrompt(base);
+    return [local,remote].every(draft=>exceptPrompt(draft)===otherFields) ? index : -1;
+}
+
 export function draftRecovery({byId, api, state, session, renderDraft, invalidateDraft}) {
     const warning = byId('save-warning');
     const retry = byId('retry-draft');
@@ -23,6 +46,8 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
     const combine = byId('combine');
     const close = byId('keep-editing');
     const separate = byId('open-saved');
+    const wording = byId('wording');
+    const saveWording = byId('save-wording');
     let request = 0;
     const link = new URL(location.href);
     link.searchParams.set('tab', 'draft');
@@ -55,9 +80,65 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
         }
     };
     close.onclick = () => dialog.close();
+    function clearChoices() {
+        combine.hidden = separate.hidden = wording.hidden = saveWording.hidden = true;
+        saveWording.disabled = true;
+        combine.onclick = saveWording.onclick = null;
+        for (const choice of wording.querySelectorAll('input')) choice.checked = false;
+        byId('wording-mine').textContent = byId('wording-saved').textContent = '';
+    }
+    wording.onchange = () => { saveWording.disabled = !wording.querySelector(':checked'); };
+
+    async function accept(latest, draft, message, alreadySaved=false) {
+        // Even an explicit choice of wording is conditional on the exact
+        // revision the teacher saw. A third writer may have saved since then.
+        combine.disabled = saveWording.disabled = wording.disabled = close.disabled = true;
+        dialog.oncancel = event => event.preventDefault();
+        try {
+            const {revision} = alreadySaved ? latest : await api('autosave', {draft, revision:latest.revision});
+            if (revision !== latest.revision + (alreadySaved ? 0 : 1)) throw new Error();
+            if (JSON.stringify(draft.questions) === JSON.stringify(state.draft.questions)) {
+                draft.questions = state.draft.questions; // retain tab-only crop sources
+            }
+            state.draft = draft;
+            state.draftRev = revision;
+            session.reset();
+            invalidateDraft();
+            renderDraft();
+            byId('check-note').textContent = message;
+            dialog.close();
+            byId('save-draft').focus({preventScroll:true});
+        } catch (error) {
+            clearChoices();
+            explanation.textContent = error.status === 409
+                ? 'The saved draft changed again. Keep editing, then review the latest version.'
+                : 'Couldn’t confirm the save. Your edits are still here. Check your connection and review again.';
+        } finally {
+            combine.disabled = wording.disabled = close.disabled = false;
+            dialog.oncancel = null;
+            if (dialog.open) close.focus();
+        }
+    }
+
+    function choosePrompt(latest, index) {
+        const saved = latest.document.questions[index].prompt;
+        explanation.textContent = 'Only this prompt differs. Choose one version to keep. Saving starts a new undo history.';
+        byId('wording-title').textContent = 'Question '+(index+1);
+        byId('wording-mine').textContent = state.draft.questions[index].prompt;
+        byId('wording-saved').textContent = saved;
+        wording.hidden = saveWording.hidden = separate.hidden = false;
+        saveWording.onclick = () => {
+            const choice = wording.querySelector(':checked');
+            if (!choice) return;
+            const questions = state.draft.questions.slice();
+            if (choice.value==='saved') questions[index] = {...questions[index],prompt:saved};
+            const message = (choice.value==='saved' ? 'Kept the saved wording' : 'Saved your wording')+' for question '+(index+1)+'.';
+            accept(latest,{...state.draft,questions},message);
+        };
+    }
+
     review.onclick = async () => {
-        combine.hidden = true;
-        separate.hidden = true;
+        clearChoices();
         explanation.textContent = 'Looking up the saved draft…';
         dialog.showModal();
         // A close followed by a new review may race a slow read.
@@ -65,9 +146,13 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
         try {
             const {draft: latest} = await api('load');
             if (ticket !== request || !dialog.open) return;
-            const merged = combineDrafts(session.savedDraft(), state.draft, latest.document);
-            if (!merged || !Number.isInteger(latest.revision)) {
-                explanation.textContent = 'Both tabs changed the same part of the draft. Open the saved draft in a new tab and copy your edits into it. This tab will keep your version.';
+            if (!Number.isInteger(latest?.revision) || !Array.isArray(latest.document?.questions)) throw new Error();
+            const base = session.savedDraft();
+            const merged = combineDrafts(base, state.draft, latest.document);
+            if (!merged) {
+                const index = promptDifference(base,state.draft,latest.document);
+                if (index>=0) return choosePrompt(latest,index);
+                explanation.textContent = 'These versions need a closer look. Open the saved draft in a new tab and copy over the edits you want to keep. This tab will keep your version.';
                 separate.hidden = false;
                 return;
             }
@@ -78,37 +163,10 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
                 : 'The changes are in different parts of the draft.' + title + ' You can save both in one draft. This starts a new undo history.';
             combine.textContent = identical ? 'Continue with saved copy' : 'Save both changes';
             combine.hidden = false;
-            combine.onclick = async () => {
-                // Recheck the revision on the server. A third writer must get
-                // the same protection as the first two.
-                combine.disabled = close.disabled = true;
-                dialog.oncancel = event => event.preventDefault();
-                try {
-                    const {revision} = identical ? latest : await api('autosave', {draft:merged, revision:latest.revision});
-                    if (revision !== latest.revision + (identical ? 0 : 1)) throw new Error();
-                    if (JSON.stringify(merged.questions) === JSON.stringify(state.draft.questions)) {
-                        merged.questions = state.draft.questions; // retain tab-only crop sources
-                    }
-                    state.draft = merged;
-                    state.draftRev = revision;
-                    session.reset();
-                    invalidateDraft();
-                    renderDraft();
-                    const title = merged.title || 'Untitled draft';
-                    const name = title.length>52 ? title.slice(0,52)+'…' : title;
-                    byId('check-note').textContent = (identical ? 'Using the saved copy of “' : 'Both edits saved in “')+name+'”.';
-                    dialog.close();
-                    byId('save-draft').focus({preventScroll:true});
-                } catch (error) {
-                    combine.hidden = true;
-                    explanation.textContent = error.status === 409
-                        ? 'The saved draft changed again. Keep editing, then review the latest version.'
-                        : 'Couldn’t confirm the save. Your edits are still here. Check your connection and review again.';
-                } finally {
-                    combine.disabled = close.disabled = false;
-                    dialog.oncancel = null;
-                }
-            };
+            const name = merged.title || 'Untitled draft';
+            const short = name.length>52 ? name.slice(0,52)+'…' : name;
+            const message = (identical ? 'Using the saved copy of “' : 'Both edits saved in “')+short+'”.';
+            combine.onclick = () => accept(latest,merged,message,identical);
         } catch {
             if (ticket === request) explanation.textContent = 'Couldn’t open the saved version. Check your connection and review again.';
         }
