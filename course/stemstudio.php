@@ -26,12 +26,13 @@ $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
 $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=2">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemworksheet.css?v=1">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=46"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=47"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -359,37 +360,81 @@ require_once '../header.php';
             </div>
         </dialog>
     </section>
-    <section id="studio-worksheet" class="studio-panel" hidden>
-        <h2>Worksheet</h2>
-        <div class="studio-actions studio-worksheet-source">
-            <button type="button" id="studio-load-sheet">Load assessment questions</button>
-            <label>Printable versions <input type="number" min="2" max="8" id="studio-version-count" value="2"></label>
-            <button type="button" id="studio-versions">Create versions with keys</button>
-            <label>Open a saved worksheet file <input type="file" id="studio-import" accept=".json,application/json" aria-describedby="studio-import-help"></label>
-            <p id="studio-import-help">Choose a MyOpenSTEM or verSHion JSON file.</p>
+    <section id="studio-worksheet" class="studio-panel" hidden aria-labelledby="studio-sheet-heading">
+        <div class="ws-heading">
+            <h2 id="studio-sheet-heading">Worksheet</h2>
+            <span id="studio-sheet-status" role="status"></span>
         </div>
-        <p id="studio-sheet-empty">Load the assessment questions to start a worksheet, or open a saved worksheet file.</p>
-        <div id="studio-worksheet-tools" class="studio-actions studio-worksheet-tools" hidden>
-            <button type="button" id="studio-save-sheet" class="studio-primary">Save editable worksheet</button>
-            <button type="button" id="studio-undo" disabled>Undo layout change</button>
-            <button type="button" id="studio-docx" disabled>Download student DOCX</button>
-            <details class="studio-worksheet-exports">
-                <summary>Print and other exports</summary>
-                <div class="studio-actions">
-                    <button type="button" id="studio-print" disabled>Print student sheet</button>
-                    <button type="button" id="studio-key" disabled>Print answer key</button>
-                    <button type="button" id="studio-download" disabled>Download editable worksheet</button>
-                    <button type="button" id="studio-vershion" disabled>Download verSHion package</button>
+        <div class="ws-source">
+            <label>Start from
+                <select id="studio-sheet-source">
+                    <option value="assessment">Assessment questions</option>
+                    <option value="draft">Current draft</option>
+                </select>
+            </label>
+            <label>Versions
+                <select id="studio-version-count">
+                    <?php for ($i = 1; $i <= 8; $i++) { ?><option value="<?= $i ?>"><?= $i === 1 ? '1' : $i . ' (A–' . chr(64 + $i) . ')' ?></option><?php } ?>
+                </select>
+            </label>
+            <button type="button" id="studio-load-sheet" class="studio-primary">Load questions</button>
+            <button type="button" id="studio-open-sheet">Open worksheet file</button>
+            <input hidden type="file" id="studio-import" accept=".json,application/json" aria-label="Open MyOpenSTEM or verSHion worksheet">
+        </div>
+        <p id="studio-sheet-empty">Choose questions from the assessment or your draft, or open a MyOpenSTEM or verSHion JSON file. Worksheet edits leave the online assignment unchanged.</p>
+        <div id="studio-worksheet-tools" hidden>
+            <div class="ws-actions">
+                <button type="button" id="studio-save-sheet">Save worksheet</button>
+                <button type="button" id="studio-print" class="studio-primary">Print student sheet / PDF</button>
+                <button type="button" id="studio-docx">Student DOCX</button>
+                <details id="studio-sheet-private">
+                    <summary>Teacher files</summary>
+                    <p>Keep these files private. They include answers. Editable JSON keeps all versions and unselected items.</p>
+                    <div class="ws-actions">
+                        <button type="button" id="studio-key">Print teacher key / PDF</button>
+                        <button type="button" id="studio-download">Editable worksheet JSON</button>
+                        <button type="button" id="studio-vershion">verSHion package</button>
+                    </div>
+                </details>
+            </div>
+            <div id="studio-sheet-versions" class="ws-actions" hidden>
+                <label>View and edit <select id="studio-sheet-version"></select></label>
+                <label class="studio-inline"><input type="checkbox" id="studio-sheet-all-versions" checked> Print all versions</label>
+                <small>Word and verSHion use the version shown. Short lists of values repeat.</small>
+            </div>
+        </div>
+        <div id="studio-desk" class="ws-desk" hidden>
+            <div class="ws-edit">
+                <label>Worksheet title <input type="text" id="studio-sheet-title" maxlength="254" required></label>
+                <label>Directions <textarea id="studio-sheet-directions" rows="2" maxlength="10000"></textarea></label>
+                <div class="ws-heading">
+                    <h3>Questions</h3>
+                    <button type="button" id="studio-undo" disabled>Undo</button>
                 </div>
-            </details>
-        </div>
-        <div id="studio-desk" class="studio-desk" hidden>
-            <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div><a href="#studio-sheet-title">Go to worksheet</a></aside>
-            <div class="studio-page">
-                <label>Worksheet title <input type="text" id="studio-sheet-title" maxlength="254"></label>
-                <label>Directions <textarea id="studio-sheet-directions" rows="2" maxlength="5000"></textarea></label>
+                <div class="ws-selection">
+                    <label class="studio-inline"><input type="checkbox" id="studio-all-items"> Select all</label>
+                    <span id="studio-sheet-count" role="status"></span>
+                </div>
+                <details class="ws-bulk">
+                    <summary>Set space for selected questions</summary>
+                    <div id="studio-sheet-spacing" class="ws-fields"></div>
+                </details>
+                <p id="studio-sheet-issues" role="status" hidden></p>
                 <ol id="studio-sheet-items"></ol>
             </div>
+            <section id="studio-sheet-preview" aria-labelledby="studio-preview-title">
+                <div class="ws-heading">
+                    <h3 id="studio-preview-title">Student preview</h3>
+                    <button type="button" id="studio-zoom-sheet" aria-pressed="false">Actual size</button>
+                </div>
+                <div id="studio-preview-state" role="status"></div>
+                <div id="studio-sheet-viewport"></div>
+                <div class="ws-pages" hidden id="studio-sheet-pages">
+                    <button type="button" id="studio-prev-page">Previous</button>
+                    <span id="studio-page-position" aria-live="polite"></span>
+                    <button type="button" id="studio-next-page">Next</button>
+                </div>
+            </section>
         </div>
     </section>
     <section id="studio-ai" class="studio-panel" hidden>

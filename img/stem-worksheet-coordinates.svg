@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="552" height="552" viewBox="0 0 552 552" role="img" aria-label="Coordinate plane with unit squares, both axes from negative ten to ten">
+  <defs>
+    <pattern id="unit" width="24" height="24" x="36" y="36" patternUnits="userSpaceOnUse">
+      <path d="M0 0H24V24" fill="none" stroke="#737d84" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="552" height="552" fill="#fff"/>
+  <rect x="36" y="36" width="480" height="480" fill="url(#unit)" stroke="#737d84"/>
+  <path d="M36 276H528M276 516V24" fill="none" stroke="#111" stroke-width="2.5"/>
+  <path d="M535 276l-11 -5v10zM276 17l-5 11h10z" fill="#111"/>
+  <g font-size="18" font-family="Arial,sans-serif" fill="#111" stroke="#fff" stroke-width="5" paint-order="stroke" text-anchor="middle">
+    <text x="36" y="295">−10</text><text x="84" y="295">−8</text><text x="132" y="295">−6</text>
+    <text x="180" y="295">−4</text><text x="228" y="295">−2</text><text x="263" y="295">0</text>
+    <text x="324" y="295">2</text><text x="372" y="295">4</text><text x="420" y="295">6</text>
+    <text x="468" y="295">8</text><text x="516" y="295">10</text>
+    <g text-anchor="end">
+      <text x="269" y="42">10</text><text x="269" y="90">8</text><text x="269" y="138">6</text>
+      <text x="269" y="186">4</text><text x="269" y="234">2</text>
+      <text x="269" y="330">−2</text><text x="269" y="378">−4</text><text x="269" y="426">−6</text>
+      <text x="269" y="474">−8</text><text x="269" y="522">−10</text>
+    </g>
+    <g font-size="22" font-style="italic" font-weight="bold">
+      <text x="533" y="264">x</text><text x="293" y="24">y</text>
+    </g>
+  </g>
+</svg>

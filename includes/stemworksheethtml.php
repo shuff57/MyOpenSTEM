@@ -1,0 +1,161 @@
+<?php
+
+// A worksheet is a snapshot of the visible prompt. Never copy engine controls,
+// arbitrary attributes, scripts, hidden hints or links into a printable document.
+function stemWorksheetDom(string $html): DOMDocument {
+    $doc = new DOMDocument();
+    $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>',
+        LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    return $doc;
+}
+
+function stemWorksheetBody(DOMDocument $doc): string {
+    $result = '';
+    foreach ($doc->getElementsByTagName('body')->item(0)->childNodes as $node) {
+        $result .= $doc->saveHTML($node);
+    }
+    return trim($result);
+}
+
+// Only these public, static types of question artwork can be used. In particular
+// never turn an image from an imported document into an arbitrary authenticated GET.
+function stemWorksheetImagePath(string $url): ?string {
+    global $imasroot;
+    $base = (string)$imasroot;
+    if (preg_match('/^#stem-worksheet-figure-[a-f0-9]{64}$/D', $url)) return $url;
+    if (!str_starts_with($url, $base . '/')) return null;
+    $path = substr($url, strlen($base));
+    if (in_array($path, ['/img/stem-worksheet-grid.svg', '/img/stem-worksheet-coordinates.svg'], true) ||
+        preg_match('~^/(?:img/(?:studio|quickscience)|assessment/qimages|filter/graph/imgs)/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:png|jpe?g|gif|webp)$~iD', $path)) {
+        return $path;
+    }
+    return null;
+}
+
+function stemWorksheetHidden(DOMElement $node): bool {
+    $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+    return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
+        strtolower($node->getAttribute('aria-hidden')) === 'true' ||
+        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0(?:\.0+)?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:;|$)|color:transparent|text-indent:-|clip:|clip-path:)/', $styles) ||
+        preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
+            $node->getAttribute('class'));
+}
+
+function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false): string {
+    global $imasroot;
+    // Inspect the original nodes before stripping attributes. Sanitizing first
+    // would turn aria-hidden, for example, into visible text.
+    $doc = stemWorksheetDom($html);
+    $xp = new DOMXPath($doc);
+    $class = 'contains(concat(" ", normalize-space(@class), " "), "%s")';
+    foreach ($xp->query('//comment() | //processing-instruction() | //script | //style | //template | //noscript | //iframe | //canvas | //object | //svg | //audio | //video | //button[not(@class="studio-label")]') as $node) {
+        $node->parentNode->removeChild($node);
+    }
+    // Keep the alternative only for a chart with no rendered picture. Source
+    // conversion flags such charts for a paper replacement before export.
+    foreach ($xp->query('//*[' . sprintf($class, ' studio-chart ') . ']') as $chart) {
+        if ($xp->query('.//img', $chart)->length) continue;
+        foreach ($xp->query('.//embed', $chart) as $embed) {
+            $embed->parentNode->removeChild($embed);
+        }
+        foreach ($xp->query('.//*[' . sprintf($class, ' sr-only ') . ']', $chart) as $alternative) {
+            $alternative->removeAttribute('class');
+        }
+    }
+    foreach ($xp->query('//body//*') as $node) {
+        if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
+    }
+    foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . '] | //embed') as $element) {
+        $background = $element->getElementsByTagName('img')->item(0);
+        $image = $background && !$blankGraph && !$coordinatePlane ? $background->cloneNode(true) : $doc->createElement('img');
+        if (!$image->hasAttribute('src')) {
+            $image->setAttribute('src', $imasroot . ($coordinatePlane ? '/img/stem-worksheet-coordinates.svg' : '/img/stem-worksheet-grid.svg'));
+        }
+        $element->parentNode->replaceChild($image, $element);
+    }
+    foreach ($xp->query('//button[@class="studio-label"]') as $label) {
+        $label->parentNode->replaceChild($doc->createTextNode(' ' . $label->textContent . ' '), $label);
+    }
+    foreach ($xp->query('//input | //select | //textarea | //button') as $element) {
+        $type = strtolower($element->getAttribute('type'));
+        $line = in_array($element->tagName, ['select', 'textarea'], true) ||
+            ($element->tagName === 'input' && !in_array($type, ['hidden', 'checkbox', 'radio', 'button', 'submit', 'reset'], true));
+        $label = $line ? ' __________ ' : '';
+        if ($element->tagName === 'select' && !$xp->query('ancestor::*[' . sprintf($class, ' match ') . ']', $element)->length) {
+            $options = [];
+            foreach ($element->getElementsByTagName('option') as $option) {
+                $text = trim($option->textContent);
+                if (!$option->hasAttribute('disabled') && $text !== '' && $option->getAttribute('value') !== '-') $options[] = $text;
+            }
+            if ($options) $label .= '(' . implode(' / ', $options) . ') ';
+        }
+        $element->parentNode->replaceChild($doc->createTextNode($label), $element);
+    }
+    $allowed = explode(' ', 'div p h1 h2 h3 h4 h5 h6 blockquote pre code kbd samp span br hr b strong i em u sub sup s small mark label ol ul li dl dt dd table thead tbody tfoot tr td th caption img');
+    $classes = ['question', 'afterquestion', 'seqsep', 'seqsepwrap', 'match', 'matchans', 'matchletter',
+        'studio-diagram', 'studio-chart', 'studio-answer-pin', 'worksheet-missing-figure'];
+    foreach ($xp->query('//body//*') as $node) {
+        $tag = strtolower($node->tagName);
+        if (!in_array($tag, $allowed, true)) {
+            while ($node->firstChild) $node->parentNode->insertBefore($node->firstChild, $node);
+            $node->parentNode->removeChild($node);
+            continue;
+        }
+        $attrs = [];
+        $classList = array_intersect($classes, preg_split('/\s+/', $node->getAttribute('class')));
+        if ($classList) $attrs['class'] = implode(' ', $classList);
+        if ($tag === 'img') {
+            $src = $node->getAttribute('src');
+            if (stemWorksheetImagePath($src) === null) {
+                $warning = $doc->createElement('span', _('Missing figure'));
+                $warning->setAttribute('class', 'worksheet-missing-figure');
+                $node->parentNode->replaceChild($warning, $node);
+                continue;
+            }
+            $attrs['src'] = $src;
+            // Engine descriptions can name the answer. Only recognized print
+            // assets get a built-in description, including after embedding.
+            $kind = match (stemWorksheetImagePath($src)) {
+                '/img/stem-worksheet-coordinates.svg' => 'worksheet-plane',
+                '/img/stem-worksheet-grid.svg' => 'worksheet-grid',
+                '/img/quickscience/waves.png' => 'worksheet-wave',
+                '/img/quickscience/heating-curve.png' => 'worksheet-heating',
+                '/img/quickscience/punnett-square.png' => 'worksheet-punnett',
+                default => str_starts_with($src, '#') && preg_match('/^worksheet-(?:plane|grid|wave|heating|punnett)$/D', $node->getAttribute('class'))
+                    ? $node->getAttribute('class') : '',
+            };
+            if ($kind) $attrs['class'] = $kind;
+            $attrs['alt'] = match ($kind) {
+                'worksheet-plane' => _('Blank coordinate plane with unit squares. The horizontal x and vertical y axes both run from negative ten to ten.'),
+                'worksheet-grid' => _('Blank rectangular grid, twenty columns and ten rows.'),
+                'worksheet-wave' => _('Wave graph of displacement in centimeters against distance in meters.'),
+                'worksheet-heating' => _('Heating curve of temperature in degrees Celsius against time in minutes.'),
+                'worksheet-punnett' => _('Two by two Punnett square with capital T and lowercase t along both sides.'),
+                default => _('Figure'),
+            };
+        }
+        if ($tag === 'ol') {
+            $type = $node->getAttribute('type');
+            if (preg_match('/list-style-type\s*:\s*upper-alpha/i', $node->getAttribute('style'))) $type = 'A';
+            if (in_array($type, ['A', 'a', 'i', 'I', '1'], true)) $attrs['type'] = $type;
+            if (preg_match('/^[1-9]\d{0,3}$/D', $node->getAttribute('start'))) $attrs['start'] = $node->getAttribute('start');
+        }
+        if (in_array($tag, ['th', 'td'], true)) {
+            foreach (['rowspan', 'colspan'] as $key) {
+                if (preg_match('/^[1-9]\d?$/D', $node->getAttribute($key))) $attrs[$key] = $node->getAttribute($key);
+            }
+        }
+        $role = $node->getAttribute('role');
+        if ($tag === 'div' && in_array($role, ['radiogroup', 'group'], true)) $attrs['role'] = $role;
+        if (in_array('studio-answer-pin', $classList, true)) {
+            $style = $node->getAttribute('style');
+            if (preg_match('/left:\s*(\d{1,3}(?:\.\d{1,2})?)%/', $style, $left) &&
+                preg_match('/top:\s*(\d{1,3}(?:\.\d{1,2})?)%/', $style, $top)) {
+                $attrs['style'] = 'left:' . min(100, (float)$left[1]) . '%;top:' . min(100, (float)$top[1]) . '%';
+            }
+        }
+        while ($node->attributes->length) $node->removeAttributeNode($node->attributes->item(0));
+        foreach ($attrs as $key => $value) $node->setAttribute($key, $value);
+    }
+    return Sanitize::incomingHtml(stemWorksheetBody($doc), true);
+}

@@ -1,0 +1,102 @@
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=1';
+
+function add(parent, tag, text) {
+    const el = parent.ownerDocument.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    parent.append(el);
+    return el;
+}
+
+const xml = value => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const raw = value => ({t: 'RawBlock', c: ['openxml', value]});
+
+function workLines(item) {
+    const rule = '<w:bottom w:val="single" w:sz="4" w:space="1" w:color="8997A1"/>';
+    // Adjacent paragraphs with identical borders share a single outer rule in
+    // Word and Writer. Set the between rule as well so every line is visible.
+    const border = item.space === 'lines' ? '<w:pBdr>' + rule + rule.replace('bottom', 'between') + '</w:pBdr>' : '';
+    const line = '<w:p><w:pPr>' + border + '<w:spacing w:before="0" w:after="40" w:line="420" w:lineRule="exact"/></w:pPr><w:r><w:t> </w:t></w:r></w:p>';
+    if (!item.lines) return [];
+    if (item.space !== 'grid') return [raw(line.repeat(item.lines))];
+    const edges = ['top', 'bottom', 'left', 'right', 'insideH', 'insideV'].map(side =>
+        '<w:' + side + ' w:val="single" w:sz="4" w:color="98A5AF"/>').join('');
+    const row = '<w:tr><w:trPr><w:trHeight w:val="360" w:hRule="exact"/></w:trPr>' +
+        '<w:tc><w:tcPr><w:tcW w:w="360" w:type="dxa"/></w:tcPr><w:p/></w:tc>'.repeat(23) + '</w:tr>';
+    return [raw('<w:tbl><w:tblPr><w:tblW w:w="8280" w:type="dxa"/><w:tblBorders>' + edges +
+        '</w:tblBorders></w:tblPr><w:tblGrid>' + '<w:gridCol w:w="360"/>'.repeat(23) + '</w:tblGrid>' +
+        row.repeat(item.lines) + '</w:tbl>')];
+}
+
+// Convert only the student projection. Weavon preserves native Word math,
+// table cells and list structure. Inject actual Word page and response rules.
+export async function studentWord(sheet, root) {
+    const base = root + '/javascript/weavon/';
+    const {createWeavon} = await import(base + 'weavon.js');
+    const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
+    const doc = document.implementation.createHTMLDocument();
+    const body = doc.body;
+    add(body, 'h1', sheet.title + (sheet.label ? ' · Version ' + sheet.label : ''));
+    add(body, 'p', 'Name __________________________   Date ______________   Total ' + pointsTotal(sheet) + ' pts');
+    if (sheet.directionsHtml) add(body, 'div').innerHTML = sheet.directionsHtml;
+    const blocks = [];
+    for (const item of sheet.questions) {
+        const block = add(body, 'section');
+        if (item.context) add(block, 'div').innerHTML = item.context;
+        const prompt = add(block, 'div');
+        prompt.innerHTML = item.html;
+        formatPrompt(prompt, item);
+        if (prompt.querySelector('img.worksheet-plane')) {
+            add(block, 'p', 'For keyboard entry, describe the positions relative to the origin. ___________________');
+        }
+        if (item.lines && item.parts.length > 1) add(block, 'p', 'Work for all parts');
+        blocks.push(block);
+    }
+    // Weavon reads bare pre as formatted prose with nonbreaking spaces.
+    // The explicit code element preserves copied indentation as ordinary spaces.
+    for (const pre of doc.querySelectorAll('pre:not(:has(img, table))')) {
+        for (const br of pre.querySelectorAll('br')) br.replaceWith('\n');
+        const text = pre.textContent;
+        pre.replaceChildren();
+        add(pre, 'code', text);
+    }
+    const media = {};
+    for (const [i, img] of Array.from(doc.images).entries()) {
+        const path = 'media/figure-' + (i + 1) + '.png';
+        if (!img.src.startsWith('data:image/png;base64,')) throw new Error('A figure could not be embedded.');
+        media[path] = Uint8Array.from(atob(img.src.split(',')[1]), c => c.charCodeAt(0));
+        const image = new Image();
+        image.src = img.src;
+        await image.decode();
+        const maxHeight = img.classList.contains('worksheet-plane') ? 452 : 270;
+        const scale = Math.min(1, 530 / image.naturalWidth, maxHeight / image.naturalHeight);
+        img.width = Math.round(image.naturalWidth * scale);
+        img.height = Math.round(image.naturalHeight * scale);
+        img.setAttribute('src', path);
+        if (!img.closest('p, li, td, th')) {
+            const paragraph = doc.createElement('p');
+            img.replaceWith(paragraph);
+            paragraph.append(img);
+        }
+    }
+    const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}));
+    blocks.forEach(block => block.remove());
+    const ast = read(body.innerHTML);
+    blocks.forEach((block, i) => {
+        const item = sheet.questions[i];
+        const heading = (i + 1) + '. ' + (item.heading ? item.heading + '  ' : '') +
+            '(' + item.points + (item.points === 1 ? ' point)' : ' points)');
+        const start = item.pageBreak && i > 0 ? '<w:pageBreakBefore/>' : '';
+        // A borderless row keeps a question, its figure and response area
+        // together when there is room on a fresh page. Very tall rows reflow.
+        ast.blocks.push(raw('<w:p><w:pPr><w:keepNext/><w:keepLines/>' + start +
+            '<w:spacing w:before="200" w:after="70"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>' +
+            xml(heading) + '</w:t></w:r></w:p>' +
+            '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>' +
+            '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>'),
+            ...read(block.innerHTML).blocks, ...workLines(item),
+            raw('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="10" w:lineRule="exact"/></w:pPr></w:p></w:tc></w:tr></w:tbl>'));
+    });
+    const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
+    return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
