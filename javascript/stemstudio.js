@@ -1,11 +1,15 @@
 'use strict';
 
+import {worksheetStudio} from './stemworksheet.js?v=22';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
+import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=8';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=2';
-import {builder} from './stemstudio-builder.js?v=38';
+import {draftSession} from './stemstudio-session.js?v=13';
+import {draftRecovery} from './stemstudio-recovery.js?v=5';
+import {builder} from './stemstudio-builder.js?v=49';
+import {draftChecks} from './stemstudio-checks.js?v=4';
+import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
 (() => {
     const root = document.getElementById('stem-studio');
@@ -16,8 +20,8 @@ import {builder} from './stemstudio-builder.js?v=38';
     const maxPdfRange = Number(root.dataset.pdfMaxRange);
     const maxPdfBytes = Number(root.dataset.pdfMaxBytes);
     const state = {
-        draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
-        sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
+        draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0,
+        grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
         rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBooks: [], coursePdfs: []
     };
     let gradePoll;
@@ -31,9 +35,21 @@ import {builder} from './stemstudio-builder.js?v=38';
     types.table = 'Table with graded cells';
     // Source files belong to this tab only. A draft may combine several uploads.
     const cropSources = new WeakMap();
-    const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter:()=>counter});
+    const navigation = draftNavigation({root, byId, state, preview:()=>session.preview(), reorder:(from,to)=>{
+        const items = state.draft.questions;
+        items.splice(to,0,items.splice(from,1)[0]);
+        invalidateDraft();
+        editAt({index:to});
+    }});
+    const editor = builder({root, byId, navigation, node, field, button, state, run, api, message, invalidateDraft, renderDraft:editAt, cropSources, importMeter:()=>counter});
     const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
-    const session=draftSession({state,cropSources,byId,api,renderDraft,invalidateDraft,renderEngineCheck});
+    const session=draftSession({state,navigation,cropSources,byId,node,button,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,
+        onSaveIssue:error=>{
+            reportSaveIssue(error);
+            if (error) checked.clear();
+        }});
+    const checked = draftChecks({byId, state, navigation, node, renderEngineCheck});
+    const reportSaveIssue=draftRecovery({byId,api,state,session,navigation,renderDraft,invalidateDraft});
     const fields = {
         number: {number: 'Correct number'},
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
@@ -65,7 +81,9 @@ import {builder} from './stemstudio-builder.js?v=38';
         const wrap = node('label', label, parent);
         const input = node(options.choices ? 'select' : options.rows ? 'textarea' : 'input', null, wrap);
         if (options.choices) {
-            for (const [key, text] of Object.entries(options.choices)) {
+            // A Map keeps mixed numeric and text figure options in schema order.
+            const choices = options.choices instanceof Map ? options.choices : Object.entries(options.choices);
+            for (const [key, text] of choices) {
                 node('option', text, input).value = key;
             }
         } else if (options.rows) {
@@ -107,7 +125,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         }
         const res = await fetch(root.dataset.api + '&action=' + action, request);
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || data.error) throw new Error(data.error || 'The request could not be completed.');
+        if (!res.ok || data.error) throw Object.assign(new Error(data.error || 'The request could not be completed.'), {status:res.status});
         return data;
     }
 
@@ -145,12 +163,9 @@ import {builder} from './stemstudio-builder.js?v=38';
         delete state.draft.published;
         session.change();
         editor.summary();
-        byId('save-draft').disabled = state.draft.questions.length===0;
-        byId('publish').textContent = 'Add checked draft to assessment';
-        byId('publish').disabled = true;
-        byId('save-library').disabled = true;
-        byId('repair').disabled = true;
-        byId('preview').replaceChildren();
+        byId('save-draft').disabled = session.conflict() || state.draft.questions.length===0;
+        byId('publish').textContent = 'Add checked draft to assignment';
+        checked.clear();
     }
 
     // A table keeps its layout. Given cells are text. An answer cell holds the
@@ -235,8 +250,8 @@ import {builder} from './stemstudio-builder.js?v=38';
             if (value) item.chart = value;
             else for (const key of ['chart', 'chartdata', 'chartlabels', 'charttitle', 'chartstart', 'chartwidth']) delete item[key];
             invalidateDraft();
-            renderDraft();
-        }, {choices: {'': 'None', ...chartTypes}});
+            editAt({...navigation.position(), control:'[data-chart-type]'});
+        }, {choices: {'': 'None', ...chartTypes}}).dataset.chartType = '';
         if (!item.chart) return;
         const counted = ['bar', 'pie'].includes(item.chart);
         if (counted) field(controls, 'Chart labels, separated by |', item.chartlabels, set('chartlabels'));
@@ -253,8 +268,33 @@ import {builder} from './stemstudio-builder.js?v=38';
         const legend=node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
         if (!part && item.worksheetImport) node('span','',legend).className='studio-review-badge';
         if (!part && item.sourceLabel) node('p', 'Reference · ' + item.sourceLabel, card);
+        const destination = n => part ? {index:Array.from(byId('draft-questions').children).indexOf(parent.closest('fieldset')),part:n} : {index:n};
+        const title = node('div', null, card);
+        title.className = 'studio-question-title';
+        if (!part) field(title, 'Title', item.title, value => { item.title = value; invalidateDraft(); }).maxLength = 254;
+        if (!pooled) field(title, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); },
+            {type: 'number', min: part ? 0.01 : 1, step: part ? 0.01 : 1}).dataset.points = '';
+        const prompt = field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
+            value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
+        prompt.dataset.prompt = '';
+        const math = node('div', null, card);
+        math.className = 'studio-math skipmathrender';
+        button('Insert math', math, () => {
+            const start = prompt.selectionStart;
+            const end = prompt.selectionEnd;
+            const value = prompt.value.slice(start, end);
+            prompt.focus({preventScroll:true});
+            // Leave the selection intact when it is already inside a math span.
+            if (value.includes('`') || prompt.value.slice(0,start).split('`').length % 2 === 0) return;
+            prompt.setRangeText('`'+value+'`', start, end);
+            prompt.setSelectionRange(start+1, end+1);
+            prompt.dispatchEvent(new Event('input', {bubbles:true}));
+        });
+        const example = node('span', 'Use backticks for math, like ', math);
+        node('code', '`x^2`', example);
+        example.append('.');
         const controls = node('div', null, card);
-        controls.className = 'studio-fields';
+        controls.className = 'studio-fields studio-question-fields';
         if (isActivity(item)) node('strong',item.type === 'plantcell' ? 'Identify plant structures' : item.type === 'figuretarget' ? 'Mark a location' : 'Compare figures',controls);
         else if (pooled && item.type==='number') node('strong','Numeric answer',controls);
         else field(controls, 'Type', item.type, type => {
@@ -265,18 +305,8 @@ import {builder} from './stemstudio-builder.js?v=38';
             if (type === 'multipart' && !item.parts) item.parts = [blankQuestion(), blankQuestion()];
             if (type === 'table' && !item.table) item.table = {rows: [['Item', 'Answer'], ['', {answer: ''}]]};
             invalidateDraft();
-            renderDraft();
-        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot', 'table'].includes(key))) : types});
-        if (!part) {
-            field(controls, 'Title', item.title, value => { item.title = value; invalidateDraft(); });
-            field(controls, 'Library section', item.librarySection, value => { item.librarySection = value; session.change(); }).maxLength = 160;
-            if (item.figure && !item.diagram) field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
-                {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
-            if (!item.figure && !item.diagram && !item.bestOf && chartable.includes(item.type)) editChart(item, controls);
-        }
-        if (!pooled) field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
-        field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
-            value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
+            editAt({...destination(index), control:'[data-question-type]'});
+        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot', 'table'].includes(key))) : types}).dataset.questionType = '';
         const reviewText=()=>item.bestOf ? reviewMessage(item).replace('The current point weights count every part.',
             'Check that the number of required answers agrees with the prompt.') : reviewMessage(item);
         const warning=item.sourceWarning ? node('p',reviewText(),card) : null;
@@ -321,6 +351,18 @@ import {builder} from './stemstudio-builder.js?v=38';
             node('summary','Randomize values per student',details);
             node('p','Use {{value}} in the prompt and list value,answer pairs below. Leave empty for one fixed version.',details);
             field(details,'One pair per line',item.variants,v=>{item.variants=v;invalidateDraft();},{rows:4});
+        }
+        if (!part) {
+            const details = node('details', null, card);
+            details.className = 'studio-options';
+            details.open = Boolean(item.chart || item.figure || item.librarySection);
+            node('summary', item.diagram || isActivity(item) ? 'Library section' : 'Chart and library section', details);
+            const options = node('div', null, details);
+            options.className = 'studio-fields';
+            field(options, 'Library section', item.librarySection, value => { item.librarySection = value; session.change(); }).maxLength = 160;
+            if (item.figure && !item.diagram) field(options, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
+                {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
+            if (!item.figure && !item.diagram && !item.bestOf && chartable.includes(item.type)) editChart(item, options);
         }
         if (isActivity(item)) editActivity(item,card);
         else if (!part) editor.figureEditor(item,card);
@@ -368,30 +410,35 @@ import {builder} from './stemstudio-builder.js?v=38';
                 card.dispatchEvent(new Event('studio-edit'));
                 item.parts.push(blankQuestion());
                 invalidateDraft();
-                renderDraft();
+                editAt({index, part:item.parts.length-1});
             }).disabled = item.parts.length >= (item.bestOf ? 6 : 8);
         }
         const actions = node('div', null, card);
-        actions.className = 'studio-actions';
+        actions.className = 'studio-actions studio-structure';
         for (const [label, offset] of [['Move up', -1], ['Move down', 1]]) {
             const next = index + offset;
             button(label, actions, () => {
                 [siblings[index], siblings[next]] = [siblings[next], siblings[index]];
                 invalidateDraft();
-                renderDraft();
+                editAt(destination(next));
             }).disabled = next < 0 || next >= siblings.length;
+        }
+        if (!part && siblings.length>2) {
+            const move = button('Move to…', actions, () => navigation.openMove(index));
+            move.dataset.moveQuestion = '';
+            move.setAttribute('aria-haspopup','dialog');
         }
         if (!part) button('Duplicate',actions,()=>{
             const duplicate=copy(item);
             if (cropSources.has(item)) cropSources.set(duplicate,cropSources.get(item));
             siblings.splice(index+1,0,duplicate);
             invalidateDraft();
-            renderDraft();
+            editAt({index:index+1});
         }).disabled=siblings.length>=100;
         const remove = button(part ? 'Remove part' : 'Remove question', actions, () => {
             siblings.splice(index, 1);
             invalidateDraft();
-            renderDraft();
+            editAt(destination(Math.min(index, siblings.length-1)));
         });
         if (pooled && siblings.length<=pooled+1) {
             remove.disabled=true;
@@ -463,27 +510,30 @@ import {builder} from './stemstudio-builder.js?v=38';
         byId('draft-content').hidden = items.length === 0;
         items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
         editor.summary();
-        byId('add-draft').disabled = items.length >= 100 && !state.draft.published;
-        byId('check').disabled = byId('save-draft').disabled = items.length === 0;
-        byId('publish').disabled = true;
-        byId('save-library').disabled = true;
-        byId('repair').disabled = true;
+        byId('check').disabled = byId('save-draft').disabled = session.conflict() || items.length === 0;
+        checked.clear();
         byId('save-draft').disabled ||= Boolean(state.draft.published);
         if (state.draft.published) byId('publish').textContent = 'Draft added';
-        else byId('publish').textContent = 'Add checked draft to assessment';
+        else byId('publish').textContent = 'Add checked draft to assignment';
         renderComposer();
     }
 
-    function renderEngineCheck(card, item) {
+    function editAt(place) {
+        renderDraft();
+        if (place) navigation.go(place.index, place.part, place.control);
+    }
+
+    function renderEngineCheck(card, item, {student=false, index=item.index}={}) {
         if (item.error) {
             node('p', item.error, card).className = 'studio-error';
             return;
         }
-        node('p', item.points + ' points · rendered at seeds ' + item.seeds.join(', ') +
+        if (!student) node('p', item.points + ' points · rendered at seeds ' + item.seeds.join(', ') +
             (item.scoredParts ? ' · ' + item.scoredParts + ' auto-scored parts checked' : ''), card);
         const rendered = node('div', null, card);
         rendered.className = 'studio-question-preview';
         rendered.innerHTML = item.html;
+        if (Number.isInteger(index)) rendered.querySelector('.question[role="region"]')?.setAttribute('aria-label','Question '+(index+1));
         renderWorksheetTex?.(rendered);
         window.rendermathnode?.(rendered);
         // Graph scripts draw on page load; these were added afterwards, once the card is on the page.
@@ -501,22 +551,17 @@ import {builder} from './stemstudio-builder.js?v=38';
 
     function showChecks(checks, requireWrittenRubrics = false) {
         state.requireWrittenRubrics = requireWrittenRubrics;
-        const preview = byId('preview');
-        preview.replaceChildren();
+        checked.show(checks);
         const hasErrors = checks.some(item => item.error);
         const manualReview = checks.some(check => {
             const item = state.draft.questions[check.index];
             return check.error && item && (isActivity(item) || item.worksheetImport || item.diagram || item.variants || item.type === 'plot');
         });
         byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
-        byId('publish').disabled = hasErrors || Boolean(state.draft.published);
+        byId('publish').disabled = hasErrors || Boolean(state.draft.published) || session.conflict();
         byId('save-library').disabled = hasErrors;
-        node('h3', 'Native engine preview', preview);
-        for (const item of checks) {
-            const card = node('article', null, preview);
-            node('h4', 'Question ' + (item.index + 1), card);
-            renderEngineCheck(card, item);
-        }
+        if (!hasErrors) reviewActivityPictures({questions:state.draft.questions,
+            tools:editor.worksheetFigures,root,byId,node,field,conflict:session.conflict});
     }
 
     function composerTargetsCurrent() {
@@ -872,7 +917,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         composer.proposal = null;
         invalidateDraft();
         renderDraft();
-        message('Changes are in your draft. Use Check and preview before adding them to the assessment.', false, 'compose-message');
+        message('Changes are in your draft. Use Check draft before adding them to the assignment.', false, 'compose-message');
         byId('compose').elements.brief.focus();
     }
 
@@ -880,311 +925,8 @@ import {builder} from './stemstudio-builder.js?v=38';
         return JSON.parse(JSON.stringify(value));
     }
 
-    function layoutChange(change) {
-        state.history.push(copy(state.sheet));
-        if (state.history.length > 25) state.history.shift();
-        change();
-        renderSheet();
-    }
-
-    function freshId() {
-        return Array.from(crypto.getRandomValues(new Uint8Array(8)), value => value.toString(16).padStart(2, '0')).join('');
-    }
-
-    function placeQuestion(origin, id, before) {
-        if (!state.sheet || id === before) return;
-        const items = state.sheet.questions;
-        if (origin === 'shelf') {
-            const source = state.shelf.find(item => item.id === id);
-            if (source && items.length < 150) {
-                layoutChange(() => {
-                    const index = items.findIndex(item => item.id === before);
-                    items.splice(index < 0 ? items.length : index, 0, {...copy(source), id: freshId()});
-                });
-            }
-        } else if (origin === 'sheet') {
-            const index = items.findIndex(item => item.id === id);
-            if (index >= 0) {
-                layoutChange(() => {
-                    const [item] = items.splice(index, 1);
-                    const dest = items.findIndex(item => item.id === before);
-                    items.splice(dest < 0 ? items.length : dest, 0, item);
-                });
-            }
-        }
-    }
-
-    function draggable(el, origin, id) {
-        el.draggable = true;
-        el.addEventListener('dragstart', event => {
-            event.dataTransfer.setData('application/x-myopenstem-question', origin + '/' + id);
-            event.dataTransfer.effectAllowed = origin === 'shelf' ? 'copy' : 'move';
-        });
-    }
-
-    function droppable(el, before) {
-        el.ondragover = event => {
-            if (event.dataTransfer.types.includes('application/x-myopenstem-question')) {
-                event.preventDefault();
-                event.stopPropagation();
-                el.classList.add('studio-drag-over');
-            }
-        };
-        el.ondragleave = event => {
-            if (!el.contains(event.relatedTarget)) el.classList.remove('studio-drag-over');
-        };
-        el.ondrop = event => {
-            el.classList.remove('studio-drag-over');
-            const [origin, id] = event.dataTransfer.getData('application/x-myopenstem-question').split('/');
-            if (id) {
-                event.preventDefault();
-                event.stopPropagation();
-                placeQuestion(origin, id, before);
-            }
-        };
-    }
-
-    function worksheetContent(element, html, figures) {
-        const template = element.ownerDocument.createElement('template');
-        template.innerHTML = html;
-        for (const img of template.content.querySelectorAll('img')) {
-            const id = /^#stem-worksheet-figure-([a-f0-9]{64})$/.exec(img.getAttribute('src'))?.[1];
-            if (id) {
-                const figure = figures?.[id];
-                if (!figure) {
-                    img.replaceWith(element.ownerDocument.createTextNode(img.alt || 'Missing figure'));
-                    continue;
-                }
-                img.dataset.worksheetFigure = id;
-                img.src = 'data:' + figure.mimeType + ';base64,' + figure.data;
-            }
-        }
-        element.replaceChildren(template.content);
-    }
-
-    function renderWorksheetPreview(element, html) {
-        worksheetContent(element, html, state.sheet.figures);
-        renderWorksheetTex?.(element);
-        window.rendermathnode?.(element);
-    }
-
-    function renderSheet() {
-        const shelf = byId('shelf');
-        const list = byId('sheet-items');
-        shelf.replaceChildren();
-        list.replaceChildren();
-        byId('desk').hidden = byId('worksheet-tools').hidden = !state.sheet;
-        byId('sheet-empty').hidden = Boolean(state.sheet);
-        for (const action of ['save-sheet', 'download', 'print', 'key', 'docx']) byId(action).disabled = !state.sheet;
-        byId('vershion').disabled = !state.sheet?.questions.length;
-        byId('undo').disabled = state.history.length === 0;
-        byId('sheet-title').disabled = byId('sheet-directions').disabled = !state.sheet;
-        if (!state.sheet) return;
-        byId('sheet-title').value = state.sheet.title;
-        byId('sheet-directions').value = state.sheet.directions;
-        droppable(list);
-        for (const item of state.shelf) {
-            const entry = node('div', null, shelf);
-            entry.className = 'studio-shelf-item';
-            node('span', item.title, entry);
-            draggable(entry, 'shelf', item.id);
-            button('Add', entry, () => placeQuestion('shelf', item.id));
-        }
-        const items = state.sheet.questions;
-        items.forEach((item, index) => {
-            const row = node('li', null, list);
-            droppable(row, item.id);
-            const bar = node('div', null, row);
-            bar.className = 'studio-actions';
-            const handle = node('strong', 'Drag to move', bar);
-            handle.className = 'studio-handle';
-            draggable(handle, 'sheet', item.id);
-            button('Move up', bar, () => placeQuestion('sheet', item.id, items[index - 1].id)).disabled = index === 0;
-            button('Move down', bar, () => placeQuestion('sheet', item.id, items[index + 2]?.id)).disabled = index === items.length - 1;
-            button('Remove', bar, () => layoutChange(() => items.splice(index, 1)));
-            field(row, 'Question title', item.title, value => { item.title = value; });
-            node('p', item.points + ' points' + (item.parts.length ? ' · ' +
-                item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points).join(' · ') : ''), row);
-            const content = node('div', null, row);
-            content.className = 'studio-question-html';
-            renderWorksheetPreview(content, item.html);
-            const editing = node('details', null, row);
-            node('summary', 'Edit question text and answer key', editing);
-            const editable = node('div', null, editing);
-            editable.className = 'studio-editable';
-            editable.setAttribute('contenteditable', 'true');
-            editable.setAttribute('role', 'textbox');
-            editable.setAttribute('aria-label', 'Question text');
-            editable.setAttribute('aria-multiline', 'true');
-            worksheetContent(editable, item.html, state.sheet.figures);
-            editable.addEventListener('paste', event => {
-                event.preventDefault();
-                document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
-            });
-            editable.addEventListener('drop', event => event.preventDefault());
-            editable.addEventListener('input', () => {
-                const copy = editable.cloneNode(true);
-                for (const img of copy.querySelectorAll('img[data-worksheet-figure]')) {
-                    img.setAttribute('src', '#stem-worksheet-figure-' + img.dataset.worksheetFigure);
-                    delete img.dataset.worksheetFigure;
-                }
-                item.html = copy.innerHTML;
-                renderWorksheetPreview(content, item.html);
-            });
-            field(editing, 'Answer key', item.key, value => { item.key = value; }, {rows: 2});
-            field(row, 'Work lines', item.lines, value => { item.lines = Number(value); }, {type: 'number', max: 20, step: '1'});
-            field(row, 'Start on a new page', item.pageBreak, value => { item.pageBreak = value; }, {type: 'checkbox'});
-        });
-        const end = node('li', 'Drop questions here to move them to the end', list);
-        end.className = 'studio-drop';
-    }
-
-    function download(blob, name) {
-        const url = URL.createObjectURL(blob);
-        const link = node('a', null, document.body);
-        link.href = url;
-        link.download = name;
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-    }
-
-    function worksheetDocument(sheet, answerKey, print) {
-        const doc = document.implementation.createHTMLDocument(sheet.title);
-        const body = doc.body;
-        node('h1', sheet.title + (answerKey ? ' · Answer key' : ''), body);
-        if (sheet.directions) node('p', sheet.directions, body).className = 'worksheet-directions';
-        if (!answerKey) node('p', 'Name _________________________    Date ______________', body);
-        sheet.questions.forEach((item, index) => {
-            const section = node('div', null, body);
-            section.className = 'worksheet-question';
-            if (item.pageBreak && index > 0) section.classList.add('worksheet-page-break');
-            node('h2', (index + 1) + '. ' + item.title + ' (' + item.points + ' points)', section);
-            if (item.parts.length) {
-                node('p', item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points + ' pts').join(' · '), section);
-            }
-            worksheetContent(node('div', null, section), item.html, sheet.figures);
-            if (answerKey) node('p', item.key || 'Teacher-scored response', section).className = 'worksheet-answer';
-            else for (let line = 0; line < item.lines; line++) node('p', '____________________________________________________________', section);
-        });
-        body.querySelectorAll('img').forEach(img => {
-            // The print document has a separate URL.
-            img.src = new URL(img.getAttribute('src'), location.href).href;
-        });
-        if (print) {
-            const katexStyle = node('link', null, doc.head);
-            katexStyle.rel = 'stylesheet';
-            katexStyle.href = root.dataset.root + '/katex/katex.min.css';
-            const scripts = ['javascript/mathjaxconfig.js', 'javascript/mathjax4/startup.js',
-                'katex/katex.min.js', 'katex/auto-render.js?v=121426'];
-            node('script', 'var mathjaxdisp=9; var uselocaljs=true; var staticroot=' + JSON.stringify(root.dataset.root) +
-                '; function sendLTIresizemsg() {}' +
-                ' document.addEventListener("DOMContentLoaded", function () { setupKatexTexRenderer()(document.body); });', doc.head);
-            for (const name of scripts) {
-                const script = node('script', null, doc.head);
-                if (name.includes('/mathjax4/')) {
-                    script.type = 'module';
-                    script.id = 'MathJax-script';
-                }
-                if (name.startsWith('katex/')) script.defer = true;
-                script.src = root.dataset.root + '/' + name;
-            }
-        }
-        return doc;
-    }
-
-    async function exportSheet(output, printWindow) {
-        try {
-            const {worksheet} = await api('checkWorksheet', {worksheet: state.sheet, output});
-            const name = worksheet.title.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'Worksheet';
-            if (output === 'json') {
-                download(new Blob([JSON.stringify({format: 'myopenstem/worksheet', version: 1, worksheet}, null, 2)],
-                    {type: 'application/json'}), name + '.worksheet.json');
-                return 'Editable worksheet downloaded.';
-            }
-            if (output === 'vershion') {
-                const {vershionPackage} = await import('./stemstudio-vershion.js?v=3');
-                const {file, notes} = await vershionPackage(worksheet, root.dataset.worksheetPartLabel);
-                download(new Blob([JSON.stringify(file)], {type: 'application/json'}), name + '.parrot.json');
-                return ['verSHion package downloaded.', ...notes].join(' ');
-            }
-            const doc = worksheetDocument(worksheet, output === 'key', !!printWindow);
-            if (printWindow) {
-                node('style', `
-                    body { max-width: 49rem; margin: 2rem auto; padding: 0 1.5rem; font: 12pt/1.4 Georgia, serif; color: #25231f; }
-                    h1, h2 { line-height: 1.18; } h2 { font-size: 14pt; } .worksheet-question { margin-block: 1.4rem; }
-                    img, svg { max-width: 100%; object-fit: contain; }
-                    .worksheet-directions, .worksheet-answer { white-space: pre-wrap; }
-                    .worksheet-page-break { break-before: page; }
-                    @media print { button { display: none; } .worksheet-question { break-inside: avoid; } .worksheet-question img { max-height: 2.75in; width: auto; } .studio-diagram img { max-height: none; } }
-                `, doc.head);
-                const print = node('button', 'Print or save as PDF');
-                print.type = 'button';
-                print.id = 'stem-worksheet-print';
-                doc.body.prepend(print);
-                node('script', "document.getElementById('stem-worksheet-print').onclick = function () { window.print(); };", doc.body);
-                printWindow.document.open();
-                printWindow.document.write('<!doctype html>' + doc.documentElement.outerHTML);
-                printWindow.document.close();
-                return 'Print preview opened.';
-            }
-            const media = {};
-            let count = 0;
-            for (const img of doc.images) {
-                const url = new URL(img.src);
-                const embedded = worksheet.figures?.[img.dataset.worksheetFigure];
-                if (!embedded && url.origin !== location.origin) {
-                    img.replaceWith(doc.createTextNode(img.alt || 'External figure'));
-                    continue;
-                }
-                const response = await fetch(url);
-                if (!response.ok) throw new Error('Unable to include the figure ' + (img.alt || url.pathname) + '.');
-                const extension = embedded ? (embedded.mimeType === 'image/jpeg' ? 'jpg' : 'png') :
-                    /\.(png|jpg|jpeg|gif|svg|webp)$/i.exec(url.pathname)?.[1] || 'png';
-                const path = 'media/figure-' + (++count) + '.' + extension;
-                const figure = await response.blob();
-                media[path] = new Uint8Array(await figure.arrayBuffer());
-                const figureUrl = URL.createObjectURL(figure);
-                try {
-                    const image = new Image();
-                    image.src = figureUrl;
-                    await image.decode();
-                    // Limit the printed figure to 5.5 by 2.75 inches at 96 pixels per inch.
-                    const scale = Math.min(1, 528 / image.naturalWidth, 264 / image.naturalHeight);
-                    img.width = Math.max(1, Math.round(image.naturalWidth * scale));
-                    img.height = Math.max(1, Math.round(image.naturalHeight * scale));
-                } catch {
-                    // Leave sizing to the DOCX converter for figures the browser cannot decode.
-                } finally {
-                    URL.revokeObjectURL(figureUrl);
-                }
-                img.setAttribute('src', path);
-            }
-            const base = root.dataset.root + '/javascript/weavon/';
-            const {createWeavon} = await import(base + 'weavon.js');
-            const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
-            doc.querySelector('title').remove();
-            const ast = JSON.parse(weavon.convert({input: doc.documentElement.outerHTML, from: 'html+tex_math_single_backslash', to: 'json'}));
-            const pageHeadings = Array.from(doc.body.querySelectorAll(':scope > .worksheet-page-break > h2'));
-            ast.blocks = ast.blocks.flatMap(block => {
-                if (block.t === 'Div' && block.c[0][1].includes('worksheet-page-break')) {
-                    // A separate break paragraph can create a blank page when the previous question fills its page.
-                    const title = pageHeadings.shift().textContent.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
-                        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-                    const heading = '<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:pageBreakBefore/></w:pPr>' +
-                        '<w:r><w:t xml:space="preserve">' + title + '</w:t></w:r></w:p>';
-                    return [{t: 'RawBlock', c: ['openxml', heading]}, ...block.c[1].slice(1)];
-                }
-                return [block];
-            });
-            const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
-            download(new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), name + '.docx');
-            return 'Student DOCX downloaded.';
-        } catch (error) {
-            if (printWindow) printWindow.close();
-            throw error;
-        }
-    }
+    const worksheets = worksheetStudio({root, byId, node, button, field, run, api, message, figureTools: editor.worksheetFigures,
+        getDraft: () => state.draft, busy: () => state.busy});
 
     function validGrade({points, maxPoints, feedback}) {
         return points !== '' && Number.isFinite(Number(points)) && Number(points) >= 0 && Number(points) <= maxPoints &&
@@ -1391,11 +1133,13 @@ import {builder} from './stemstudio-builder.js?v=38';
         root.querySelectorAll('.studio-panel').forEach(panel => { panel.hidden = panel !== byId(tab.dataset.tab); });
     }
     root.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => {
+        const returning = tab.dataset.tab === 'draft' && byId('draft').hidden;
         showTab(tab);
+        if (returning) navigation.resume();
         const url = new URL(window.location.href);
         url.searchParams.set('tab', tab.dataset.tab);
         url.hash = '';
-        history.replaceState(null, '', url);
+        history.replaceState(history.state, '', url);
         if (tab.dataset.tab === 'ai' && state.gradingEnabled) {
             run('Loading grade review…', loadGradeItems, 'grade-message');
         } else {
@@ -1412,10 +1156,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         byId('source-heading').focus();
     };
     byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
-    byId('add-draft').onclick = () => {
-        editor.append(blankQuestion());
-        byId('draft-questions').lastElementChild.querySelector('textarea')?.focus();
-    };
+    byId('new').onclick = () => editor.append(blankQuestion());
     function showGeneratedDraft({draft, checks}) {
         state.draft = draft;
         session.change();
@@ -1594,6 +1335,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         state.draft.sourceLabel=draft.sourceLabel;
         state.draft.reviewNotes=[state.draft.reviewNotes,draft.reviewNotes].filter(Boolean).join(' · ').slice(0,2000);
         state.draft.questions.push(...draft.questions);
+        byId('show-all').checked = true;
         invalidateDraft();
         renderDraft();
     }
@@ -1719,37 +1461,61 @@ import {builder} from './stemstudio-builder.js?v=38';
             return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+' questions imported. Compare the source and review flagged answers.';
         });
     };
-    byId('versions').onclick=()=>{
-        const count=Number(byId('version-count').value);
-        if (!Number.isInteger(count)||count<2||count>8) return message('Choose 2 to 8 versions.',true);
-        const tab=window.open('','_blank');
-        if (!tab) return message('Allow print previews in your browser.',true);
-        run('Preparing student copies and matching keys…',async()=>{
+    async function checkDraft(save, field) {
+        if (state.busy) return;
+        const origin = byId(save ? 'save-draft' : 'check');
+        checked.clear();
+        await run(save ? 'Saving and checking the draft…' : 'Checking the draft…', async () => {
+            if (session.conflict()) return;
+            if (!save) {
+                try {
+                    showChecks((await api('check', {draft:state.draft})).checks);
+                } catch (error) {
+                    if (error instanceof TypeError) throw new Error('Couldn’t check the draft. Check your connection and try again.');
+                    throw error;
+                }
+                return;
+            }
+            let result;
             try {
-                const sheets=[];
-                for (let i=0;i<count;i++) {
-                    const {worksheet}=await api('worksheetSource',{version:i});
-                    worksheet.title+=' · Version '+String.fromCharCode(65+i);
-                    sheets.push(worksheet);
-                }
-                const doc=worksheetDocument(sheets[0],false,true);
-                for (const key of [false,true]) for (const sheet of sheets) {
-                    if (!key && sheet===sheets[0]) continue;
-                    const page=worksheetDocument(sheet,key,false);
-                    page.body.firstElementChild.style.breakBefore='page';
-                    doc.body.append(...page.body.children);
-                }
-                node('style','body{max-width:48rem;margin:auto}img{max-width:100%}.worksheet-answer,.worksheet-directions{white-space:pre-wrap}.worksheet-page-break{break-before:page}.worksheet-question{break-inside:avoid}',doc.head);
-                tab.document.open();
-                tab.document.write('<!doctype html>'+doc.documentElement.outerHTML);
-                tab.document.close();
-                return 'Student copies first, then answer keys. Fixed questions stay the same. Check versions before printing.';
-            } catch(error) { tab.close(); throw error; }
-        });
-    };
-    byId('check').onclick = () => run('Checking the draft…', async () => {
-        showChecks((await api('check', {draft: state.draft})).checks);
-        return 'Review the engine checks below.';
+                result = await api('saveDraft', {draft:state.draft, revision:state.draftRev});
+                const saved = result.saved;
+                if (saved?.revision!==state.draftRev+1 || !Array.isArray(saved.document?.questions) ||
+                    saved.document.questions.length!==state.draft.questions.length) throw new Error('Save not confirmed.');
+            } catch (error) {
+                session.failed(error);
+                return;
+            }
+            const {document:saved, revision} = result.saved;
+            // Keep focus, text selections, open tools and local files when the
+            // server accepts the existing document without normalizing it.
+            const normalized = JSON.stringify(saved)!==JSON.stringify(state.draft);
+            if (normalized) {
+                saved.questions.forEach((item,i) => {
+                    const previous = state.draft.questions[i];
+                    if (cropSources.has(previous)) cropSources.set(item,cropSources.get(previous));
+                });
+                state.draft = saved;
+            }
+            state.draftRev = revision;
+            session.acknowledge();
+            if (normalized) renderDraft();
+            showChecks(result.checks);
+        }, 'check-progress');
+        if (byId('draft').hidden) return;
+        if (!byId('save-warning').hidden) {
+            byId(session.conflict() ? 'review-draft' : 'retry-draft').focus({preventScroll:true});
+        } else checked.focus(field?.isConnected ? field : origin);
+    }
+    byId('check').onclick = () => checkDraft(false);
+    byId('save-draft').onclick = () => checkDraft(true);
+    document.addEventListener('keydown', event => {
+        if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+            !(event.metaKey || event.ctrlKey) || event.key.toLowerCase()!=='s' || byId('draft').hidden ||
+            root.querySelector('dialog[open]') || !state.draft.questions.length) return;
+        event.preventDefault();
+        if (session.conflict()) byId('review-draft').focus();
+        else if (!byId('save-draft').disabled) checkDraft(true, event.target.closest('#studio-draft-questions :is(input, textarea, select)'));
     });
     byId('library-form').oninput = event => {
         state.draft.library ??= {};
@@ -1758,8 +1524,10 @@ import {builder} from './stemstudio-builder.js?v=38';
     };
     byId('library-form').onsubmit = event => {
         event.preventDefault();
+        if (byId('save-library').disabled) return;
         run('Saving to your book library…', async () => {
-            const {added, existing} = await api('saveLibrary', {draft: state.draft});
+            const {added, existing} = await api('saveLibrary', {draft: state.draft,
+                picturesReviewed:byId('activity-pictures-checked')?.checked});
             const saved = added === 1 ? '1 question saved.' : `${added} questions saved.`;
             const retained = existing === 1 ? '1 question was already in this library.' : `${existing} questions were already in this library.`;
             return [added ? saved : '', existing ? retained : ''].filter(Boolean).join(' ');
@@ -1771,20 +1539,11 @@ import {builder} from './stemstudio-builder.js?v=38';
         session.change();
         renderDraft();
         showChecks(checks, state.requireWrittenRubrics);
-        return 'Review the revised questions and engine checks.';
-    });
-    byId('save-draft').onclick = () => run('Saving and checking the draft…', async () => {
-        const {saved, checks} = await api('saveDraft', {draft: state.draft, revision: state.draftRev});
-        state.draft = saved.document;
-        state.draftRev = saved.revision;
-        if (state.draft.published) session.reset(); else session.acknowledge();
-        renderDraft();
-        showChecks(checks);
-        byId('publish').textContent = 'Add checked draft to assessment';
-        return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
+        return 'Review the revised questions.';
     });
     byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
-        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft});
+        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft,
+            picturesReviewed:byId('activity-pictures-checked')?.checked});
         state.draft = saved.document;
         state.draftRev = saved.revision;
         if (state.draft.published) session.reset(); else session.acknowledge();
@@ -1808,54 +1567,6 @@ import {builder} from './stemstudio-builder.js?v=38';
         }
         return summary;
     });
-    byId('load-sheet').onclick = () => run('Rendering the assignment questions…', async () => {
-        const {worksheet} = await api('worksheetSource', {});
-        const isNew = !state.sheet;
-        state.shelf = worksheet.questions;
-        if (isNew) state.sheet = copy(worksheet);
-        renderSheet();
-        return isNew ? 'Worksheet started with the assessment questions.' : 'Question shelf refreshed. Your worksheet is ready to edit.';
-    });
-    byId('sheet-title').oninput = event => { state.sheet.title = event.target.value; };
-    byId('sheet-directions').oninput = event => { state.sheet.directions = event.target.value; };
-    byId('undo').onclick = () => {
-        state.sheet = state.history.pop();
-        renderSheet();
-    };
-    byId('save-sheet').onclick = () => run('Saving the editable worksheet…', async () => {
-        const {saved} = await api('saveWorksheet', {worksheet: state.sheet, revision: state.sheetRev});
-        state.sheet = saved.document;
-        state.sheetRev = saved.revision;
-        renderSheet();
-        return 'Editable worksheet saved.';
-    });
-    byId('import').onchange = event => {
-        const [file] = event.target.files;
-        event.target.value = '';
-        if (!file) return;
-        run('Opening worksheet…', async () => {
-            if (file.size > 2500000) throw new Error('The worksheet exceeds the file size limit.');
-            const data = JSON.parse(await file.text());
-            const {worksheet} = await api('openWorksheet', data);
-            layoutChange(() => { state.sheet = worksheet; });
-            return 'Worksheet opened. Save it to keep your edits here.';
-        });
-    };
-    for (const [id, output] of [['download', 'json'], ['docx', 'docx'], ['vershion', 'vershion']]) {
-        byId(id).onclick = () => run('Preparing worksheet download…', () => exportSheet(output));
-    }
-    for (const output of ['print', 'key']) {
-        byId(output).onclick = () => {
-            if (state.busy) return;
-            const popup = window.open('', '_blank');
-            if (!popup) {
-                message('Allow popups for this site to open the print view.', true);
-                return;
-            }
-            popup.opener = null;
-            run('Preparing the print view…', () => exportSheet(output, popup));
-        };
-    }
     byId('rubric-overrides').ontoggle = event => {
         if (event.target.open && state.rubricEditors === null) {
             run('Loading written questions…', async () => {
@@ -1924,17 +1635,23 @@ import {builder} from './stemstudio-builder.js?v=38';
         renderGrades();
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
     }, 'grade-message');
+    let draftLoaded = false;
+    byId('reload').onclick = () => location.reload();
     run('Loading assessment studio…', async () => {
         const {draft, worksheet, settings, courseBooks, coursePdfs, usage} = await api('load');
+        if (!Number.isInteger(draft?.revision) || (draft.document!==null && !Array.isArray(draft.document?.questions))) {
+            throw new Error('Couldn’t open the draft.');
+        }
         counter.update(usage);
         state.courseBooks = courseBooks;
         state.coursePdfs = coursePdfs;
         showCourseBooks();
         if (draft.document) state.draft = draft.document;
+        // Keep imported review warnings and activity comparisons visible together.
+        byId('show-all').checked = state.draft.questions.some(q=>q.worksheetImport || isActivity(q));
         state.draftRev = draft.revision;
         session.reset();
-        state.sheet = worksheet.document;
-        state.sheetRev = worksheet.revision;
+        worksheets.restore(worksheet);
         state.settingsRev = settings.revision;
         state.gradeRevision = settings.revision;
         state.gradingEnabled = settings.document.grading;
@@ -1945,9 +1662,13 @@ import {builder} from './stemstudio-builder.js?v=38';
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
         renderDraft();
-        renderSheet();
+        draftLoaded = true;
         updateGradeProgress();
         if (!byId('ai').hidden && state.gradingEnabled) await loadGradeItems();
         if (openGradeReview && window.location.hash === '#studio-grade-review') byId('grade-review').scrollIntoView();
+    }).then(() => {
+        // A failed load must never turn into an editable, untracked empty draft.
+        if (!draftLoaded) byId('draft').dataset.unavailable = 'true';
+        byId('load-issue').hidden = draftLoaded;
     });
 })();

@@ -1,0 +1,242 @@
+diff --git a/src/figures/stats.rs b/src/figures/stats.rs
+--- a/src/figures/stats.rs
++++ b/src/figures/stats.rs
+@@ -9,3 +9,7 @@
+ pub(crate) mod bar;
++
++pub fn studio_bar_data(text: &str) -> Result<(), String> {
++    bar::parse(text).map(|_| ())
++}
+ pub(crate) mod pie;
+ pub(crate) mod tov;
+diff --git a/src/figures/stats/scatter.rs b/src/figures/stats/scatter.rs
+--- a/src/figures/stats/scatter.rs
++++ b/src/figures/stats/scatter.rs
+@@ -808,6 +808,15 @@
+     // Preserve the plot's size and mapping. Only the new upper/right margin grows.
+     frame.t+=yext+yroom;frame.h+=yext+yroom;
+-    let px = |v| new_x.map_or_else(|| frame.px(v), |axis| frame.left() + axis.fraction(v) * (frame.right() - frame.left()));
+-    let py = |v| new_y.map_or_else(|| frame.py(v), |axis| frame.bottom() - axis.fraction(v) * (frame.bottom() - frame.top()));
++    // Put the break *before* the plotted interval. Keep the first tick
++    // and data on it visible, including a point at either positive minimum.
++    let break_x = ends && p.b("break_x") && ax0 > 0.0;
++    let break_y = ends && p.b("break_y") && ay0 > 0.0;
++    let dx = if break_x { 32.0 } else { 0.0 };
++    let dy = if break_y { 32.0 } else { 0.0 };
++    frame.w += dx;
++    frame.h += dy;
++    let plot = Frame { l: frame.l + dx, b: frame.b + dy, ..frame };
++    let px = |v| new_x.map_or_else(|| plot.px(v), |axis| plot.left() + axis.fraction(v) * (plot.right() - plot.left()));
++    let py = |v| new_y.map_or_else(|| plot.py(v), |axis| plot.bottom() - axis.fraction(v) * (plot.bottom() - plot.top()));
+     let answers = p.b(SHOW_ANSWERS);
+     let f = fit(&pts);
+@@ -876,6 +885,4 @@
+         _ => (1.0, None),
+     };
+-    let break_x = ends && p.b("break_x") && ax0 > 0.0;
+-    let break_y = ends && p.b("break_y") && ay0 > 0.0;
+     let custom=break_x||break_y||p.b("clock_hours")||manual||edited_x_step||edited_y_step||rotate_x_numbers||y_tick_size!=fs||grid_shade.is_some()||subdivisions>1||explicit_grid||xext>0.0||yext>0.0||p.i("x_major_every")>1||p.i("y_major_every")>1||p.s("grid_directions")=="Both"||p.s("grid_color")!="#dfe3ea"||p.s("axis_style")!="Left and bottom"||p.f("axis_width")!=2.0||!p.b("tick_marks")||!p.b("zero_labels")||!p.s("x_ticks").trim().is_empty()||!p.s("y_ticks").trim().is_empty()||arrows||!x_end.is_empty()||!y_end.is_empty()||y_above;
+     if !custom {
+@@ -965,9 +972,8 @@
+             if arrows { c.arrows(); }
+         }
+-        // Break marks replace only the beginning of each axis, leaving data coordinates intact.
+-        for (horizontal, enabled, span) in [(true,break_x,px(ax0+xs)-px(ax0)),(false,break_y,py(ay0)-py(ay0+ys))] {
+-            if !enabled { continue; }
++        for (horizontal, span) in [(true, dx), (false, dy)] {
++            if span == 0.0 { continue; }
+             let at = |offset: f64, across: f64| {
+-                let along = span.min(32.0) * offset;
++                let along = span * offset;
+                 if horizontal { (frame.left()+along,frame.bottom()+across) }
+                 else { (frame.left()+across,frame.bottom()-along) }
+@@ -979,5 +985,4 @@
+         }
+         for (v, label) in &xticks {
+-            if break_x && (*v-ax0).abs()<1e-9 { continue; }
+             let x = px(*v);
+             if p.b("tick_marks") {
+@@ -993,5 +998,4 @@
+         }
+         for (v, label) in &yticks {
+-            if break_y && (*v-ay0).abs()<1e-9 { continue; }
+             let y = py(*v);
+             if p.b("tick_marks") {
+diff --git a/src/figures/math.rs b/src/figures/math.rs
+--- a/src/figures/math.rs
++++ b/src/figures/math.rs
+@@ -4326,4 +4326,8 @@
+                 let x = points.iter().map(|v| v.0).sum::<f64>() / n;
+                 let y = points.iter().map(|v| v.1).sum::<f64>() / n;
++                // Knock out just the grid behind the letters.
++                d.raw(r##"<g stroke="#fff" stroke-width="3" stroke-linejoin="round">"##);
++                d.text(x, y + 5.0, 15.0, "middle", label);
++                d.raw("</g>");
+                 d.text(x, y + 5.0, 15.0, "middle", label);
+             }
+diff --git a/src/figures/science/chemistry.rs b/src/figures/science/chemistry.rs
+--- a/src/figures/science/chemistry.rs
++++ b/src/figures/science/chemistry.rs
+@@ -110,11 +110,29 @@
+         _ => vsepr::View::new(m.open.0, m.open.1),
+     };
+-    let points: Vec<_> = m
+-        .atoms
+-        .iter()
+-        .map(|a| view.screen(a.pos, (404., 154.), 92.))
+-        .collect();
++    // A conventional ammonia sketch separates the three projected bonds.
++    // Signs encode away, in the paper, and toward the viewer.
++    let points: Vec<_> = if m.name == "NH3" {
++        for x in [399., 409.] {
++            d.circle(x, 119., 3., GOLD, GOLD, 1.);
++        }
++        vec![((404., 154.), 0.), ((316., 188.), 0.), ((407., 238.), 1.), ((490., 188.), -1.)]
++    } else {
++        m.atoms
++            .iter()
++            .map(|a| view.screen(a.pos, (404., 154.), 92.))
++            .collect()
++    };
+     for &((x, y), z) in &points[1..] {
+-        if z < -0.1 {
++        if z < -0.1 && m.name == "NH3" {
++            // A receding bond is a hashed wedge, not a dotted line.
++            let (u, v) = (x - 404., y - 154.);
++            let length = u.hypot(v);
++            for i in 3..=10 {
++                let t = i as f64 / 12.;
++                let (cx, cy) = (404. + t * u, 154. + t * v);
++                let (dx, dy) = (t * 9. * v / length, t * 9. * u / length);
++                d.line(cx - dx, cy + dy, cx + dx, cy - dy, INK, 2.3);
++            }
++        } else if z < -0.1 {
+             crate::figures::chemistry::dashed(&mut d, 404., 154., x, y, INK, 3.);
+         } else if z > 0.1 {
+@@ -249,6 +267,4 @@
+                 .line(22., 355., 122., 355., INK, 6.)
+                 .line(58., 38., l, 38., INK, 5.);
+-            d.rect(159., 310., 10., 32., "#fff", INK, 2.)
+-                .line(146., 320., 182., 320., INK, 5.);
+         }
+         if temp {
+@@ -256,4 +272,13 @@
+                 .rect(160., y, 8., 317. - y, GOLD, GOLD, 1.)
+                 .circle(164., 320., 17., GOLD, INK, 2.);
++        } else if burette {
++            // Straight rim and a continuous column through the tap and tip.
++            let tip = "V 310 L 169 315 V 334 L 166 342 H 162 L 159 334 V 315 L 151 310";
++            // Both views show 0.2 mL from the rim to the bottom of the meniscus.
++            let depth = 0.2 * 240. / 50.;
++            d.path(&format!("M {l} {} Q 164 {} {r} {} {tip} Z", y - depth, y + depth, y - depth),
++                   PALE, BLUE, 2.);
++            d.path(&format!("M {r} 30 {tip} V 30"), "none", INK, 2.5);
++            d.line(146., 320., 182., 320., INK, 5.);
+         } else {
+             d.path(
+@@ -302,6 +327,6 @@
+     let detailed = matches!(kind, "Cylinder" | "Burette");
+     if detailed {
+-        // Same divisions and direction as the main instrument. Leave the estimated
+-        // digit to the student and show it numerically only on the answer key.
++        // Keep the direction of the main instrument. The burette inset
++        // resolves the tenths of a millilitre that its control accepts.
+         let v = p.f("volume");
+         let low = (v.round() - 2.).clamp(0., 46.);
+@@ -315,6 +340,9 @@
+         };
+         let h = screen(v);
+-        d.line(164., point.1, 220., point.1, TEAL, 1.8)
+-            .line(220., point.1, 241., h, TEAL, 1.8);
++        let guides = up || p.b("labels");
++        if guides {
++            d.line(164., point.1, 220., point.1, TEAL, 1.8)
++                .line(220., point.1, 241., h, TEAL, 1.8);
++        }
+         d.rect(241., 59., 164., 211., "#fff", INK, 1.5);
+         d.path(
+@@ -329,4 +357,13 @@
+             2.,
+         );
++        if !up {
++            // Open edge of the magnified section, not a second vessel.
++            d.line(312., 259., 386., 259., "#fff", 3.);
++            for i in 1..40 {
++                if i % 10 == 0 { continue; }
++                let tick = screen(low + i as f64 / 10.);
++                d.line(if i % 5 == 0 { 298. } else { 304. }, tick, 314., tick, INK, 1.);
++            }
++        }
+         for x in [312., 386.] {
+             d.line(x, 70., x, 259., INK, 2.);
+@@ -338,5 +375,7 @@
+             label(&mut d, 269., y + 6., &format!("{mark:.0}"), INK);
+         }
+-        super::super::chemistry::dashed(&mut d, 292., h, 349., h, TEAL, 1.7);
++        if guides {
++            super::super::chemistry::dashed(&mut d, 292., h, 349., h, TEAL, 1.7);
++        }
+         if p.b("labels") {
+             label(&mut d, 323., 40., "Meniscus (mL)", INK);
+@@ -364,5 +403,5 @@
+         label(
+             &mut d,
+-            if kind == "Burette" { 305. } else { 210. },
++            if kind == "Burette" { 184. } else { 210. },
+             364.,
+             kind,
+@@ -380,6 +419,9 @@
+             format!("{kind} reading {value}.")
+         } else if detailed {
+-            let direction=if kind=="Burette" {"downward"}else{"upward"};
+-            format!("{kind} with a magnified meniscus. The scale increases {direction} by 1 mL per division.")
++            if kind == "Burette" {
++                format!("{kind} with a magnified meniscus. The inset increases downward by 0.1 mL per division.")
++            } else {
++                format!("{kind} with a magnified meniscus. The scale increases upward by 1 mL per division.")
++            }
+         } else {
+             format!("{kind} with a graduated scale and a marked liquid level.")
+diff --git a/src/figures/mod.rs b/src/figures/mod.rs
+--- a/src/figures/mod.rs
++++ b/src/figures/mod.rs
+@@ -1351,4 +1351,8 @@
+ /// Rasterize SVG to PNG at `scale`x its natural size. System fonts are loaded for text.
+ pub fn to_png(svg: &str, scale: f32) -> Result<Vec<u8>, String> {
++    studio_png(svg, scale, false)
++}
++
++pub fn studio_png(svg: &str, scale: f32, trim: bool) -> Result<Vec<u8>, String> {
+     let mut opt = resvg::usvg::Options::default();
+     opt.fontdb = fontdb();
+@@ -1357,6 +1361,30 @@
+     let size = tree.size();
+     let (w, h) = ((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32);
++    if u64::from(w) * u64::from(h) > 16_000_000 {
++        return Err("Figure exceeds 16 megapixels".into());
++    }
+     let mut pm = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1)).ok_or("bad size")?;
+     render_guarded(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pm)?;
++    if trim {
++        // The spring canvas reserves space for many configurations. For
++        // measured pairs use the actual ink bounds, including custom labels.
++        let (mut left, mut top, mut right, mut bottom) = (w, h, 0, 0);
++        for (i, pixel) in pm.pixels().iter().enumerate() {
++            if pixel.red().min(pixel.green()).min(pixel.blue()) == pixel.alpha() { continue; }
++            let (x, y) = (i as u32 % w, i as u32 / w);
++            left = left.min(x);
++            top = top.min(y);
++            right = right.max(x + 1);
++            bottom = bottom.max(y + 1);
++        }
++        let pad = (16.0 * scale).ceil() as u32;
++        if left < right && top < bottom {
++            let rect = resvg::tiny_skia::IntRect::from_ltrb(
++                left.saturating_sub(pad) as i32, top.saturating_sub(pad) as i32,
++                (right + pad).min(w) as i32, (bottom + pad).min(h) as i32,
++            ).ok_or("Invalid ink bounds")?;
++            pm = pm.clone_rect(rect).ok_or("Invalid margins")?;
++        }
++    }
+     pm.encode_png().map_err(|e| e.to_string())
+ }

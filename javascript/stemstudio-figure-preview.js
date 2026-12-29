@@ -7,8 +7,8 @@ export function matchesFigure(entry, params, query) {
     const name = words([entry.title,entry.id].join(' '));
     const description = words([entry.subject,entry.unit,entry.topic,entry.level,entry.objective,
         entry.section,entry.chapter,entry.description,entry.question?.prompt,entry.source].join(' '));
-    const options = words(Object.values(params || {}).map(([label,kind,range])=>
-        kind==='choice' ? label+' '+range : label).join(' '));
+    const options = words(Object.values(params || {}).map(([label,kind,range,,meta])=>
+        [label,meta?.display,kind==='choice'?range:''].join(' ')).join(' '));
     let score = name.includes(search) ? 15 : 0;
     for (const term of search.split(' ')) {
         if (name.includes(term)) score+=5;
@@ -19,28 +19,17 @@ export function matchesFigure(entry, params, query) {
     return score;
 }
 
-// Apply the per-figure student rules from verSHion figures::answer_rule.
-// Some unlabelled copies require a blank slot instead of switching off a key.
-// Leave teacher choices alone if they already suppress a solution.
-const studentRules = {
-    'bohr-model': [["empty", [], true], ["nucleus", ["Symbol", "Protons and neutrons", "Balls"], "Blank"]],
-    'bond-energy-curve': [["answer", [], false], ["hide_names", [], true], ["guide_labels", ["Values"], "Blank lines"]],
-    'heating-cooling-curve': [["seg_labels", ["States"], "Blank lines"], ["temp_labels", ["Temperatures", "m.p. and b.p."], "Blank lines"]],
-    'orbital-diagram': [["answer", [], false], ["blank", [], true], ["config_blank", [], true]],
-    'pedigree': [["answer", [], false], ["genotypes", ["Answers"], "Blanks"]],
-    'population-growth': [["blank", [], true]],
-    'punnett-square': [["filled", [], false], ["geno_ratio_style", ["Shown"], "Blank line"], ["pheno_ratio_style", ["Shown"], "Blank line"]],
-};
-
+// These conditional edits are exported from figures::answer_rule and
+// show_answers. A few generators also have a separate printed answer line.
 export function studentEdits(id, params, values={}) {
     const edits = {};
-    const current = key => values[key] ?? params[key]?.[3];
-    for (const [key,from,to] of studentRules[id] || []) {
-        if (params[key] && current(key)!==to && (!from.length || from.includes(current(key)))) edits[key]=to;
-    }
-    // 'key' may be a chart legend or musical key. Only disable answer switches.
-    for (const [key,[label,kind]] of Object.entries(params)) {
-        if (kind==='bool' && current(key) && (key==='answer' || key==='show_answers' || /\banswer(?:s| key)?\b/i.test(label))) {
+    for (const [key,[label,kind,,initial,meta]] of Object.entries(params)) {
+        const current = values[key] ?? initial;
+        if (meta?.student) {
+            const [from,to]=meta.student;
+            if (current!==to && (!from.length || from.includes(current))) edits[key]=to;
+        } else if (kind==='bool' && current && /\banswer(?:s| key)?\b/i.test(label)) {
+            // 'key' alone can also refer to a chart legend or a musical key.
             edits[key]=false;
         }
     }
@@ -101,7 +90,8 @@ export function zoomControl(parent,img,node,button) {
     zoom.className='studio-zoom';
 }
 
-export function figurePreview({details, node, button, img, render, reset, local=false, initial='Current figure', onReady=()=>{}}) {
+export function figurePreview({details, node, button, img, render, reset, local=false, initial='Current figure', onReady=()=>{},
+    onLabels=()=>{}, savedParams=null}) {
     // Searches and proposed edits must not invalidate an approved import.
     details.addEventListener('input',event=>event.stopPropagation());
     const area=node('div',null,details);
@@ -134,12 +124,19 @@ export function figurePreview({details, node, button, img, render, reset, local=
         status.className=error?'studio-error':'';
         status.textContent=text;
     }
-    const queue=previewQueue(async params=>{
+    let refreshLabels=true;
+    const queue=previewQueue(async ({params,original})=>{
         if (!details.isConnected || !details.open) return;
-        return render(params);
-    },src=>{
-        if (!src) return;
-        sample.src=candidate=src;
+        return {result:await render(params),original};
+    },response=>{
+        if (!response?.result) return;
+        const {result,original}=response;
+        if (result.labels) onLabels(result.labels,original);
+        if (original) {
+            refreshLabels=false;
+            return;
+        }
+        sample.src=candidate=result.src || result;
         compare.hidden=false;
         onReady(true);
         show('Preview · not applied');
@@ -147,6 +144,7 @@ export function figurePreview({details, node, button, img, render, reset, local=
     function clear() {
         queue.cancel();
         candidate=null;
+        refreshLabels=true;
         sample.alt=img.alt;
         sample.src=img.src;
         compare.hidden=true;
@@ -165,11 +163,17 @@ export function figurePreview({details, node, button, img, render, reset, local=
             return;
         }
         show('Updating preview…');
-        if (details.open) queue.schedule({...values});
+        if (details.open) queue.schedule({params:{...values}});
     }
     details.addEventListener('toggle',()=>{
         if (!details.open) queue.cancel();
         else if (!discard.hidden && !candidate) update(current);
+        else if (discard.hidden && refreshLabels && savedParams) {
+            // Refresh contextual control labels for a reopened sparse draft.
+            // Reuse the queue so an older response cannot overwrite an edit.
+            const params=savedParams();
+            if (params && Object.keys(params).length) queue.schedule({params:{...params},original:true});
+        }
     });
     clear();
     return {body,actions,clear,changed(values){ current=values;update(values); },
@@ -203,29 +207,39 @@ export function readFigureSpec(text, figures) {
     const id=raw.id;
     const settings=Object.hasOwn(figures,id) && figures[id][3];
     if (!settings || !Object.keys(settings).length) throw new Error('This figure is unavailable in the installed catalog.');
+    const params=checkedFigureParams(id,raw.params,settings);
+    return {id,params,hasViews:Array.isArray(raw.views) && raw.views.length>0};
+}
+
+// Also validate saved drafts. Filtering away an unknown key would silently
+// overwrite a newer or incompatible diagram the next time Apply is clicked.
+export function checkedFigureParams(id, saved, settings) {
+    // PHP decodes an empty JSON object into an empty array on draft reload.
+    if (!saved || typeof saved!=='object' || (Array.isArray(saved) && saved.length)) {
+        throw new Error('Expected saved figure settings.');
+    }
     const params={};
-    for (const [key,value] of Object.entries(raw.params)) {
+    for (const [key,value] of Object.entries(saved)) {
         // The renderer always enables new dot-plot layout. Old plots and
         // unsupported private fields must be rejected instead of guessed.
         if (id==='dot-plot' && key==='dot_layout' && value===true) continue;
         if (!Object.hasOwn(settings,key)) throw new Error('Unsupported figure setting: '+key.slice(0,80));
-        const [label,kind,range]=settings[key];
-        const [min,max]=range.split('..').map(Number);
+        const [label,kind,,,meta]=settings[key];
         const valid=kind==='bool' ? typeof value==='boolean' :
-            kind==='number' || kind==='integer' ? Number.isFinite(value) && value>=min && value<=max &&
+            kind==='number' || kind==='integer' ? Number.isFinite(value) && value>=meta.min && value<=meta.max &&
                 (kind==='number' || Number.isInteger(value)) :
-            typeof value==='string' && (kind==='choice' ? range.split(' | ').includes(value) :
+            typeof value==='string' && (kind==='choice' ? meta.options.includes(value) :
                 kind==='color' ? /^#[a-f0-9]{6}$/i.test(value) :
-                ['text','multiline'].includes(kind) && Array.from(value).length<=24000);
-        if (!valid) throw new Error('Check the saved value for '+label+'.');
+                ['text','multiline'].includes(kind) && Array.from(value).length<=(kind==='text'?500:24000));
+        if (!valid) throw new Error('Check the saved value for '+(label || key)+'.');
         params[key]=value;
     }
     if (id==='geometry-diagram' && Object.hasOwn(params,'diagram')) {
         let geometry;
         try { geometry=JSON.parse(params.diagram); } catch { /* Report invalid drawings below. */ }
-        if (!record(geometry)) throw new Error('The diagram must contain a valid JSON object.');
+        if (!geometry || typeof geometry!=='object' || Array.isArray(geometry)) throw new Error('The diagram must contain a valid JSON object.');
     }
-    return {id,params,hasViews:Array.isArray(raw.views) && raw.views.length>0};
+    return params;
 }
 
 export function saveFigureSpec(id, params) {

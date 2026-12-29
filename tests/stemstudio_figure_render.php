@@ -84,10 +84,61 @@ function imagecomparepixels($left, $right) {
 }
 echo "Transient preview and applied student image match\n";
 
+// A fractional-width SVG can have a partly transparent last column.
+$cross = ['id'=>'punnett-square','params'=>['filled'=>false,'geno_ratio_style'=>'Blank line','pheno_ratio_style'=>'None']];
+$preview = stemStudioFigurePreview($cross);
+if ('studio-'.hash('sha256',base64_decode($preview['png'])) !== stemStudioRenderFigure($cross)) {
+    throw new RuntimeException('Preview and saved alpha differ');
+}
+echo "Preview and Apply use the same PNG encoding\n";
+
+$changed = stemStudioFigurePreview(['id'=>'titration-curve','params'=>['kind'=>'Strong base with a strong acid']]);
+if (($changed['labels']->molarity ?? '') !== 'Base molarity (M)') {
+    throw new RuntimeException('The preview did not update the control captions');
+}
+if (stemStudioFigureSettings('dot-plot',['dot_layout'=>true]) !== '{}') {
+    throw new RuntimeException('Expected the supported dot-plot layout');
+}
+
 // A renderer diagnostic is an editor message, never a student-facing image.
+if (!stemStudioFigureReady()) throw new RuntimeException('Expected a matching renderer');
+stemStudioRequireFigureContract(['contract'=>stemStudioFigureCatalog()['vershion']['contract']]);
+foreach ([[],['contract'=>null],['contract'=>'stale']] as $request) {
+    try {
+        stemStudioRequireFigureContract($request);
+        throw new RuntimeException('Stale public figure request was accepted');
+    } catch (InvalidArgumentException $expected) {}
+}
+$before = glob(__DIR__.'/../assessment/qimages/studio-*.png');
 foreach ([
     ['id'=>'molecular-structure','params'=>['source'=>'N','drawing'=>'']],
     ['id'=>'geometry-diagram','params'=>['diagram'=>'{bad json']],
+    ['id'=>'coordinate-grid','params'=>['polygons'=>'A: 1,1 5,1']],
+    ['id'=>'coordinate-grid','params'=>['xmin'=>12,'xmax'=>9]],
+    ['id'=>'scatterplot','params'=>['axes_mode'=>'Manual','ymin'=>5,'ymax'=>3]],
+    ['id'=>'scatterplot','params'=>['pts'=>'bad']],
+    ['id'=>'scatterplot','params'=>['pts'=>"x,y\n1,2\n4,broken"]],
+    ['id'=>'scatterplot','params'=>['axes_mode'=>'Manual','pts'=>"1,2\n20,3"]],
+    ['id'=>'residual-plot','params'=>['pts'=>'1,2']],
+    ['id'=>'residual-plot','params'=>['pts'=>"1,2\n1,3"]],
+    ['id'=>'histogram','params'=>['data'=>'']],
+    ['id'=>'bar-chart','params'=>['data'=>"Red, twelve\nBlue, 3"]],
+    ['id'=>'dot-plot','params'=>['dot_layout'=>false]],
+    ['id'=>'spring','params'=>['unknown_setting'=>12]],
+    ['id'=>'spring','params'=>['extension'=>INF]],
+    ['id'=>'spring','params'=>['extension'=>'12']],
+    ['id'=>'spring','params'=>['extension'=>101]],
+    ['id'=>'spring','params'=>['show_extension'=>1]],
+    ['id'=>'spring','params'=>['unloaded_length'=>str_repeat('A',501)]],
+    ['id'=>'spring','params'=>['masses'=>2.5]],
+    ['id'=>'spring','params'=>['orientation'=>'Diagonal']],
+    ['id'=>'spring','params'=>['spring_label'=>['a']]],
+    ['id'=>'titration-curve','params'=>['curve_color'=>'not a color']],
+    ['id'=>'bar-chart','params'=>['data'=>str_repeat('a',24001)]],
+    ['id'=>'bar-chart','params'=>['data'=>str_repeat('🌱',20000)]],
+    ['id'=>'bar-chart','params'=>['a']],
+    ['id'=>'bar-chart','params'=>[],'contract'=>'stale'],
+    ['id'=>'no-figure','params'=>[]],
 ] as $bad) {
     try {
         stemStudioRenderFigure($bad);
@@ -96,4 +147,7 @@ foreach ([
     }
     throw new RuntimeException('Invalid drawing accepted for '.$bad['id']);
 }
-echo "Invalid molecules and geometry rejected before saving\n";
+if ($before !== glob(__DIR__.'/../assessment/qimages/studio-*.png')) {
+    throw new RuntimeException('An invalid setting unexpectedly created a saved image');
+}
+echo "Contextual captions and legacy dot plot passed. Invalid settings and drawings rejected before saving\n";

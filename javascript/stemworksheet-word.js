@@ -1,0 +1,157 @@
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=5';
+
+function add(parent, tag, text) {
+    const el = parent.ownerDocument.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    parent.append(el);
+    return el;
+}
+
+const xml = value => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const raw = value => ({t: 'RawBlock', c: ['openxml', value]});
+
+// Writer can put a heading on a page by itself if the following unsplittable
+// row exceeds a sheet. Measure in a fixed-width document, independent of the
+// editor viewport. Leave room for Word's paragraph spacing and font changes.
+function flowingRows(blocks, questions) {
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;visibility:hidden;left:-10000px;top:0;width:6.2in';
+    holder.setAttribute('aria-hidden', 'true');
+    const shadow = holder.attachShadow({mode: 'closed'});
+    const style = document.createElement('style');
+    style.textContent = 'section{display:flow-root;font:12pt/1.35 serif;overflow-wrap:anywhere}' +
+        'p,pre,li{margin:5pt 0}pre{font:11pt/1.25 monospace;white-space:pre-wrap}td,th{padding:4pt}';
+    shadow.append(style);
+    const copies = blocks.map(block => {
+        const copy = block.cloneNode(true);
+        for (const img of copy.querySelectorAll('img')) {
+            const box = document.createElement('div');
+            box.style.height = img.height + 'px';
+            img.replaceWith(box);
+        }
+        shadow.append(copy);
+        return copy;
+    });
+    document.body.append(holder);
+    try {
+        return copies.map((copy, i) => {
+            const lineTwips = questions[i].space === 'grid' ? 360 : 460;
+            return copy.offsetHeight / 96 + questions[i].lines * lineTwips / 1440 > 7.5;
+        });
+    } finally {
+        holder.remove();
+    }
+}
+
+function workLines(item) {
+    const rule = '<w:bottom w:val="single" w:sz="4" w:space="1" w:color="8997A1"/>';
+    // Adjacent paragraphs with identical borders share a single outer rule in
+    // Word and Writer. Set the between rule as well so every line is visible.
+    const border = item.space === 'lines' ? '<w:pBdr>' + rule + rule.replace('bottom', 'between') + '</w:pBdr>' : '';
+    const line = '<w:p><w:pPr>' + border + '<w:spacing w:before="0" w:after="40" w:line="420" w:lineRule="exact"/></w:pPr><w:r><w:t> </w:t></w:r></w:p>';
+    if (!item.lines) return [];
+    if (item.space !== 'grid') return [raw(line.repeat(item.lines))];
+    const edges = ['top', 'bottom', 'left', 'right', 'insideH', 'insideV'].map(side =>
+        '<w:' + side + ' w:val="single" w:sz="4" w:color="98A5AF"/>').join('');
+    const row = '<w:tr><w:trPr><w:trHeight w:val="360" w:hRule="exact"/></w:trPr>' +
+        '<w:tc><w:tcPr><w:tcW w:w="360" w:type="dxa"/></w:tcPr><w:p/></w:tc>'.repeat(23) + '</w:tr>';
+    return [raw('<w:tbl><w:tblPr><w:tblW w:w="8280" w:type="dxa"/><w:tblBorders>' + edges +
+        '</w:tblBorders></w:tblPr><w:tblGrid>' + '<w:gridCol w:w="360"/>'.repeat(23) + '</w:tblGrid>' +
+        row.repeat(item.lines) + '</w:tbl>')];
+}
+
+// Convert only the student projection. Weavon preserves native Word math,
+// table cells and list structure. Inject actual Word page and response rules.
+export async function studentWord(sheet, root) {
+    const base = root + '/javascript/weavon/';
+    const {createWeavon} = await import(base + 'weavon.js');
+    const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
+    const doc = document.implementation.createHTMLDocument();
+    const body = doc.body;
+    add(body, 'h1', sheet.title + (sheet.label ? ' · Version ' + sheet.label : ''));
+    add(body, 'p', 'Name __________________________   Date ______________   Total ' + pointsTotal(sheet) + ' pts');
+    if (sheet.directionsHtml) add(body, 'div').innerHTML = sheet.directionsHtml;
+    const blocks = [];
+    for (const item of sheet.questions) {
+        const block = add(body, 'section');
+        if (item.context) add(block, 'div').innerHTML = item.context;
+        const prompt = add(block, 'div');
+        prompt.innerHTML = item.html;
+        formatPrompt(prompt, item, true);
+        if (prompt.querySelector('img.worksheet-plane')) {
+            // Only the public prompt can suggest the number of entries. A
+            // graph's grading data or required object count is private.
+            const pairs = prompt.textContent.match(/\(\s*[−+-]?\d+\s*,\s*[−+-]?\d+\s*\)/g);
+            const count = Math.min(12, pairs?.length || 1);
+            add(block, 'p', 'For keyboard entry, describe positions relative to the origin. Add lines as needed.');
+            for (let i = 1; i <= count; i++) add(block, 'p', 'Entry ' + i + '   _______________________________________');
+        }
+        for (const image of prompt.querySelectorAll('img[data-answer-spaces]')) {
+            const positions = Array.from({length: Number(image.dataset.answerSpaces)}, (_, i) => (i + 1) + '. __________');
+            add(block, 'p', 'For keyboard entry    ' + positions.join('     '));
+        }
+        blocks.push(block);
+    }
+    const ending = sheet.endingHtml ? add(body, 'div') : null;
+    if (ending) ending.innerHTML = sheet.endingHtml;
+    // Weavon reads bare pre as formatted prose with nonbreaking spaces.
+    // The explicit code element preserves copied indentation as ordinary spaces.
+    for (const pre of doc.querySelectorAll('pre:not(:has(img, table))')) {
+        for (const br of pre.querySelectorAll('br')) br.replaceWith('\n');
+        const text = pre.textContent;
+        pre.replaceChildren();
+        add(pre, 'code', text);
+    }
+    const media = {};
+    for (const [i, img] of Array.from(doc.images).entries()) {
+        const path = 'media/figure-' + (i + 1) + '.png';
+        if (!img.src.startsWith('data:image/png;base64,')) throw new Error('A figure could not be embedded.');
+        media[path] = Uint8Array.from(atob(img.src.split(',')[1]), c => c.charCodeAt(0));
+        const image = new Image();
+        image.src = img.src;
+        await image.decode();
+        const maxHeight = img.classList.contains('worksheet-plane') ? 452 : img.classList.contains('worksheet-pinned') ? 333 : 270;
+        const scale = Math.min(1, 530 / image.naturalWidth, maxHeight / image.naturalHeight);
+        img.width = Math.round(image.naturalWidth * scale);
+        img.height = Math.round(image.naturalHeight * scale);
+        img.setAttribute('src', path);
+        if (!img.closest('p, li, td, th')) {
+            const paragraph = doc.createElement('p');
+            img.replaceWith(paragraph);
+            paragraph.append(img);
+        }
+    }
+    const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}));
+    const flow = flowingRows(blocks, sheet.questions);
+    blocks.forEach(block => block.remove());
+    ending?.remove();
+    const ast = read(body.innerHTML);
+    blocks.forEach((block, i) => {
+        const item = sheet.questions[i];
+        const heading = (i + 1) + '. ' + (item.heading ? item.heading + '  ' : '') +
+            '(' + item.points + (item.points === 1 ? ' point)' : ' points)');
+        const start = item.pageBreak && i > 0 ? '<w:pageBreakBefore/>' : '';
+        const row = together => '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>' +
+            '<w:tr><w:trPr>' + (together ? '<w:cantSplit/>' : '') + '</w:trPr><w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>';
+        const endRow = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="10" w:lineRule="exact"/></w:pPr></w:p></w:tc></w:tr></w:tbl>';
+        const work = workLines(item);
+        if (work.length && flow[i]) {
+            // A response area that starts on the following page must still
+            // identify the question it belongs to. Keep its lines together.
+            const label = 'Work for question ' + (i + 1) + (item.parts.length > 1 ? ' (all parts)' : '');
+            work.unshift(raw(row(true) + '<w:p><w:r><w:t>' + label + '</w:t></w:r></w:p>'));
+            work.push(raw(endRow));
+        } else if (work.length && item.parts.length > 1) add(block, 'p', 'Work for all parts');
+        else if (work.length && block.querySelector('img[data-answer-spaces]')) add(block, 'p', 'Work');
+        // Keep compact questions together and let very tall prompts reflow.
+        ast.blocks.push(raw('<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/><w:keepLines/>' + start +
+            '<w:spacing w:before="200" w:after="70"/><w:outlineLvl w:val="1"/></w:pPr>' +
+            '<w:r><w:rPr><w:b/><w:color w:val="1B374B"/><w:sz w:val="24"/></w:rPr><w:t>' +
+            xml(heading) + '</w:t></w:r></w:p>' + row(!flow[i])),
+            ...read(block.innerHTML).blocks, ...work, raw(endRow));
+    });
+    if (ending) ast.blocks.push(...read(ending.innerHTML).blocks);
+    const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
+    return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}

@@ -42,7 +42,9 @@
     background: var(--stem-tint);
     color: var(--stem-action);
 }
-.stem-studio button:hover:enabled {
+/* The plant model supplies paired foreground and background colors for
+   its selected parts. Touch browsers may keep :hover after a tap. */
+.stem-studio button:hover:enabled:not(:where(.fl-plant *)) {
     border-color: var(--stem-action);
     background: var(--stem-tint);
 }
@@ -260,6 +262,8 @@
 .studio-art { margin-block: 1rem; }
 .studio-board { position: relative; margin: 1rem auto; background: white; max-width: 640px; cursor: crosshair; }
 .studio-board img { width: 100%; height: auto; display: block; }
+.studio-board img, .studio-question-preview img, .studio-editable img { background: white; }
+.studio-art .studio-description-check { margin-block: .3rem .6rem; font-size: .94rem; }
 .studio-pin-status {
     margin: .65rem 0 0;
     font-weight: 600;

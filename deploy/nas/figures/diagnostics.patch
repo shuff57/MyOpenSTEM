@@ -1,0 +1,72 @@
+diff --git a/src/figures/chart.rs b/src/figures/chart.rs
+--- a/src/figures/chart.rs
++++ b/src/figures/chart.rs
+@@ -137,2 +137,3 @@
+ pub fn message(msg: &str) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let mut d = Doc::new(420.0, 120.0);
+@@ -140,2 +141,8 @@
+     d.finish()
++}
++
++// The native Studio process draws exactly once. Flag interactive messages
++// without changing the SVG or depending on the words in a diagnostic.
++std::thread_local! {
++    pub static STUDIO_PLACEHOLDER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+ }
+diff --git a/src/figures/stats/bar.rs b/src/figures/stats/bar.rs
+--- a/src/figures/stats/bar.rs
++++ b/src/figures/stats/bar.rs
+@@ -1888,2 +1888,3 @@
+ pub fn message(msg: &str) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let lines = wrap(msg, 580.0, 15.0, true).unwrap_or_default();
+diff --git a/src/figures/biology/actionpotential.rs b/src/figures/biology/actionpotential.rs
+--- a/src/figures/biology/actionpotential.rs
++++ b/src/figures/biology/actionpotential.rs
+@@ -1115,2 +1115,3 @@
+ fn message(why: &str, then: &str, lab: f64) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let max = MIN_W - 48.0;
+diff --git a/src/figures/biology/energypyramid.rs b/src/figures/biology/energypyramid.rs
+--- a/src/figures/biology/energypyramid.rs
++++ b/src/figures/biology/energypyramid.rs
+@@ -320,2 +320,3 @@
+ fn message(header: Option<&str>, why: &str, then: Option<&str>, lab: f64) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let max = MIN_W - 48.0;
+diff --git a/src/figures/biology/soiltexture.rs b/src/figures/biology/soiltexture.rs
+--- a/src/figures/biology/soiltexture.rs
++++ b/src/figures/biology/soiltexture.rs
+@@ -1355,2 +1355,3 @@
+ fn message(why: &[String], then: &str, lab: f64, print: bool) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let max = MIN_W - 48.0;
+diff --git a/src/figures/biology/cellcycle.rs b/src/figures/biology/cellcycle.rs
+--- a/src/figures/biology/cellcycle.rs
++++ b/src/figures/biology/cellcycle.rs
+@@ -927,2 +927,3 @@
+ fn message(why: &[String], then: &str, lab: f64, print: bool) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let max = MIN_W - 48.0;
+diff --git a/src/figures/computing/tree_diagram.rs b/src/figures/computing/tree_diagram.rs
+--- a/src/figures/computing/tree_diagram.rs
++++ b/src/figures/computing/tree_diagram.rs
+@@ -69,2 +69,3 @@
+ fn message(msg: &str) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let mut d = Doc::new(520.0, 110.0);
+diff --git a/src/figures/computing/graph_diagram.rs b/src/figures/computing/graph_diagram.rs
+--- a/src/figures/computing/graph_diagram.rs
++++ b/src/figures/computing/graph_diagram.rs
+@@ -76,2 +76,3 @@
+ fn message(msg: &str) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let mut d = Doc::new(520.0, 110.0);
+diff --git a/src/figures/computing/logic_circuit.rs b/src/figures/computing/logic_circuit.rs
+--- a/src/figures/computing/logic_circuit.rs
++++ b/src/figures/computing/logic_circuit.rs
+@@ -94,2 +94,3 @@
+ fn message(msg: &str) -> String {
++    crate::figures::chart::STUDIO_PLACEHOLDER.set(true);
+     let lines = wrap(msg, 56);

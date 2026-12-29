@@ -40,6 +40,10 @@ pipelineCheck($events===[1,-1,2,-2],'Sequential switch');
 $spec=['id'=>'scatterplot','params'=>['axes_mode'=>'Manual','x_from'=>'0','x_to'=>'16','x_count_by'=>'2','y_from'=>'0','y_to'=>'4','y_count_by'=>'0.5']];
 $fixed=stemStudioRepairAxes($spec);
 pipelineCheck($fixed['params']['ystep']===0.5 && !stemStudioInactiveAxes($fixed) && stemStudioRenderFigure($fixed),'Axes repair');
+pipelineCheck($fixed['params']['pts']==='', 'Blank worksheet axes inherited example scores');
+$observed=$spec;
+$observed['params']['pts']="1,2\n3,4";
+pipelineCheck(stemStudioRepairAxes($observed)['params']['pts']===$observed['params']['pts'], 'Repair removed observations');
 foreach (['0','?',-1,'1e309'] as $bad) {
     $spec['params']['x_count_by']=$bad;
     pipelineCheck(stemStudioRepairAxes($spec)===null,'Unsafe axes accepted');

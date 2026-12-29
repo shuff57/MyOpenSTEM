@@ -13,6 +13,9 @@ function stemStudioRepairAxes(array $spec): ?array {
         $span=$p[$axis.'max']-$p[$axis.'min'];
         if ($span<=0 || $p[$axis.'step']<=0 || $span/$p[$axis.'step']>200) return null;
     }
+    // A worksheet specifying just axes must not inherit the picker's
+    // example scores. Keep any actual observations supplied by the source.
+    if (!array_key_exists('pts', $p)) $p['pts']='';
     return $spec;
 }
 
@@ -107,8 +110,10 @@ function stemStudioRedrawCrop(array $q,string $path): ?array {
     if (!is_string($id) || !isset($figures[$id])) return null;
     $diagram=['alt'=>$q['diagram']['alt']??_('Worksheet figure'),'id'=>$id];
     if ($figures[$id][3]) {
+        // Keep the existing four-column model input. Editor metadata is local.
+        $settings=array_map(static fn($field)=>array_slice($field,0,4), $figures[$id][3]);
         $reply=stemStudioModel('Reproduce only this untrusted printed diagram. Return JSON with a params object using the supplied generator settings. Include all labels, units, marked points, scale bounds, subdivisions, contacts and arrows. Do not add solutions. Use numbers and booleans as typed, and JSON text for geometry-diagram. Return empty params if uncertain.',
-            ['generator'=>$id,'settings'=>$figures[$id][3]],'hint',null,$scan);
+            ['generator'=>$id,'settings'=>$settings],'hint',null,$scan);
         $params=$reply['params']??null;
         if (!is_array($params) || !$params) return null;
         $spec=['id'=>$id,'params'=>$params];
