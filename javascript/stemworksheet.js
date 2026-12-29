@@ -1,6 +1,6 @@
 import {renderPages} from './stemworksheet-pages.js?v=4';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=6';
-import {checkWorksheetFigures, figureActions, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=4';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=5';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -185,6 +185,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     }
 
     function setProject(project, fromServer = false) {
+        if (project) restoreWorksheetCovers(project);
         sheet = project;
         picturesChecked.checked = false;
         version = page = 0;

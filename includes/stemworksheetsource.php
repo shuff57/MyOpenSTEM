@@ -67,7 +67,8 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
     $pictures = str_contains($prompt, '<img') && str_contains($prompt, 'qnwrap') ? new DOMXPath(stemWorksheetDom($prompt)) : null;
     // Included Common Control can set an override too. Treat ambiguous keys
     // conservatively without fetching or evaluating another copy of its code.
-    $custom = $pictures && preg_match('/\$showanswer\b|\b(?:include|import)codefrom\s*\(/i', $control . "\n" . $otherCode);
+    // Match the name only. A line continuation can precede the opening '('.
+    $custom = $pictures && preg_match('/\$showanswer\b|\b(?:include|import)codefrom\b/i', $control . "\n" . $otherCode);
     foreach (array_values($answers) as $i => $answer) {
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';

@@ -9,6 +9,31 @@ const fragment = html => {
     return template.content;
 };
 
+// The normal Studio load can return a saved project from before the original
+// covers were stored. Capture them before any text edit, version switch or
+// undo snapshot. Deleting a blank must not reveal the image behind it.
+export function restoreWorksheetCovers(sheet) {
+    for (const item of sheet.questions) {
+        for (const form of [item, ...(item.versions || [])]) {
+            if (form.masks?.length || !form.html?.includes('studio-answer-pin')) continue;
+            const content = fragment(form.html);
+            const pins = content.querySelectorAll('.studio-answer-pin');
+            if (!pins.length) continue;
+            const frame = pins[0].parentElement;
+            try {
+                const covers = frame && answerPins(frame, 'the saved question');
+                if (covers?.length === pins.length && content.querySelectorAll('img').length === 1) {
+                    form.masks = covers;
+                    continue;
+                }
+            } catch {
+                // Keep the text and picture in the private project for repair.
+            }
+            form.issue ||= 'figure';
+        }
+    }
+}
+
 async function settings(tools, source) {
     const library = await tools.load();
     // Current picker artwork has a content ID. Older assignments use a slug.

@@ -399,6 +399,30 @@ def assert_pins(page):
     }""", images['output'])
     assert cues[:2] == ['2 spaces · 1 pt each', 'x'] and '1 for x at 50%' in cues[2]
     assert cues[3:] == ['', '', '']
+    # A normal Studio restore can precede the first server validation. Delete
+    # all the protected fields from an old prompt without moving any of them.
+    restored = page.evaluate("""async html => {
+        const {restoreWorksheetCovers} = await import('/javascript/stemworksheet-figures.js');
+        const {editableContent, editedHtml} = await import('/javascript/stemworksheet-media.js');
+        const item={html, versions:[{html, masks:[{x:12, y:20}]},{html},{html:html.replace('46%', 'bad')}]};
+        restoreWorksheetCovers({questions:[item]});
+        const div=document.createElement('div');
+        editableContent(div, item.html);
+        div.querySelectorAll('.studio-answer-pin').forEach(el=>el.remove());
+        item.html=editedHtml(div);
+        return item;
+    }""", item['print']['questions'][0]['html'])
+    versions = restored.pop('versions')
+    assert restored['masks'] == versions[1]['masks'] == [{'x': 46, 'y': 50}, {'x': 79, 'y': 50}]
+    assert versions[0]['masks'] == [{'x': 12, 'y': 20}] and versions[2]['issue'] == 'figure'
+    removed = project(worksheet(restored))
+    for mode in ['print', 'docx', 'vershion']:
+        blocked = page.evaluate("""async ([sheet, transfer]) => {
+            const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+            try { await resolveMedia(sheet, transfer, transfer); return ''; }
+            catch (e) { return e.message; }
+        }""", [removed[mode], mode == 'vershion'])
+        assert 'original numbered spaces' in blocked
     assert 'overlap' in exchange(page, data(47)['vershion'])['error']
     disclosed = item['vershion']
     disclosed['directionsHtml'] = '<img src="/img/quickscience/punnett-square.png">'
