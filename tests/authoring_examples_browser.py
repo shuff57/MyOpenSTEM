@@ -97,7 +97,7 @@ def question(page, root, fixture, html, prompt, layout, case):
         assert page.locator('.stem-responses .stem-entry[data-stem]').count() == numbers, case
         assert page.locator('.stem-entry-step').count() == 2 * numbers, case
         assert page.get_by_role('button', name='Clear selections').is_disabled(), case
-    if page.locator('.stem-chem[data-kind=piston]').count():
+    if page.locator('.stem-chem .sc-precision').count():
         assert not page.locator('.stem-editor').is_visible(), case
         page.locator('.sc-precision summary').click()
     for cls in widgets:
@@ -120,6 +120,24 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-surface').press('ArrowUp')
         assert fields.input_value() == '0.01', case
         assert page.locator('.stem-editor').is_visible(), case
+    if page.locator('.stem-chem[data-kind=gas-volumes]').count():
+        page.locator('.sc-vessel[role=slider]').last.press('ArrowUp')
+        assert fields.first.input_value() == '' and fields.last.input_value() == '0.01', case
+    if page.locator('.stem-chem[data-kind=gas-formula]').count():
+        assert page.locator('.sc-fixed').count() == 3, case
+        page.locator('.sc-counter').first.get_by_role('button', name='Increase').press('Space')
+        assert fields.first.input_value() == '1' and fields.last.input_value() == '', case
+    if page.locator('.stem-chem[data-kind=gas-collection]').count():
+        page.locator('.sc-collection .sc-surface').press('Home')
+        assert fields.input_value() == '80.0', case
+    if page.locator('.sc-quantity').count():
+        page.locator('.sc-ruler').first.press('ArrowRight')
+        if numbers == 4:
+            page.locator('.sc-ruler').last.press('End')
+            page.get_by_role('button', name='Decrease Ne amount · Exponent').click()
+            assert fields.evaluate_all('els => els.map(e => e.value)') == ['1.001', '-1', '9.99', ''], case
+        else:
+            assert fields.first.input_value() == '0.0001' and fields.last.input_value() == '', case
     if page.locator('.sc-lab-surface').count():
         slider = page.get_by_role('slider')
         assert slider.get_attribute('aria-orientation') == 'vertical', case

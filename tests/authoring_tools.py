@@ -352,6 +352,31 @@ Synthetic fixture
     for old, new in [('Next', 'First'), ('Last', 'Unknown'), ('blue-flash', 'red'), ('Blue fades', '')]:
         check(indicator.replace(old, new), moments, 'choices', error='invalid stem-chem indicator')
 
+    gases = ('<div class="stem-chem" data-kind="gas-volumes" data-labels="A|B|C" '
+             'data-initial="40" data-conditions="1 atm|2 atm|3 atm" data-unit="L" '
+             'data-max="100" data-precision="2">$answerbox[0] $answerbox[1]</div>')
+    check(gases, pair, 'multipart')
+    for old, new in [('A|B|C', 'A|B'), ('1 atm|2 atm|3 atm', 'A|B'), ('"40"', '"101"')]:
+        check(gases.replace(old, new), pair, 'multipart', error='invalid stem-chem gas-volumes')
+    check(gases.replace('"100"', '"50"'), pair, 'multipart', error='reachable scale')
+    axis = '<div class="stem-axis" data-min="0" data-max="100" data-precision="2" data-step="0.01">$answerbox[0]</div>'
+    check(gases.replace('$answerbox[0]', axis.replace('0.01', '0.02')), pair, 'multipart', error='matching cylinder')
+    amounts = ('<div class="stem-chem" data-kind="quantities" data-labels="A" data-units="mol" '
+               'data-format="scientific" data-precision="3">$answerbox[0] $answerbox[1]</div>')
+    sci = pair.replace('20,70', '9.999,-2') + '\n$abstolerance = 0'
+    check(amounts, sci, 'multipart')
+    check(amounts.replace('"3"', '"2"'), sci, 'multipart', error='reachable scale')
+    check(amounts, sci.replace('-2', '-1.5'), 'multipart', error='reachable scale')
+    check(amounts.replace('mol', 'mol|L'), sci, 'multipart', error='invalid stem-chem quantities')
+    formula = ('<div class="stem-chem" data-kind="gas-formula" data-labels="A|B|C" data-unit="L" '
+               'data-elements="H|Cl" data-volumes="3|6|1.5">$answerbox[0] $answerbox[1]</div>')
+    for old, new in [('H|Cl', 'H|H'), ('3|6|1.5', '3|6|0')]:
+        check(formula.replace(old, new), pair, 'multipart', error='invalid stem-chem gas-formula')
+    wet = ('<div class="stem-chem" data-kind="gas-collection" data-mixture="95" data-vapor="3" data-unit="kPa">'
+           '<div class="stem-axis" data-min="80" data-max="120" data-step="1" data-precision="0">$answerbox</div></div>')
+    check(wet, '$answer = 92')
+    check(wet.replace('"3"', '"95"'), '$answer = 92', error='invalid stem-chem gas-collection')
+
     # A label containing the literal zero must survive filtering. Here it is
     # the entire correct selection, distinguishable from an unanswered part.
     events = '<div class="stem-events" data-view="counts">$answerbox</div>'

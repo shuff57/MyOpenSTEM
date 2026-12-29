@@ -10,13 +10,17 @@ for topic in ('probability scale', 'percentile slider', 'modernize statistics an
     assert 'answer-controls' in interaction_guides(topic), topic
 for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the chemical equation',
               'VSEPR', 'spectator ions', 'manometers', 'electron-pair geometry', 'solubility',
-              'diluting a stock solution', 'buret readings', 'titration end point', 'reagent volume'):
+              'diluting a stock solution', 'buret readings', 'titration end point', 'reagent volume',
+              'gas stoichiometry', 'gas-volume ratios', 'gas collected over water', 'dry gas pressure',
+              'partial pressures', 'molecular formula from gas volumes'):
     assert 'chemistry' in interaction_guides(topic), topic
-for other in ('balance a budget', 'pressure to perform', 'mass of a sample', 'endpoint of a segment', 'stock price', 'dilution of shares'):
+for other in ('balance a budget', 'pressure to perform', 'mass of a sample', 'endpoint of a segment',
+              'stock price', 'dilution of shares', 'volume of a cylinder', 'scientific notation'):
     assert 'chemistry' not in interaction_guides(other), other
 chemistry = guides_for(['chemistry'])[0]
 assert all(word in chemistry for word in ('stem-chem', 'data-centers', 'data-equation', 'data-volumes',
-                                              'data-temperatures', 'data-mark', 'data-reagent', 'data-final', 'data-observations'))
+                                        'data-conditions', 'gas-formula', 'data-vapor', 'data-format="scientific"',
+                                        'data-temperatures', 'data-mark', 'data-reagent', 'data-final', 'data-observations'))
 assert '### App fields' not in chemistry
 entries = guides_for(['answer-controls'])[0]
 assert 'class="stem-entry"' in entries and 'class="stem-responses"' in entries

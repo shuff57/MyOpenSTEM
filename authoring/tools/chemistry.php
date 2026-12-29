@@ -1,4 +1,59 @@
 <?php
+// One [minimum, maximum, decimal places] per submitted field, in DOM order.
+// The wet-gas dial uses its native axis, which check.php scores separately.
+function chemistryRanges(DOMElement $g, int $numbers): ?array {
+    $kind = $g->getAttribute('data-kind');
+    $names = plotList($g, 'data-labels');
+    $conditions = plotList($g, 'data-conditions');
+    $units = plotList($g, 'data-units');
+    $size = count($names);
+    $unit = $g->getAttribute('data-unit');
+    $places = plotList($g, 'data-precision');
+    $hi = plotValue($g, 'data-max');
+    if (!$size || count(array_unique($names)) !== $size
+            || array_filter(array_merge($names, $conditions, $units), fn($x) => $x === '' || mb_strlen($x) > 64)
+            || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
+        return null;
+    }
+    if ($kind === 'quantities') {
+        $scientific = $g->getAttribute('data-format') === 'scientific';
+        if ($size > 2 || count($conditions) > 1 || count($units) !== $size || count($places) !== $size
+                || $numbers !== $size * ($scientific ? 2 : 1)
+                || ($scientific ? $g->hasAttribute('data-max') : $g->hasAttribute('data-format'))) {
+            return null;
+        }
+        $ranges = [];
+        foreach ($places as $p) {
+            if ($scientific) {
+                $ranges[] = [1, 10 - 10 ** -(int)$p, (int)$p];
+                $ranges[] = [-99, 99, 0];
+            } else {
+                $ranges[] = [0, $hi, (int)$p];
+            }
+        }
+        return $ranges;
+    }
+    if (trim($unit) === '' || mb_strlen($unit) > 64 || (count($conditions) > 1 && count($conditions) !== $size)) {
+        return null;
+    }
+    if ($kind === 'gas-formula') {
+        $elements = plotList($g, 'data-elements');
+        $volumes = plotNumbers($g, 'data-volumes');
+        if ($size !== 3 || count($volumes) !== 3 || min($volumes) <= 0 || max($volumes) > 1000000
+                || $numbers !== 2 || count($elements) !== 2 || count(array_unique($elements)) !== 2
+                || array_filter($elements, fn($e) => !preg_match('/^[A-Z][a-z]?$/D', $e))) {
+            return null;
+        }
+        return [[1, 999, 0], [1, 999, 0]];
+    }
+    $initial = plotValue($g, 'data-initial');
+    if ($numbers > 2 || $size !== $numbers + plotHas($g, 'initial') || count($places) !== 1
+            || $g->hasAttribute('data-elements') || ($g->hasAttribute('data-initial') && !($initial > 0 && $initial <= $hi))) {
+        return null;
+    }
+    return array_fill(0, $numbers, [0, $hi, (int)$places[0]]);
+}
+
 // Check the rendered field order and per-version metadata needed by
 // stemchemistry.js. The ordinary answer key and score still belong to check.php.
 function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, callable $score): ?string {
@@ -172,6 +227,44 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                     return "stem-chem $kind needs a reachable scale and precision for part " . ($i + 1);
                 }
             }
+            break;
+        case 'gas-volumes':
+        case 'gas-formula':
+        case 'quantities':
+            $ranges = $plain ? chemistryRanges($g, $numbers) : null;
+            if (!$ranges) {
+                break;
+            }
+            $valid = true;
+            foreach ($fields as $index => $field) {
+                [$lo, $hi, $digits] = $ranges[$index];
+                $name = $field->getAttribute('name');
+                $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
+                $value = trim($key[$i][$name] ?? '', '`');
+                if (!($hi > $lo) || $hi > 1000000 || round($hi, $digits) != $hi
+                        || !is_numeric($value) || $value < $lo || $value > $hi
+                        || ($score($i, [$name => number_format((float)$value, $digits, '.', '')]) ?? 0) < 0.999) {
+                    return "stem-chem $kind needs a reachable scale and precision for part " . ($i + 1);
+                }
+                $axis = $xp->query('ancestor::div[contains(concat(" ", normalize-space(@class), " "), " stem-axis ")]',
+                    $field)->item(0);
+                if ($axis && ($kind !== 'gas-volumes' || plotValue($axis, 'data-min') !== 0.0
+                        || plotValue($axis, 'data-max') !== $hi || $axis->getAttribute('data-precision') !== (string)$digits
+                        || abs(plotValue($axis, 'data-step') - 10 ** -$digits) > 1e-10)) {
+                    return "stem-chem $kind needs matching cylinder and axis scales for part " . ($i + 1);
+                }
+            }
+            break;
+        case 'gas-collection':
+            $axis = $xp->query('.//div[contains(concat(" ", normalize-space(@class), " "), " stem-axis ")]', $g);
+            $mixture = plotValue($g, 'data-mixture');
+            $vapor = plotValue($g, 'data-vapor');
+            $unit = trim($g->getAttribute('data-unit'));
+            $valid = $plain && $numbers === 1 && $unit !== '' && mb_strlen($unit) <= 64
+                && $mixture > $vapor && $vapor > 0 && $axis->length === 1
+                && $xp->query('.//input[starts-with(@name,"qn") and @type="text"]', $axis->item(0))->length === 1
+                && plotValue($axis->item(0), 'data-min') !== null && plotValue($axis->item(0), 'data-min') >= 0
+                && preg_match('/^[0-6]$/D', $axis->item(0)->getAttribute('data-precision'));
             break;
         case 'pressure':
             $units = $labels('units');

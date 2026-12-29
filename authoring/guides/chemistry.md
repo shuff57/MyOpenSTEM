@@ -105,6 +105,103 @@ Drag, tap or focus the instrument and use the arrow keys. Page Up and Page Down 
 | `contact` | Use `data-areas="2\|6"` for two given areas in mm² at equal force. Submit the first pressure divided by the second as one numeric value, from 0 through 12, with the required `stem-entry` precision. |
 | `samples` | Wrap an editable `stem-scatter` with pressure on the vertical axis. Give `data-unit` for pressure and `data-volumes` in mL in the **same order as the answer fields**. For reciprocal volume this can reverse the source table. Use steps representable to two decimals. |
 
+### Balance a reaction and predict gas volumes
+
+For an unbalanced reaction, put the **Balance a reaction** model first. Close that div. Then put only the volume predictions in a separate `gas-volumes` model. Each piston edits one number. A student can revise a coefficient or one gas volume without changing another prediction. The example below supplies the balanced equation.
+
+```control gas-volumes
+$anstypes = array("number","number")
+$answer = array(5.60,2.80)
+$abstolerance = 0.005
+```
+
+```qtext gas-volumes
+<p>In the ideal gas model, 5.60 L of steam decomposes completely. All volumes refer to 450 K and 1 atm. Use 2 H₂O(g) → 2 H₂(g) + O₂(g). Give each product volume to two decimal places.</p>
+<div class="stem-chem" data-kind="gas-volumes" data-unit="L" data-labels="H₂O|H₂|O₂" data-initial="5.60" data-max="10" data-precision="2" data-conditions="450 K · 1 atm">
+  <p>Hydrogen formed (L) $answerbox[0]</p>
+  <p>Oxygen formed (L) $answerbox[1]</p>
+</div>
+```
+
+- Use one or two numeric predictions. If the prompt supplies a reference volume, put it in `data-initial` and put its name **first** in `data-labels`. Omit both the reference and its label when there is no given volume. Use distinct short labels separated by vertical bars. Include a unit and a positive maximum that covers all versions and the given volume.
+- For different conditions, use one printed pressure and temperature per cylinder in label order, such as `data-conditions="1.10 atm · 290 K|1.40 atm · 320 K"`. For shared conditions use one entry. Omit this attribute if the prompt supplies no readings. Volume ratios follow gas coefficients only at the same temperature and pressure for ideal gases. Keep liquids and solids in the equation and out of the gas cylinders.
+- Set `data-precision` to the number of decimal places, 0 through 6. An optional `stem-axis` for an exact field must start at zero, have the same maximum and precision, and use one unit in the last place as its step. For example, two places means 0.01.
+
+### Compare amounts and enter scientific notation
+
+For one or two positive measurements, supply a short label, unit and decimal precision per quantity. In ordinary mode, choose a common maximum. A zero is distinct from a blank. Students can use the original fields for fine adjustments.
+
+```control amounts
+$anstypes = array("number","number")
+$answer = array(0.1750,0.0875)
+$abstolerance = 0.00005
+```
+
+```qtext amounts
+<p>In 2 CO(g) + O₂(g) → 2 CO₂(g), 0.1750 mol of carbon dioxide forms. Find both amounts consumed, in mol to four decimal places.</p>
+<div class="stem-chem" data-kind="quantities" data-labels="CO used|O₂ used" data-units="mol|mol" data-precision="4|4" data-max="0.50">
+  <p>Carbon monoxide (mol) $answerbox[0]</p>
+  <p>Oxygen (mol) $answerbox[1]</p>
+</div>
+```
+
+For scientific notation, omit `data-max`. Each quantity needs its own coefficient followed by its signed integer exponent. The scale edits the coefficient from 1 up to the last step below 10. Set `data-precision` to the **decimal places of the coefficient**, one fewer than the number of significant figures. Exponents run from −99 through 99. Keep the stated unit, including any scale factor, in the prompt and the display.
+
+```control scientific
+$anstypes = array("number","number","number","number")
+$answer = array(2.400,-2,6.00,-1)
+$abstolerance = array(0.0005,0,0.005,0)
+$reqsigfigs[0] = "=4"
+$reqsigfigs[2] = "=3"
+```
+
+```qtext scientific
+<p>A sample contains 0.02400 mol of neon. Its molar volume is 25.0 L/mol. Use scientific notation. Enter a coefficient at least 1 and below 10, then an integer exponent.</p>
+<div class="stem-chem" data-kind="quantities" data-format="scientific" data-labels="Ne amount|Ne volume" data-units="mol|L" data-precision="3|2">
+  <p>Amount in mol, four significant figures $answerbox[0] × 10 to the power $answerbox[1]</p>
+  <p>Volume in L, three significant figures $answerbox[2] × 10 to the power $answerbox[3]</p>
+</div>
+```
+
+Test the largest coefficient, a negative exponent, a deliberate zero and an empty exponent. Display precision guides entry. Use `$reqsigfigs` on the coefficient to grade trailing zeros when the question explicitly requires them. Keep the exponent an integer.
+
+### Infer a formula from measured volumes
+
+Keep all three measurements fixed. Use labels and positive volumes in table order, with the same unit and conditions. List the two element symbols in **answer order**. Each counter records a positive whole number of atoms in one molecule, including 1. If students also write a formula or explain their reasoning, put their written field after the closing div. Leave it for teacher review.
+
+```control gas-formula
+$anstypes = array("number","number")
+$answer = array(1,3)
+$abstolerance = 0
+```
+
+```qtext gas-formula
+<p>A 4.0 L sample of a gas containing only nitrogen and hydrogen decomposes into 2.0 L of N₂ and 6.0 L of H₂. Assume ideal gases at the same temperature and pressure. How many atoms of each element are in one original molecule? Include 1.</p>
+<div class="stem-chem" data-kind="gas-formula" data-labels="Sample|N₂|H₂" data-volumes="4.0|2.0|6.0" data-unit="L" data-elements="N|H">
+  <p>N atoms $answerbox[0]</p>
+  <p>H atoms $answerbox[1]</p>
+</div>
+```
+
+### Collect gas over water
+
+Use absolute pressures measured at the collection temperature in one unit. Give the total mixture pressure and the water vapor pressure. The dial submits only the dry gas pressure. Its axis can start above zero. Choose a range that leaves room for plausible errors, including entering the total pressure. Leave any follow-up choice or explanation outside the model.
+
+```control gas-collection
+$anstypes = array("number")
+$answer = array(97.4)
+$abstolerance = 0.05
+```
+
+```qtext gas-collection
+<p>Argon collected over water has a total pressure of 99.7 kPa. The water vapor pressure is 2.3 kPa. Find the pressure of the dry argon to one decimal place.</p>
+<div class="stem-chem" data-kind="gas-collection" data-mixture="99.7" data-vapor="2.3" data-unit="kPa">
+  <div class="stem-axis" data-min="80" data-max="120" data-step="0.1" data-precision="1">
+    <p>Dry argon pressure (kPa) $answerbox[0]</p>
+  </div>
+</div>
+```
+
 ### Dissolving and cooling
 
 Choose **solubility** when the student predicts masses in grams. Keep the water mass fixed. The dots and diamonds illustrate dissolved and solid material. Students use the scale on the right or type an exact mass. Each box stays blank until the student acts on it.
@@ -207,5 +304,7 @@ $answer = array(2)
 ## App fields
 
 For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a single submitted value for each measurement. Label the units, precision, chemical species and order explicitly. Balance whole coefficients in formula order, including ones. Use distinct fields for bond order, neighbors, central lone pairs and domain count when requested. For gas questions keep each prediction independent, including separate coefficient and exponent fields when required. Check charges, atom counts, central atoms, reciprocal-volume ordering and absolute temperatures. Keep all keys and intermediate results out of the prompt. Use the supplied draft schema. The interactive drawings are added in the HTML question editor or the book authoring workflow.
+
+For gas stoichiometry, keep whole equation coefficients separate from the amounts and volume predictions. Print each gas's pressure and temperature. Use coefficient ratios for ideal gas volumes only under shared conditions. For scientific notation, request a normalized coefficient and signed exponent per quantity, preserving each unit and its own significant figures. For a molecular formula, give the measured volumes, request atom counts per molecule and leave any explanation for teacher review. For gas collected over water, print mixture and water vapor pressures in the same unit. The dry gas pressure is a separate prediction. Never fill one answer from another.
 
 For solubility, separate capacity, dissolved mass, remaining solid and crystals as requested. Keep stock, water, final and reagent volumes independent. For a buret, print the initial and final readings in trial order and ask for delivered mL to two decimal places. Ask for a mean separately. For an indicator end point, describe every observation and its persistence in time order. Give each moment a unique label and keep the written justification separate. Include only the stated givens.
