@@ -1,6 +1,6 @@
 # Maintaining the Studio figure library
 
-Studio builds a small local program from the [MIT-licensed verSHion figures crate](https://github.com/LeftHandDev57/verSHion/tree/1c97eb36f1176d09e9c546370ea98af8c670b54d/crates/figures). The same program supplies the picker images, control definitions, edited previews and saved diagrams. No model, credential, running verSHion app or bookSHelf checkout is needed.
+Studio builds a small local program from the [MIT-licensed verSHion figures crate](https://github.com/LeftHandDev57/verSHion/tree/aa2c97e3187cd13e8f5ec10f6b03ff1ab8185a2b/crates/figures). The same program supplies the picker images, control definitions, edited previews and saved diagrams. No model, credential, running verSHion app or bookSHelf checkout is needed.
 
 The [worksheet importer](../deploy/nas/prepare-vershion.sh) still uses the older document engine at `62265c89be5876162f9a3f2b6428035ca9e2375a` and its existing patches. See the [two NAS mounts](../deploy/nas/README.md#assignment-studio-runtime). Keep their checkouts and output directories separate.
 
@@ -21,11 +21,11 @@ The fast check verifies the pin, adapter, patches, generator, ordered editable r
 
 Use a trusted Linux x86-64 glibc build machine with Python 3.12 or newer, Git, binutils including `readelf`, and a private, dedicated cache outside any web root. The current target is `x86_64-unknown-linux-gnu` with glibc at most 2.36. Use Rust 1.101.0 (4fe83d837) and Cargo 1.101.0 (6b5fa4792) with a linker and native build tools. A local rootless Podman image containing that toolchain can supply the build tools. Add `--image LOCAL_IMAGE` to every command that invokes Cargo. The image must already exist. The build mounts only its temporary source archive, private Cargo home and target directory. It uses a single build job. Use separate caches for concurrent builds.
 
-Set `source_dir` to a trusted local checkout at the [full revision](../deploy/nas/figures/revision), currently `1c97eb36f1176d09e9c546370ea98af8c670b54d`. Set `package` to a **new** directory under an existing private parent. Commands accept `--cache PATH` to override `~/.cache/studio-figures`. Cargo configuration can silently change the compiler. Native builds reject `.cargo/config` and `.cargo/config.toml` in or above the staged workspace, including the cache and its parents. Use a different private cache or a clean build image if your home directory has such a file. Leave the dedicated Cargo home at `CACHE/cargo` free of configuration overrides in either mode.
+Set `source_dir` to a trusted local checkout at the [full revision](../deploy/nas/figures/revision), currently `aa2c97e3187cd13e8f5ec10f6b03ff1ab8185a2b`. Set `package` to a **new** directory under an existing private parent. Commands accept `--cache PATH` to override `~/.cache/studio-figures`. Cargo configuration can silently change the compiler. Native builds reject `.cargo/config` and `.cargo/config.toml` in or above the staged workspace, including the cache and its parents. Use a different private cache or a clean build image if your home directory has such a file. Leave the dedicated Cargo home at `CACHE/cargo` free of configuration overrides in either mode.
 
 ```sh
 source_dir=/path/to/verSHion
-package=/path/to/packages/figures-1c97eb36
+package=/path/to/packages/figures-aa2c97e3
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$(cat deploy/nas/figures/revision)"
 python3 -B util/studio_figures.py fetch --source "$source_dir"
 python3 -B util/studio_figures.py build --source "$source_dir" --runtime "$package"
@@ -67,19 +67,19 @@ The `figureImages` map takes a generator slug to a `vs-<PNG SHA256>` image ID. A
 
 ## What matches at this pin
 
-The preceding Studio catalog had 221 editable IDs. This update adds `doppler-effect` from the merged main revision and removes none. All 221 earlier titles, subject filters, descriptions, parameter names, order and 4,943 effective opening controls are preserved. All existing parameter rows gain typed metadata. Of their stored defaults, 69 in 46 figures now carry the opening values previously filled in by JavaScript. Of the 221 prior picker PNGs, 59 match byte for byte and 162 have different pixels. All have the same dimensions. The original files stay byte-identical at their old URLs.
+The coordinate grid now supports independent horizontal and vertical tick marks. Turn on `x_tick_marks` or `y_tick_marks` to mark an axis even when gridlines and numbers are hidden. Both default to off. The 222 existing figures retain their previous 4,950 settings. All 222 opening PNGs and 182 student PNGs match the preceding Studio revision (`1c97eb36`) byte for byte.
 
 | Comparison | Result |
 | --- | --- |
 | Registry IDs and order | 222 of 222 |
-| Upstream v2 fields, including opening values, options, bounds and hints | 4,939 of 4,939 |
-| Additional compatible Studio settings | 11, for 4,950 total |
+| Upstream v2 fields, including opening values, options, bounds and hints | 4,941 of 4,941 |
+| Additional compatible Studio settings | 11, for 4,952 total |
 | Opening PNGs reproduced from omitted and fully explicit controls | 222 of 222 |
 | Browser student edits reproduced against the native student render at opening | 182 of 182 |
-| Unmodified upstream census versus Studio SVG bytes | 10,370 of 10,396 equal, 7 extra local cases, none missing |
+| Unmodified upstream census versus Studio SVG bytes | 10,372 of 10,398 equal, 7 extra local cases, none missing |
 | Additional student SVGs against pristine upstream | 181 of 182 equal |
 
-The 27 differences across 10,578 shared SVG cases comprise 25 neutral periodic-table captions, one ammonia spatial model and one burette. The periodic table accounts for both the opening and student drawing differences. The census covers upstream examples, setups and control probes. It does not establish correctness for every combination of teacher input.
+The 27 differences across 10,580 shared SVG cases comprise 25 neutral periodic-table captions, one ammonia spatial model and one burette. The periodic table accounts for both the opening and student drawing differences. The census covers upstream examples, setups and control probes. It does not establish correctness for every combination of teacher input.
 
 ### Studio adaptations and limits
 
@@ -119,6 +119,6 @@ python3 -B tests/stemstudio_figure_roundtrip.py --output /path/to/new-private-ou
 
 Run the PHP tests only in a disposable application with the matching read-only figures mount, PHP GD, PDO SQLite, mbstring, `timeout`, `prlimit` and temporary writable `assessment/qimages`. The browser tests need Python Playwright and Chromium. The activity and location editors use a local API fixture. Set `PHP_BIN` to a PHP executable or wrapper for their template. Use the same catalog in the PHP and browser test directories.
 
-The last command accepts a container command after `--`. It intercepts requests locally and uses the real renderer, the revision-checked update and reload of a synthetic SQLite draft, student HTML and worksheet conversion. It writes nine numbered PNGs for blind review. It also exercises bare IDs, legacy titration guides, unsupported settings and invalid results. It does not test database creation or make provider calls.
+The last command accepts a container command after `--`. It intercepts requests locally and uses the real renderer, the revision-checked update and reload of a synthetic SQLite draft, student HTML and worksheet conversion. It writes ten numbered PNGs for blind review. The last one checks independent axis ticks without gridlines or numbers. When edits hide labels or guides, the test checks that the old description remains a teacher hint and that only the new description reaches students. It also exercises bare IDs, legacy titration guides, unsupported settings and invalid results. It does not test database creation or make provider calls.
 
 For authenticated checks, set `STUDIO_TEST_TEACHER` and `STUDIO_TEST_PASSWORD` for a synthetic teacher in a disposable local installation with no configured providers. Use its numeric course and assessment IDs. Run `python3 -B tests/stemstudio_figure_endpoint.py --port PORT --course COURSE --assessment ASSESSMENT` against the loopback service. Repeat with `--no-figures` in a disposable instance without a package, and with the manifest and executable deliberately mismatched. Keep the original package intact. Confirm stored images, links and grading positions still refer to the same artwork after upgrading a populated fixture.
