@@ -246,28 +246,69 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
 }
 
 // This teacher-only rehearsal never submits an answer or writes to a draft.
+// Load only the same local initializers the assessment engine uses. Never
+// execute scripts from rendered question HTML or imported activity files.
+const activityScripts = new Map();
+function activityScript(file, name) {
+    if (typeof window[name] === 'function') return Promise.resolve(window[name]);
+    if (!activityScripts.has(file)) {
+        const pending = new Promise((resolve,reject) => {
+            const script = document.createElement('script');
+            script.src = new URL('../assessment/libs/' + file, document.baseURI);
+            script.onload = () => typeof window[name] === 'function' ? resolve(window[name]) : reject();
+            script.onerror = reject;
+            document.head.append(script);
+        });
+        activityScripts.set(file,pending);
+        pending.catch(() => activityScripts.delete(file));
+    }
+    return activityScripts.get(file);
+}
+
 let plantAssets;
 function loadPlant() {
     if (!plantAssets) {
         const folder = new URL('../assessment/libs/plantcell/', document.baseURI);
         plantAssets = Promise.all([
-            new Promise((resolve,reject)=>{
-                if (typeof window.plantcellModel === 'function') return resolve();
-                const script = document.createElement('script');
-                script.src = new URL('model.js?v=1',folder);
-                script.onload = resolve;
-                script.onerror = reject;
-                document.head.append(script);
-            }),
+            activityScript('plantcell/model.js?v=1','plantcellModel'),
             fetch(new URL('parts.json',folder)).then(r=>r.json())
         ]).then(([,data])=>{
             // The student renderer uses positional IDs so answer names never enter graded markup.
             const ids = new Map(data.map((p,i)=>['p'+(i+1),p.id]));
-            const mount = window.plantcellModel(data.map((p,i)=>({...p,id:'p'+(i+1)})));
-            return {mount, ids};
+            const parts = data.map((p,i)=>({...p,id:'p'+(i+1)}));
+            const mount = window.plantcellModel(parts);
+            return {mount, ids, parts};
         }).catch(err=>{plantAssets=null; throw err;});
     }
     return plantAssets;
+}
+
+// The HTML sanitizer removes generated IDs. Give this rendering its own
+// IDs rather than binding to another preview's answer field on the page.
+let previewNumber = 0;
+export async function startActivityPreview(rendered, {type, slider, count}) {
+    const answer = rendered.querySelector('input[name="qn0"]');
+    const id = 'studio_activity_' + (++previewNumber);
+    let host, start;
+    if (type === 'figuretarget') {
+        host = rendered.querySelector('.question > div > img')?.parentElement;
+        await import('../assessment/libs/figuretarget.js?v=1');
+        start = () => window.figuretargetStart(id,id);
+    } else if (type === 'figureviews') {
+        host = rendered.querySelector('.fv-root');
+        const views = await activityScript('figureviews.js?v=1','figureviewsStart');
+        start = () => views({id,qn:id,slider});
+    } else if (type === 'plantcell') {
+        host = rendered.querySelector('.question > div > div > ul')?.parentElement;
+        const [{parts}, plant] = await Promise.all([loadPlant(), activityScript('plantcell/answer.js?v=1','plantcellStart')]);
+        start = () => plant({id,qn:id,count,saved:[],parts:parts.map(({name,description,...part}) => part)});
+    }
+    if (!rendered.isConnected) return;
+    if (!host || !answer) throw new Error('Activity preview unavailable.');
+    host.id = id;
+    answer.id = 'qn' + id;
+    start();
+    if (!host.dataset.ready) throw new Error('Activity preview unavailable.');
 }
 
 async function tryActivity(item, node, button) {

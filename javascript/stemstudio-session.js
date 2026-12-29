@@ -1,4 +1,5 @@
 import {zoomControl} from './stemstudio-figure-preview.js?v=2';
+import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=5';
 
 // Only the server stores a durable copy. Keep undo history private to this tab.
 export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {
@@ -155,6 +156,20 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                 }
                 else {
                     renderEngineCheck(content,check,{student:true,index:active});
+                    if (isActivity(item)) {
+                        try {
+                            await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length});
+                        } catch {
+                            if (ticket!==request) return;
+                            const where = item.type==='figuretarget' ? 'Edit target areas, then Try as student' : 'Try as student';
+                            const notice = node('p','Static preview. To practice this draft, return to the editor and choose '+where+'. ',content);
+                            const link = byId('finish').querySelector('a').cloneNode();
+                            link.textContent='Preview the current assignment ↗';
+                            notice.append(link);
+                            content.prepend(notice);
+                        }
+                        return;
+                    }
                     const picture=item.diagram && content.querySelector('img[alt]');
                     if (picture?.alt) {
                         // Only scale plain images. Interactive overlays position
@@ -174,7 +189,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                         // teacher's text check available outside the question.
                         const info=node('details',null,content);
                         info.className='studio-image-description';
-                        node('summary','Image description for screen readers',info);
+                        node('summary','Image description',info);
                         node('p',picture.alt,info);
                     }
                 }

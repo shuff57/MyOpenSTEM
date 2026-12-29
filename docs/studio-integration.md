@@ -31,6 +31,8 @@ php tests/stemstudio_figure_render.php
 python3 -B tests/stemworksheet_browser.py
 python3 -B tests/stemstudio_editing.py
 python3 -B tests/stemstudio_draft_integrity.py
+python3 -B tests/stemstudio_activity_preview.py
+python3 -B tests/figureviews_browser.py
 python3 -B tests/stemstudio_figure_roundtrip.py --output "$PRIVATE/figures" -- php tests/stemstudio_figure_bridge.php
 python3 -B tests/stemstudio_integration.py "$STUDIO_ORIGIN" "$PRIVATE/worksheet"
 pdfinfo "$PRIVATE/worksheet/student.pdf"
@@ -39,6 +41,7 @@ pdftotext -layout "$PRIVATE/worksheet/student.pdf" "$PRIVATE/worksheet/student.t
 
 ## Inspect the result
 
+- Use **Preview as student** on a location, comparison or plant cell activity. Check keyboard selection, clearing the response and returning to the draft. Preview responses are temporary. If the local activity script cannot load, Studio labels the preview as static and points to the practice controls. The assignment link opens the assigned version. Include `assessment/libs/figureviews.js` with its PHP library when updating the app.
 - From the assignment menu, open **Assignment studio**. Edit a figure in **Build assignment**. Compare the proposal with the current picture, apply it, and update **Image description for students**. A color change can also make the old description inaccurate. Check the prompt and grading settings yourself. Studio does not infer new answers from artwork.
 - In **Worksheet**, compare the source, selected rows, order, versions, response space and point totals. A missing image or unsupported interaction needs a paper replacement or an explicit exclusion. Check each version in the preview. Use **Edit figure** on one version, check its description and key, then confirm the other version and saved draft are unchanged. Try **Cancel** and **Undo**.
 - Review descriptions from a learner's perspective. Include labels and spatial information without interpreting a graph or identifying the answer. The test uses measured positions to check description fidelity across formats. Exact coordinates can turn estimation into a different task. Have an instructor review the equivalent activity before using a measurement item with learners.

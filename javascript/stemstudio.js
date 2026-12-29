@@ -2,10 +2,10 @@
 
 import {worksheetStudio} from './stemworksheet.js?v=9';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
+import {activityTools,isActivity} from './stemstudio-activities.js?v=5';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=9';
+import {draftSession} from './stemstudio-session.js?v=10';
 import {draftRecovery} from './stemstudio-recovery.js?v=5';
 import {builder} from './stemstudio-builder.js?v=49';
 import {draftChecks} from './stemstudio-checks.js?v=2';
