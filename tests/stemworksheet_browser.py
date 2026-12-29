@@ -124,6 +124,8 @@ def assert_exchange(page):
         notes = ' '.join(result['notes'])
         assert 'Question 5 has underlined' in notes and 'Question 7 uses line breaks' in notes
         assert 'before its choices' in notes
+        assert 'matching directions' in notes and 'answer order' in notes
+        assert 'Question 2 uses line breaks' not in notes
         if sheet.get('label'):
             assert 'only version B' in notes and 'Question 6 has a choice' in notes
         opened = project(payload)
@@ -161,6 +163,19 @@ def assert_exchange(page):
     partial = exchange(page, project(partial)['vershion'])
     assert partial['file']['questionBanks'][0]['record']['bank']['questions'][0]['type'] == 'short-answer'
     assert 'could not be paired' in ' '.join(partial['notes'])
+    for body, warning in [('<pre>A || B\nB || C</pre>', 'adjacent lines'),
+                          ('<ol><li>X|Y</li><li>A|B</li></ol>', 'adjacent lines'),
+                          ('\\[x %A\ny\\]', 'TeX comment')]:
+        assert warning in exchange(page, project(worksheet({'html': body}))['vershion'])['error']
+    rich = worksheet({'html': r'<ol><li>AA<ol type="a"><li>\(|x|\)</li><li>\(|y|\)</li></ol></li></ol>'
+                      '<p>\\[x+\ny\\]</p>'
+                      '<table><tr><td><div>AA</div><div>BB</div></td><td>CC</td></tr></table>'})
+    rich = exchange(page, project(rich)['vershion'])
+    assert 'uses line breaks' in ' '.join(rich['notes'])
+    blocks = rich['file']['questionBanks'][0]['record']['bank']['questions'][0]['stem']['content']
+    assert blocks[0]['content'][0]['content'][1]['type'] == 'ordered-list'
+    assert blocks[1]['content'][0]['source'] == 'x+ y'
+    assert '|' not in json.dumps(blocks)
 
 
 def assert_pins(page):

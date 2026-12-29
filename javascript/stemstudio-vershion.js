@@ -1,4 +1,4 @@
-import {answerDocument, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=2';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=3';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
@@ -130,7 +130,11 @@ function answerRecord(fragment, key, id, write, notes, where, part = false) {
 
 // The package reader keeps one picture per stem or answer and no pictures
 // inside part stems. A failed handoff must never turn into a missing figure.
-function checkImages(record, index, part = false) {
+function checkTransfer(record, index, part = false) {
+    const where = 'Question ' + (index + 1);
+    checkPipeRows([record.stem], where);
+    if (record.choices) checkPipeRows(record.choices.map(c => c.content), where);
+    if (record.prompts) checkPipeRows([...record.prompts, ...record.wordBank].map(c => c.content), where);
     function count(node) {
         if (node.type === 'block-image' || node.type === 'inline-image') return 1;
         return (node.content || []).reduce((n, child) => n + count(child), 0);
@@ -138,7 +142,7 @@ function checkImages(record, index, part = false) {
     if (count(record.stem) > (part ? 0 : 1) || record.choices?.some(choice => count(choice.content) > (part ? 0 : 1))) {
         throw new Error('Question ' + (index + 1) + ' has pictures verSHion cannot keep together. Use the editable worksheet, or keep one picture per main prompt and choice.');
     }
-    record.parts?.forEach(p => checkImages(p, index, true));
+    record.parts?.forEach(p => checkTransfer(p, index, true));
 }
 
 export async function vershionPackage(sheet, partLabel = 'Part %d') {
@@ -202,7 +206,10 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
             delete question.suggestedAnswer;
         }
         if (!item.points) notes.add(where + ' is ungraded. Check its point value in verSHion.');
-        checkImages(question, index);
+        if (question.type === 'matching') {
+            notes.add('Older verSHion releases omit matching directions and put the choices in answer order. Print from Studio unless your verSHion build supports MyOpenSTEM worksheet layout.');
+        }
+        checkTransfer(question, index);
         return {...question, points: item.points};
     });
     if (sheet.questions.some(item => item.lines || item.pageBreak)) {

@@ -20,30 +20,64 @@ export function fragmentOf(html) {
     return template.content;
 }
 
-function tokens(value, marks = [], keepWhitespace = false) {
+function equation(source, where) {
+    if (source.includes('\n') && /(?:^|[^\\])(?:\\\\)*%/.test(source)) {
+        throw new Error(where + ' has a multiline equation with a TeX comment. Remove the comment for verSHion.');
+    }
+    if (source.includes('|') && /\\(?:begin|verb|text|operatorname)\b/.test(source)) {
+        throw new Error(where + ' has a vertical bar inside a TeX command. Write it with a bar command or keep the editable worksheet.');
+    }
+    // The desktop reader splits adjacent pipe rows into a table before it
+    // recognizes math. Its typesetter understands the TeX bar commands.
+    return source.replace(/\s*\r?\n\s*/gu, ' ').replace(/\\\||\|\||\|/g, (bar, offset, value) =>
+        (bar === '|' ? '\\vert' : '\\Vert') + (/[A-Za-z]/.test(value[offset + bar.length] || '') ? '{}' : ''));
+}
+
+function tokens(value, marks = [], keepWhitespace = false, where = 'An answer') {
     if (marks.includes('inline-code')) return [text(value, marks)];
     return value.split(/(\\\(.+?\\\)|\\\[.+?\\\])/su).filter(Boolean).map(token => {
-        if (token.startsWith('\\(') && token.endsWith('\\)')) return {type: 'inline-math', source: token.slice(2, -2)};
-        if (token.startsWith('\\[') && token.endsWith('\\]')) return {type: 'display-math', source: token.slice(2, -2)};
+        if (token.startsWith('\\(') && token.endsWith('\\)')) return {type: 'inline-math', source: equation(token.slice(2, -2), where)};
+        if (token.startsWith('\\[') && token.endsWith('\\]')) return {type: 'display-math', source: equation(token.slice(2, -2), where)};
         return text(keepWhitespace ? token : token.replace(/\s+/gu, ' '), marks);
     });
 }
 
 export function answerDocument(value) {
-    return {type: 'document', content: value ? value.split(/\r?\n/).map(line => paragraph(tokens(line, [], true))) : []};
+    const content = value ? [paragraph([])] : [];
+    for (const token of tokens(value, [], true)) {
+        if (token.type !== 'text') content.at(-1).content.push(token);
+        else token.text.split(/\r?\n/).forEach((line, i) => {
+            if (i) content.push(paragraph([]));
+            if (line) content.at(-1).content.push({...token, text: line});
+        });
+    }
+    return {type: 'document', content};
 }
 
 // verSHion flattens tables to pipe-delimited rows, replacing pipes in cell
 // content with slashes. Its equation parser accepts the TeX bar commands.
 function protectTable(node, where) {
-    if (node.text?.includes('|') || node.source?.includes('|') && /\\(?:begin|verb|text|operatorname)\b/.test(node.source)) {
+    if (node.text?.includes('|')) {
         throw new Error(where + ' has a vertical bar in a table that verSHion would change. Use the editable worksheet or move it outside the table.');
     }
-    if (node.source?.includes('|')) {
-        node.source = node.source.replace(/\\\||\|\||\|/g, (bar, offset, source) =>
-            (bar === '|' ? '\\vert' : '\\Vert') + (/[A-Za-z]/.test(source[offset + bar.length] || '') ? '{}' : ''));
-    }
     for (const child of node.content || []) protectTable(child, where);
+}
+
+// Keep literal source code intact. Adjacent lines of code or options with
+// bars can be interpreted as a table, including inside a multipart question.
+export function checkPipeRows(documents, where) {
+    function lines(node) {
+        if (node.type === 'table') return '';
+        if (node.type === 'hard-break') return '\n';
+        if (node.type === 'text') return node.text;
+        const join = ['document', 'panel', 'blockquote'].includes(node.type) ? '\n\n' :
+            ['bullet-list', 'ordered-list'].includes(node.type) ? '\n' : '';
+        return (node.content || []).map(lines).join(join);
+    }
+    const rows = documents.map(lines).join('\n').split('\n');
+    if (rows.some((s, i) => i > 0 && s.includes('|') && rows[i - 1].includes('|'))) {
+        throw new Error(where + ' has adjacent lines with vertical bars. verSHion may turn them into a table. Keep the editable worksheet or separate those lines.');
+    }
 }
 
 function listLabel(index, kind) {
@@ -72,6 +106,16 @@ function imageNode(node, media, figures) {
 }
 
 export function parrotWriter(figures, media, notes, where) {
+    const flattened = entry => {
+        const parts = entry.content.filter(n => n.type !== 'ordered-list' && n.type !== 'bullet-list');
+        if (parts.some(n => n.content?.some(child => n.type === 'code-block' && child.type === 'hard-break' ||
+            child.marks?.includes('inline-code') && child.text.includes('\n')))) {
+            throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');
+        }
+        if (parts.length > 1 || parts.some(n => n.content?.some(child => child.type === 'hard-break'))) {
+            notes.add(where + ' uses line breaks in cells or lists. verSHion joins those lines.');
+        }
+    };
     function blocks(element) {
         const content = [];
         let line = [];
@@ -88,7 +132,7 @@ export function parrotWriter(figures, media, notes, where) {
         };
         function visit(node, marks = []) {
             if (node.nodeType === Node.TEXT_NODE) {
-                line.push(...tokens(node.data, marks));
+                line.push(...tokens(node.data, marks, false, where));
                 return;
             }
             const tag = node.tagName;
@@ -113,9 +157,6 @@ export function parrotWriter(figures, media, notes, where) {
                 if (node.querySelector('img, table')) throw new Error('Move pictures or tables outside the code block for verSHion.');
                 const code = node.cloneNode(true);
                 for (const br of code.querySelectorAll('br')) br.replaceWith('\n');
-                if (node.closest('td, th, li') && code.textContent.includes('\n')) {
-                    throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');
-                }
                 const lines = code.textContent.split('\n').flatMap((s, i) =>
                     [...(i ? [{type: 'hard-break'}] : []), text(s, ['inline-code'])]);
                 content.push({type: 'code-block', content: lines});
@@ -135,6 +176,7 @@ export function parrotWriter(figures, media, notes, where) {
                     return {type: 'table-row', header: cells.every(cell => cell.header), content: cells};
                 });
                 const table = {type: 'table', content: rows};
+                rows.forEach(row => row.content.forEach(flattened));
                 protectTable(table, where);
                 content.push(table);
                 return;
@@ -145,7 +187,8 @@ export function parrotWriter(figures, media, notes, where) {
                     content: Array.from(node.children, li => ({type: 'list-item', content: blocks(li)}))};
                 if (tag === 'OL' && node.type) list.listType = node.type;
                 if (node.start > 1) list.start = node.start;
-                if (/^[aAiI]$/.test(list.listType || '')) {
+                const nested = node.parentElement?.closest('li');
+                if (!nested && /^[aAiI]$/.test(list.listType || '')) {
                     if (list.content.every(li => li.content.length === 1 && li.content[0].type === 'paragraph')) {
                         // The desktop parser numbers every ordered list. Put
                         // custom labels in visible text and restore on reopen.
@@ -158,6 +201,14 @@ export function parrotWriter(figures, media, notes, where) {
                     }
                     notes.add(where + ' has a complex lettered list. Check its numbering in verSHion.');
                 }
+                if (nested && tag === 'OL') {
+                    let depth = 0;
+                    for (let li = nested; li; li = li.parentElement?.closest('li')) depth++;
+                    if ((list.listType || '1') !== ['1', 'a', 'i'][depth % 3]) {
+                        notes.add(where + ' has a nested list. Check its numbering in verSHion.');
+                    }
+                }
+                list.content.forEach(flattened);
                 content.push(list);
                 return;
             }
@@ -177,10 +228,5 @@ export function parrotWriter(figures, media, notes, where) {
         flush();
         return content;
     }
-    return element => {
-        if (element.querySelector('td br, th br, li br, td p + p, th p + p, li p + p')) {
-            notes.add(where + ' uses line breaks in cells or lists. verSHion joins those lines.');
-        }
-        return {type: 'document', content: blocks(element)};
-    };
+    return element => ({type: 'document', content: blocks(element)});
 }

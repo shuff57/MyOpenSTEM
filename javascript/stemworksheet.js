@@ -48,6 +48,10 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     directions.parentElement.after(richDirections);
     list.after(closing);
     const previewState = byId('preview-state');
+    const matchingNotice = node('p', 'Older verSHion releases can omit matching directions and put choices in answer order. Print from Studio unless verSHion supports MyOpenSTEM worksheet layout.');
+    matchingNotice.className = 'ws-warning';
+    matchingNotice.id = 'studio-matching-notice';
+    byId('vershion').parentElement.before(matchingNotice);
     const action = (label, fn) => run(label, fn);
     const dirty = () => sheet && last !== saved;
     const remember = () => {
@@ -123,6 +127,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         clearTimeout(timer);
         if (!sheet || panel.hidden) return;
         const selected = sheet.questions.filter(q => q.include);
+        matchingNotice.hidden = !selected.some(item => /\bmatchans\b/.test(formOf(item, version).html));
+        if (matchingNotice.hidden) byId('vershion').removeAttribute('aria-describedby');
+        else byId('vershion').setAttribute('aria-describedby', matchingNotice.id);
         const problems = selected.filter(q => [q, ...(q.versions || [])].some(needsPaper));
         const instructions = blockedText(sheet.directionsHtml) || blockedText(sheet.endingHtml);
         const issue = byId('sheet-issues');
@@ -446,7 +453,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=5');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=6');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');
