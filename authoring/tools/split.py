@@ -525,9 +525,9 @@ def page_items(main, row, index):
             titles = [k for k in n.walk() if k.has('example-title') or k.has('try-it-now-title')]
             title = line(text(titles[0])) if len(titles) == 1 else ''
             m = re.match(rf'(Example|Try It Now)\s+({SECTION})\.(\d+)\b(?!\.\d)', title, re.I)
-            if separate and (n.tag != 'section' or n.has('example') or not m or m[1].lower() != 'try it now'
-                             or not titles[0].has('try-it-now-title') or titles[0].parent is not n or
-                             titles[0].tag != 'h3'):
+            if separate and (n.tag != 'section' or not m or m[1].lower() != 'try it now'
+                             or not titles[0].has('try-it-now-title') or titles[0].parent is not n
+                             or titles[0].has('example-title') != n.has('example') or titles[0].tag != 'h3'):
                 records.append(ambiguous(row, n, 'tin', 'missing or inconsistent Try It Now heading'))
                 continue
             if m and m[2] == section:

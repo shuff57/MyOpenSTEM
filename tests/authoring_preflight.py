@@ -227,6 +227,27 @@ class TextGateTest(GateFixture):
                     self.prepare()
         self.assertFalse((self.root / 'banks').exists())
 
+    def test_old_dual_and_separate_try_it_now_layouts_are_byte_compatible(self):
+        path = self.semantic_fixture()
+        source = path.read_text()
+        native = self.selected('10.1:tins')
+        dual = source.replace('<section class="try-it-now">', '<section class="example try-it-now" id="work-2">', 1)
+        dual = dual.replace('class="try-it-now-title"', 'class="example-title try-it-now-title"', 1)
+        legacy = dual.replace('class="example try-it-now"', 'class="example"', 1).replace(
+            'class="example-title try-it-now-title"', 'class="example-title"', 1)
+        for markup in (dual, legacy):
+            path.write_text(markup)
+            self.pin()
+            actual = self.selected('10.1:tins')
+            for name in ['manifest.tsv', 'concepts/10.1.md', *('items/' + ident + '.md' for ident in brief.manifest(native))]:
+                self.assertEqual((native / name).read_bytes(), (actual / name).read_bytes())
+        for markup in (dual.replace('Try It Now 10.1.2', 'Example 10.1.2'),
+                       dual.replace('class="example-title try-it-now-title"', 'class="example-title"')):
+            path.write_text(markup)
+            self.pin()
+            with self.assertRaisesRegex(ValueError, 'inconsistent Try It Now'):
+                self.selected('10.1:tins')
+
     def test_review_answer_table_cannot_supply_a_prompt_or_a_concept(self):
         row = self.add_review()
         path = Path(row['page'])
