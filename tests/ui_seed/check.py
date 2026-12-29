@@ -258,6 +258,20 @@ def check_student_keeps_course_map(browser):
     context.close()
 
 
+def check_report_dialog_leaves_page_forms_alone(browser):
+    """"Report an issue" keeps its own form on every page, so a page's Submit is not blocked and a report can be sent."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    for path in ("/admin/importitems2.php?cid=1", "/course/chgforums.php?cid=1", "/course/chgoffline.php?cid=1",
+                 "/course/report-recentchg.php?cid=1", "/course/course.php?cid=1"):
+        go(page, path)
+        assert page.evaluate("""() => { const field = document.querySelector('#stem-issue-title');
+            return !!field && !!field.form && document.querySelector('#stem-issue-dialog').contains(field.form); }"""), path
+    go(page, "/admin/importitems2.php?cid=1")
+    with page.expect_navigation(timeout=10000):
+        page.get_by_role("button", name="Submit", exact=True).click()
+    context.close()
+
+
 def check_menu_stays_for_a_dialog(browser):
     """Closing "Report an issue" returns to the link it was opened from."""
     context, page = open_page(browser, "phone", "jprice")
