@@ -263,8 +263,10 @@ class SafetyTests(unittest.TestCase):
     def test_still_descriptions_retain_source_without_playback_instructions(self):
         pulse = tag(SVG.replace("Lemon &amp; lime", "Pulse width is 4 ms."))
         self.assertEqual(illustration(pulse).label, "Pulse width is 4 ms.")
-        ring = tag(SVG.replace("Lemon &amp; lime", "Two rings. The ring pulses."))
-        self.assertEqual(illustration(ring).label, "Two rings.")
+        for action in ("pulses", "flashes", "moves", "appears"):
+            ring = tag(SVG.replace("Lemon &amp; lime", f"Two rings. The ring {action}."))
+            with self.subTest(action=action):
+                self.assertEqual(illustration(ring).label, "Two rings.")
         color = "Two rings. The outer ring appears blue."
         self.assertEqual(illustration(tag(SVG.replace("Lemon &amp; lime", color))).label, color)
         visible = '<text>Length</text><text>Width</text>' + '<text>42</text>' * 4
