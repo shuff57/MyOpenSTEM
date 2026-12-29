@@ -413,6 +413,8 @@
     max-width: none;
     max-height: none;
 }
+/* Keep the focus ring inside the scrollable preview on narrow phones. */
+#studio-live .studio-enlarged:focus-visible { outline-offset: -3px; }
 #studio-live .studio-pan-help { display: none; }
 #studio-live .studio-enlarged ~ .studio-pan-help {
     display: inline-block;

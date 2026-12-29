@@ -1,6 +1,6 @@
 import {renderPages} from './stemworksheet-pages.js?v=2';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=4';
-import {checkWorksheetFigures, figureActions, WorksheetFigureWarning} from './stemworksheet-figures.js?v=1';
+import {checkWorksheetFigures, figureActions, WorksheetFigureWarning} from './stemworksheet-figures.js?v=2';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',

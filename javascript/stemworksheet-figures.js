@@ -87,7 +87,7 @@ export function figureActions({root, tools, node, field, button, run, parent, da
         header.className = 'studio-section-heading';
         node('h2', title, header);
         button('Cancel', header, () => dialog.close());
-        const info = node('p', 'Changes affect this worksheet version only. Check the prompt and teacher key after editing.', dialog);
+        const info = node('p', 'Changes affect this worksheet version only. Check the image description, prompt and teacher key after editing.', dialog);
         const status = node('p', '', dialog);
         status.setAttribute('role', 'status');
         const showError = error => {
@@ -112,7 +112,7 @@ export function figureActions({root, tools, node, field, button, run, parent, da
             const applied = await update({html: serialize(pending), ...changes}, dialog);
             if (!applied) return 'The figure was kept.';
             dialog.close();
-            return 'Worksheet figure updated. Check the printed result and teacher key.';
+            return 'Worksheet figure updated. Check the image description, printed result and teacher key.';
         };
         try {
             if (positions) {
