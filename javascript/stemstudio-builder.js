@@ -920,7 +920,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             review();
             reminder.hidden=false;
             description.setAttribute?.('aria-describedby',reminder.id);
-            reminder.textContent='Image changed. Check the description and visible labels for outdated details or answers.';
+            reminder.textContent='Image changed. Describe the labels, scale and positions students need. Check that the picture and description still match and neither gives away an answer.';
         };
         const details=node('details',null,panel);
         details.hidden=true;

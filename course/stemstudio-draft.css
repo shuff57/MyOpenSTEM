@@ -384,10 +384,15 @@
     margin-inline: auto;
     margin-bottom: .25rem;
 }
+#studio-live .studio-figure-window.studio-enlarged img.studio-preview-image {
+    width: max(200%, 840px) !important;
+    max-width: none;
+    max-height: none;
+}
 /* Spend the renderer's two spacer lines on the thumbnail in the narrow
    outline. Keep the full student rendering and interactive overlays intact. */
-#studio-outline .question > div:has(> .studio-preview-image) + br:has(+ br),
-#studio-outline .question > div:has(> .studio-preview-image) + br + br { display: none; }
+#studio-outline .question > div:has(.studio-preview-image) + br:has(+ br),
+#studio-outline .question > div:has(.studio-preview-image) + br + br { display: none; }
 #studio-draft #studio-outline .studio-question-preview .question { min-height: 0; }
 #studio-draft-actions #studio-check-note { overflow-wrap: anywhere; }
 

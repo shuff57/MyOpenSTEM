@@ -5,9 +5,9 @@ import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=5';
+import {draftSession} from './stemstudio-session.js?v=6';
 import {draftRecovery} from './stemstudio-recovery.js?v=3';
-import {builder} from './stemstudio-builder.js?v=46';
+import {builder} from './stemstudio-builder.js?v=47';
 import {draftChecks} from './stemstudio-checks.js?v=2';
 import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
@@ -43,7 +43,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     }});
     const editor = builder({root, byId, navigation, node, field, button, state, run, api, message, invalidateDraft, renderDraft:editAt, cropSources, importMeter:()=>counter});
     const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
-    const session=draftSession({state,navigation,cropSources,byId,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,
+    const session=draftSession({state,navigation,cropSources,byId,node,button,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,
         onSaveIssue:error=>{
             reportSaveIssue(error);
             if (error) checked.clear();

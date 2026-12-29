@@ -1,5 +1,7 @@
+import {zoomControl} from './stemstudio-figure-preview.js?v=2';
+
 // Only the server stores a durable copy. Keep undo history private to this tab.
-export function draftSession({state, cropSources, byId, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {
+export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {
     const undo=[], redo=[];
     const status=byId('sync');
     let current, saved, timer, pending, lastInput, lastTime, previewTimer, request=0;
@@ -132,7 +134,13 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
                     if (picture?.alt) {
                         // Only scale plain images. Interactive overlays position
                         // their controls relative to the whole image.
-                        if (!item.pin && !item.parts && item.type!=='figuretarget') picture.classList.add('studio-preview-image');
+                        if (!item.pin && !item.parts && item.type!=='figuretarget' &&
+                            !picture.closest('a,button,label,.studio-diagram')) {
+                            picture.classList.add('studio-preview-image');
+                            const viewer=node('div');
+                            picture.replaceWith(viewer);
+                            zoomControl(viewer,picture,node,button);
+                        }
                         const info=document.createElement('p');
                         info.className='studio-image-description';
                         const label=document.createElement('strong');
