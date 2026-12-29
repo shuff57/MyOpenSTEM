@@ -201,6 +201,15 @@ class ScoreTest(unittest.TestCase):
         self.assertIn('2 of 2 agree', self.compare(packet + 'integer|0|1|12300\nnegative|0|1|-62000\n', 0))
         self.assertIn('0 of 2 agree', self.compare(packet + 'integer|0|1|12400\nnegative|0|1|-62100\n', 1))
 
+    def test_large_exact_precision_rejects_a_scorer_allowing_one_more_digit(self):
+        for name, value in [('large', '12300'), ('negative', '-62000')]:
+            self.fixture(name, 'number', '$answer = ' + value + '\n$reqsigfigs = "[3,4]"\n$answerformat = "integer"',
+                         '<p>Report three significant figures $answerbox</p>')
+        report = self.check(ok=False)
+        for name, probe in [('large', '1230E1'), ('negative', '-6200E1')]:
+            self.assertTrue(any(f'accepts {probe} with the wrong number of significant figures' in e
+                                for e in report['questions'][name]['errors']))
+
     def test_algebra_chemistry_intervals_and_sentinel_collisions(self):
         for name, kind, control in [
             ('function', 'numfunc', '$answer = "2*x+4"\n$variables = "x"'),

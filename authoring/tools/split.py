@@ -645,6 +645,22 @@ def review_number(node):
             if first and first.tag in ('strong', 'b') else None)
 
 
+def review_block_has_label(node, section):
+    """Check complete visible lines, never individual spans in a formula or hidden drawing."""
+    if any(review_number(k) for k in prompt_nodes(node)):
+        return True
+    content = clean(text(node, True))
+    # A code listing may contain arbitrary numbered lines.
+    content = re.sub(r'(?ms)^(?:- )?(~{3,})\n.*?^\1$', '', content)
+    for raw in content.splitlines():
+        value = raw.removeprefix('- ').strip()  # text() adds bullets to list items
+        if problem_label(value, section) is not None:
+            return True
+        if re.match(r'^(?:(?:Practice|Exercise)\s+(?:[A-Z]\.)?(?:\d+\.)*\d+[.:)]|\d+[.)])\s+\S', value, re.I):
+            return True
+    return False
+
+
 def built_review(main, row, index):
     """A separate built review can contain problem sets or numbered Markdown paragraphs.
 
@@ -659,22 +675,20 @@ def built_review(main, row, index):
         if in_answers:
             continue
         visible.append(n)
-        if n.tag != 'ol':
-            continue
         # Lettered choices can follow a numbered paragraph in a problem set.
         # A nested numeric list in the prompt may instead be additional tasks.
-        options = n.attrs.get('type') in ('a', 'A') and any(p.has('problem-set') for p in ancestors(n))
-        require(options or any(p.has('problem') for p in ancestors(n)),
-                f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
-        for child in n.walk():
-            if child is n:
-                continue
-            # Read the original label before text() adds the list's bullet.
-            content = ''.join(text(k, True) for k in child.kids)
-            label = re.match(r'^(?:(?:Problem|Practice|Exercise)\s+(?:[A-Z]\.)?\d+\b|\d+[.)](?:\s|$))',
-                             line(content), re.I)
-            require(not (label or review_number(child) or exercise(child) or solution(child)),
-                    f"{row['section']}, line {child.line}: another task or solution inside review list")
+        if n.tag == 'ol':
+            options = n.attrs.get('type') in ('a', 'A') and any(p.has('problem-set') for p in ancestors(n))
+            require(options or any(p.has('problem') for p in ancestors(n)),
+                    f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
+        if n.tag in ('ol', 'ul'):
+            require(not any(solution(k) or exercise(k) for k in n.walk())
+                    and not review_block_has_label(n, row['section']),
+                    f"{row['section']}, line {n.line}: another task or solution inside review list")
+        elif (n.tag in ('div', 'section', 'article') and n.parent and n.parent.has('problem-set')
+              and not n.has('problem')):
+            require(not review_block_has_label(n, row['section']),
+                    f"{row['section']}, line {n.line}: another task inside review block")
     sets = [n for n in visible if n.has('problem-set')]
     for node in visible:
         require(not (node.has('example') or node.has('try-it-now') or node.has('problems') or

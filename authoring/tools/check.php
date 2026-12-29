@@ -782,11 +782,14 @@ foreach ($files as $file) {
                 // the wrong precision, without inferring a rule from CONTROL.
                 if ($significant !== null && $types[$i] === 'number') {
                     $precisionProbes = [];
+                    $extra = $good . (str_contains($good, '.') ? '0' : '.0');
                     if ($places < 0) {
                         // Plain integers do not say which final zeros count.
-                        // Use an integer coefficient for an unambiguous short probe.
+                        // An integer coefficient makes each probe exactly one
+                        // figure off, including for integer-only controls.
                         $power = strlen(ltrim($good, '-')) - $significant;
                         $digits = substr($good, 0, -$power);
+                        $extra = $digits . '0E' . ($power - 1);
                         if (str_ends_with($digits, '0')) {
                             $precisionProbes[] = substr($digits, 0, -1) . 'E' . ($power + 1);
                         }
@@ -794,7 +797,7 @@ foreach ($files as $file) {
                         $precisionProbes[] = rtrim(substr($good, 0, -1), '.');
                     }
                     if (!preg_match('/\bat least\b/i', $segment)) {
-                        $precisionProbes[] = $good . (str_contains($good, '.') ? '0' : '.0');
+                        $precisionProbes[] = $extra;
                     }
                     foreach ($precisionProbes as $probe) {
                         if (($score($i, [$name => $probe]) ?? 0) > 0.999) {

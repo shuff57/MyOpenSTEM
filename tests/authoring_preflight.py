@@ -250,6 +250,7 @@ class TextGateTest(GateFixture):
     def test_lettered_review_list_must_not_absorb_another_prompt_or_key(self):
         page = Path(self.add_review()['page'])
         for item in ['Problem 2. Separate task', '<p><strong>2.</strong> Another prompt</p>',
+                     'Orange<br>Problem 2. Separate task', 'Orange<br>2) Separate task',
                      '<span>Choice</span><details class="solution">PRIVATE</details>',
                      '<p>Problem 2. Separate task</p><details class="solution">PRIVATE</details>']:
             with self.subTest(item=item):
@@ -260,6 +261,35 @@ class TextGateTest(GateFixture):
                 with self.assertRaisesRegex(ValueError, 'review list'):
                     self.selected('review-10:chapter_review')
         self.assertFalse((self.root / 'banks').exists())
+
+    def test_review_choices_distinguish_formulas_from_qualified_tasks(self):
+        page = Path(self.add_review('10.3')['page'])
+        start = ('<main><h1>10.3 Chapter Review</h1><div class="problem-set">'
+                 '<p>Problem 1. Pick one.</p>')
+        end = '<details class="solution">PRIVATE</details></div></main>'
+        for body in ['<ol type="a"><li>10.3.2. Separate task</li></ol>',
+                     '<ul><li>Orange<br>Problem 2. Separate task</li></ul>',
+                     '<div><p>10.3.2. Another task</p></div>']:
+            with self.subTest(body=body):
+                page.write_text(start + body + end)
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'review list|review block'):
+                    self.selected('10.3:chapter_review')
+        self.assertFalse((self.root / 'banks').exists())
+        formula = ('<span class="katex"><math><semantics><annotation encoding="application/x-tex">'
+                   '(x+2)</annotation></semantics></math><span aria-hidden="true">'
+                   '<span>(x+</span><span>2)</span></span></span>')
+        page.write_text(start + '<ol type="a"><li>' + formula + '</li><li>12.</li>'
+                        '<li>Exercise 30 minutes daily</li><li><span hidden>Problem 2.</span>Orange</li>'
+                        '<li><pre>1. Label\n2. Label</pre></li></ol>' + end)
+        self.pin()
+        work = self.selected('10.3:chapter_review')
+        prompt = (work / 'items/R-01.md').read_text().split('## Book answer')[0]
+        self.assertEqual(prompt.count(r'\((x+2)\)'), 1)
+        self.assertIn('12.', prompt)
+        self.assertIn('Exercise 30 minutes daily', prompt)
+        self.assertIn('1. Label\n2. Label', prompt)
+        self.assertNotIn('Problem 2.', prompt)
 
     def test_skipped_headings_do_not_stop_review_validation(self):
         page = Path(self.add_review()['page'])
