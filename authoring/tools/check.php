@@ -23,9 +23,16 @@ $args = array_slice($argv, 1);
 $work = rtrim((string)array_shift($args), '/');
 seedRequirePreflight($work);
 $dump = in_array('--dump', $args, true);
-$blind = in_array('--blind', $args, true);
-$report = in_array('--report', $args, true);
-$only = array_values(array_diff($args, ['--dump', '--blind', '--report']));
+$reader = in_array('--reader', $args, true);
+$blind = $reader || in_array('--blind', $args, true);
+$report = !$reader && ($blind || in_array('--report', $args, true));
+$only = array_values(array_diff($args, ['--dump', '--blind', '--report', '--reader']));
+$responses = $reader ? json_decode(stream_get_contents(STDIN), true, 32, JSON_THROW_ON_ERROR) : [];
+if (!is_array($responses) || ($reader && (!$responses || $dump))) {
+    throw new RuntimeException('reader comparison needs independent response rows');
+}
+$readerScores = $teacherRefs = [];
+$inputDigest = seedInputDigest($work);
 $results = [];
 $manifest = seedManifest($work);
 $warnings = [];
@@ -805,10 +812,20 @@ foreach ($files as $file) {
                             $errors[] = "$at: part " . ($i + 1) . ' key cannot fit the comparison format';
                             continue;
                         }
-                        $keyFile .= "$id|$v|" . ($i + 1) . "|{$types[$i]}|$k\n";
-                        $blindText .= "Answer as: $id|$v|" . ($i + 1) . "|\n";
+                        $ref = "$id|$v|" . ($i + 1);
+                        $keyFile .= "$ref|{$types[$i]}|$k\n";
+                        $blindText .= "Answer as: $ref|\n";
+                        if ($reader) {
+                            $name = 'qn' . ($q['TYPE'] === 'multipart' ? 1000 + $i : 0);
+                            if (!is_string($responses[$ref] ?? null) || trim($responses[$ref]) === '') {
+                                $errors[] = "$at: missing reader response for $ref";
+                            } else {
+                                $readerScores[$ref] = readerScore($responses[$ref], $types[$i], $name, $i, $opts, $k, $score);
+                            }
+                        }
                     }
                     foreach ($manual as $i => $name) {
+                        $teacherRefs[] = "$id|$v|" . ($i + 1);
                         $blindText .= 'Part ' . ($i + 1) . " needs a written response for teacher review.\n";
                     }
                 }
@@ -858,16 +875,34 @@ function writeReviewFile(string $file, string $text): void {
         if ($tmp && file_exists($tmp)) unlink($tmp);
     }
 }
+if ($inputDigest !== seedInputDigest($work)) {
+    throw new RuntimeException('inputs changed while checking');
+}
 if ($report) {
     writeReviewFile("$work/review/check.json", json_encode(['checked' => $checked, 'failed' => $failed,
-        'warned' => $warned, 'unmatched' => array_keys($unmatched), 'questions' => $results],
+        'input_sha256' => $inputDigest, 'requested' => $only,
+        'warned' => $warned, 'unmatched' => array_keys($unmatched), 'questions' => (object)$results],
         JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n");
 }
 if ($blind && !$failed && $checked) {
-    writeReviewFile("$work/review/keys.txt", $keyFile);
-    writeReviewFile("$work/review/blind.txt", "Answer every 'Answer as:' line by appending your answer after the last |.\n"
+    $body = "Copy the Packet line into your reply. Answer each 'Answer as:' line after the last |.\n"
         . "Choices: the option letter. Select all: letters joined by commas. Matching: the option letter for each row, "
-        . "top to bottom, joined by commas. Otherwise enter the requested value, expression or term.\n" . $blindText);
+        . "top to bottom, joined by commas. Otherwise enter the requested value, expression or term.\n" . $blindText;
+    // The public-facing identifier describes exactly what the reader saw.
+    // Secret keys, hints and solutions affect only the private input receipt.
+    $token = hash('sha256', $body);
+    $packet = ['schema' => 1, 'packet' => $token, 'input_sha256' => $inputDigest, 'requested' => $only,
+        'ids' => array_map('strval', array_keys($results)), 'teacher' => $teacherRefs];
+    if ($reader) {
+        echo 'READER ' . json_encode($packet + ['scores' => (object)$readerScores], JSON_THROW_ON_ERROR) . "\n";
+    } else {
+        $studentText = "Packet: $token\n" . $body;
+        writeReviewFile("$work/review/keys.txt", $keyFile);
+        writeReviewFile("$work/review/blind.txt", $studentText);
+        writeReviewFile("$work/review/packet.json", json_encode($packet + [
+            'blind_sha256' => hash('sha256', $studentText), 'keys_sha256' => hash('sha256', $keyFile),
+            'key_count' => substr_count($keyFile, "\n")], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");
+    }
 }
 echo "\nchecked $checked, failed $failed, warned $warned\n";
 exit($failed || !$checked ? 1 : 0);

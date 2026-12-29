@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -46,6 +47,58 @@ class ScoreTest(unittest.TestCase):
                         self.assertTrue(check['wrong'])
                         self.assertEqual(set(check['wrong']), {0})
         return report
+
+    def compare(self, body, status):
+        answers = self.work / 'reply.txt'
+        answers.write_text(body, encoding='utf-8')
+        result = subprocess.run([sys.executable, TOOLS / 'compare.py', self.work, answers],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def test_reader_packet_scope_failure_and_precision(self):
+        one = self.fixture('alpha', 'number', '$answer = 12\n$reqdecimals = "=2"')
+        self.fixture('beta', 'string', '$answer = "CO or AB|CD"\n$strflags = "ignore_case=0"')
+        self.fixture('gamma', 'numfunc', '$answer = "2*x+4"\n$variables = "x"')
+        self.check()
+        packet = (self.review / 'blind.txt').read_text().splitlines()[0] + '\n'
+        self.assertRegex(packet.strip(), r'^Packet: [0-9a-f]{64}$')
+        answers = 'alpha|0|1|12.00\nbeta|0|1|AB|CD\ngamma|0|1|2(x+2)\n'
+        self.assertIn('3 of 3 agree', self.compare(packet + answers, 0))
+        self.assertIn('1 of 3 agree', self.compare(packet + answers.replace('12.00', '12').replace('AB|CD', 'co'), 1))
+        self.assertIn('Packet', self.compare(answers, 2))
+        self.assertIn('duplicate', self.compare(packet + answers + answers, 2))
+        self.assertIn('unexpected', self.compare(packet + answers + 'unknown|0|1|test\n', 1))
+        self.assertIn('not answered', self.compare(packet + answers.replace('AB|CD', ''), 1))
+        self.check('alpha')
+        self.assertIn('Packet', self.compare(packet + answers, 2))
+        scoped = (self.review / 'blind.txt').read_text().splitlines()[0] + '\nalpha|0|1|12.00\n'
+        self.assertIn('1 of 1 agree', self.compare(scoped, 0))
+        for name in ('keys.txt', 'blind.txt'):
+            path = self.review / name
+            data = path.read_bytes()
+            path.write_bytes(b'')
+            self.assertIn('does not match', self.compare(scoped, 2))
+            path.write_bytes(data)
+        previous = one.read_text()
+        one.write_text(previous.replace('=== QTEXT', '=== MISSPELLED'))
+        self.assertIn('stale', self.compare(scoped, 2))
+        self.check('alpha', ok=False)
+        one.write_text(previous)
+        self.assertIn('no successful current', self.compare(scoped, 2))
+
+    def test_teacher_only_and_legacy_empty_keys(self):
+        self.fixture('manual', 'essay', '$answer = ""')
+        self.check()
+        packet = (self.review / 'blind.txt').read_text().splitlines()[0] + '\n'
+        self.assertIn('Teacher-only', self.compare(packet, 3))
+        (self.review / 'packet.json').unlink()
+        self.assertIn('missing private packet', self.compare(packet, 2))
+        (self.review / 'blind.txt').unlink()
+        self.assertIn('empty key', self.compare('', 2))
+        (self.review / 'keys.txt').write_text('legacy|0|1|string|UP\nlegacy|0|2|number|10000\n')
+        self.assertIn('0 of 2 agree', self.compare('legacy|0|1|up\nlegacy|0|2|10001\n', 1))
+        self.assertIn('2 of 2 agree', self.compare('legacy|0|1|UP\nlegacy|0|2|10,000\n', 0))
 
     def test_rendered_precision_does_not_strip_measured_zeros(self):
         for label, value, setting in [('integral', '12', 'decimals = "=2"'),

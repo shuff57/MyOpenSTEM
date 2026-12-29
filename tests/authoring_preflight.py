@@ -410,6 +410,23 @@ class TextGateTest(GateFixture):
             path.write_bytes(initial)
 
     @unittest.skipUnless(ENGINE, 'pass --engine to exercise the isolated PHP image')
+    def test_bound_blind_replay_and_stale_question(self):
+        work = self.prepare()
+        q = self.bind_fixture(work)
+        self.invoke('sh', TOOLS / 'check.sh', work, '--blind', ok=True)
+        review = work / 'review'
+        tag = (review / 'blind.txt').read_text().splitlines()[0]
+        rows = (review / 'keys.txt').read_text().replace('|choices|', '|')
+        replies = review / 'synthetic-replay.txt'
+        replies.write_text(tag + '\n' + rows)
+        result = self.invoke(sys.executable, TOOLS / 'compare.py', work, replies, ok=True)
+        self.assertIn('4 of 4 agree', result.stdout)
+        q.write_text(q.read_text().replace('Synthetic title', 'Changed title'))
+        self.assertIn('stale packet', self.invoke(sys.executable, TOOLS / 'compare.py', work, replies).stderr)
+        self.listing.unlink()
+        self.assertIn('eligible.json', self.invoke(sys.executable, TOOLS / 'compare.py', work, replies).stderr)
+
+    @unittest.skipUnless(ENGINE, 'pass --engine to exercise the isolated PHP image')
     def test_wrapper_receipt_stale_key_and_no_implicit_license(self):
         work = self.prepare()
         path = self.bind_fixture(work)

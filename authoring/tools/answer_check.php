@@ -88,3 +88,29 @@ function alternativeProbe(string $type, string $value): string {
     while (in_array((float)$start, $numbers, true) || in_array((float)($start + 1), $numbers, true)) $start += 2;
     return '[' . $start . ',' . ($start + 1) . ']';
 }
+
+// Translate a blind reader's letters back to the controls in the independent render.
+// Text, chemistry, algebra, intervals and numeric answers go through the native scorer.
+function readerScore(string $answer, string $type, string $name, int $part, array $opts,
+                     string $expected, callable $score): ?float {
+    if ($type === 'matching') {
+        $letters = strtolower(preg_replace('/\s+/', '', $answer));
+        return $letters === $expected ? 1.0 : 0.0;
+    }
+    if ($type === 'choices' || $type === 'multans') {
+        $letters = array_map('trim', explode(',', strtolower($answer)));
+        if (count($letters) !== count(array_unique($letters)) || ($type === 'choices' && count($letters) !== 1)) {
+            return 0.0;
+        }
+        $labels = array_keys($opts[$name] ?? []);
+        $selected = [];
+        foreach ($letters as $letter) {
+            if (!preg_match('/^[a-z]$/D', $letter)) return 0.0;
+            $position = ord($letter) - 97;
+            if (!array_key_exists($position, $labels)) return 0.0;
+            $selected[$labels[$position]] = (string)$labels[$position];
+        }
+        $answer = $type === 'choices' ? reset($selected) : $selected;
+    }
+    return $score($part, [$name => $answer]);
+}

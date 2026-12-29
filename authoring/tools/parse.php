@@ -17,7 +17,14 @@ function seedRequirePreflight(string $work): void {
     if (!is_array($config['text_gate'] ?? null)) {
         throw new RuntimeException('HOLD: unbound book workspace');
     }
-    $files = ["$work/book.json", "$work/manifest.tsv", ...glob("$work/q/*.q"), ...glob("$work/probes/*.json")];
+    if (!hash_equals(seedInputDigest($work), (string)getenv('STEM_PREFLIGHT_INPUT'))) {
+        throw new RuntimeException('HOLD: use the wrapper to recheck the current built page and verification evidence');
+    }
+}
+
+function seedInputDigest(string $work): string {
+    $files = ["$work/manifest.tsv", ...glob("$work/q/*.q"), ...glob("$work/probes/*.json")];
+    if (is_file("$work/book.json")) $files[] = "$work/book.json";
     if (is_file("$work/groups.tsv")) $files[] = "$work/groups.tsv";
     sort($files, SORT_STRING);
     $hash = hash_init('sha256');
@@ -25,9 +32,7 @@ function seedRequirePreflight(string $work): void {
         if (is_link($file) || !is_file($file)) throw new RuntimeException('HOLD: missing or unsafe input');
         hash_update($hash, substr($file, strlen($work) + 1) . "\0" . hash_file('sha256', $file) . "\n");
     }
-    if (!hash_equals(hash_final($hash), (string)getenv('STEM_PREFLIGHT_INPUT'))) {
-        throw new RuntimeException('HOLD: use the wrapper to recheck the current built page and verification evidence');
-    }
+    return hash_final($hash);
 }
 
 function seedBook(string $work): array {

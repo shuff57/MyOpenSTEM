@@ -340,11 +340,12 @@ def workspace(work, stage='plan', *, preparing=False):
     return identity
 
 
-def receipt(work, stage):
-    """Bind the wrapper's successful, live preflight to the exact files mounted in PHP."""
-    if workspace(work, stage) is None:
-        return 'unmanaged'
-    files = [work / 'book.json', work / 'manifest.tsv', *work.glob('q/*.q'), *work.glob('probes/*.json')]
+def input_digest(work):
+    """Content identity shared by PHP, pack receipts and private blind comparisons."""
+    work = Path(work)
+    files = [work / 'manifest.tsv', *work.glob('q/*.q'), *work.glob('probes/*.json')]
+    if (work / 'book.json').exists():
+        files.append(work / 'book.json')
     if (work / 'groups.tsv').exists():
         files.append(work / 'groups.tsv')
     payload = hashlib.sha256()
@@ -352,6 +353,13 @@ def receipt(work, stage):
         require(not path.is_symlink() and path.is_file(), 'unsafe check input')
         payload.update(f'{path.relative_to(work).as_posix()}\0{digest(path.read_bytes())}\n'.encode())
     return payload.hexdigest()
+
+
+def receipt(work, stage):
+    """Bind the wrapper's successful, live preflight to the exact files mounted in PHP."""
+    if workspace(work, stage) is None:
+        return 'unmanaged'
+    return input_digest(work)
 
 
 def main():
