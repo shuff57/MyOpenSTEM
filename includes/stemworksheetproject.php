@@ -14,6 +14,22 @@ function stemWorksheetDiagram($diagram): ?array {
     return ['source' => $source, 'params' => $params];
 }
 
+// Published questions retain their public artwork path, but may no longer
+// have the builder's descriptor. Recover a recipe only for a single known
+// reference picture. Never guess settings for an uploaded raster or option.
+function stemWorksheetArtwork(string $html): ?array {
+    if (substr_count($html, '<img ') !== 1 || str_contains($html, 'role="') ||
+        !preg_match('~<img [^>]*\bsrc="([^"]+)"~', $html, $match)) return null;
+    $path = stemWorksheetImagePath($match[1]);
+    $source = match ($path) {
+        '/img/quickscience/waves.png' => 'native-wave',
+        '/img/quickscience/heating-curve.png' => 'native-heating',
+        '/img/quickscience/punnett-square.png' => 'native-punnett',
+        default => preg_match('~^/img/studio/([a-z0-9-]{1,90})\.png$~D', (string)$path, $asset) ? $asset[1] : null,
+    };
+    return $source === null ? null : stemWorksheetDiagram(['source' => $source]);
+}
+
 function stemWorksheetContent(array $item): array {
     $points = is_numeric($item['points'] ?? null) ? (float)$item['points'] : -1;
     if (!is_finite($points) || $points < 0 || $points > 9998) throw new InvalidArgumentException(_('Worksheet points are out of range.'));
@@ -40,6 +56,7 @@ function stemWorksheetContent(array $item): array {
         'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => rtrim(str_replace(["\r\n", "\r"], "\n", $key), "\n")];
     $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
+    elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
     return $clean;
 }
 

@@ -198,6 +198,83 @@ def assert_exchange(page):
     assert 'adjacent lines' in exchange(page, project(part)['vershion'])['error']
 
 
+def assert_artwork(page):
+    entry = json.loads((ROOT / 'img/studio/catalog.json').read_text())['figures']['periodic-table']
+    result = page.evaluate("""async entry => {
+        const {checkWorksheetFigures, WorksheetFigureWarning, figureActions} = await import('/javascript/stemworksheet-figures.js');
+        const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
+        const {nativeIllustration} = await import('/javascript/stemstudio-native.js');
+        const alias = 'vs-' + 'b'.repeat(64);
+        const catalog = {figures: {'periodic-table': entry}, figureImages: {'periodic-table': alias}};
+        const tools = {load: async () => catalog, studentEdits};
+        const stock = '<img src="/img/studio/' + alias + '.png">';
+        const html = '<img src="#stem-worksheet-figure-' + 'a'.repeat(64) + '">';
+        const visible = {include:true, html, diagram:{source:'periodic-table', params:{}}};
+        const hidden = {include:true, html, diagram:{source:'periodic-table', params:{show_answers:false}}};
+        async function inspect(item, copy = false, version = 0, extra = {}) {
+            try {
+                await checkWorksheetFigures(tools, {questions:[item], ...extra}, version, copy);
+                return '';
+            } catch (error) {
+                if (!(error instanceof WorksheetFigureWarning)) throw error;
+                return error.message;
+            }
+        }
+        const cases = await Promise.all([
+            inspect(visible), inspect(visible, true), inspect(hidden), inspect({...hidden, html:stock}),
+            inspect({...visible, include:false}), inspect({...hidden, versions:[visible]}, false, 1),
+            inspect({...hidden, versions:[visible]}), inspect(hidden, false, 0, {directionsHtml:stock}),
+            inspect({...hidden, context:stock}), inspect({include:true, html:stock+stock}, true),
+            inspect({include:true, html:stock, diagram:{source:alias, params:{}}}, true),
+        ]);
+        // Use the real detached dialog with a local renderer callback. Sending
+        // this to the online draft or picking a file is never necessary.
+        const node = (tag,text,parent) => {
+            const element = document.createElement(tag);
+            element.textContent = text || '';
+            parent?.append(element);
+            return element;
+        };
+        const button = (text,parent,action) => {
+            const btn = node('button',text,parent);
+            btn.onclick = action;
+            return btn;
+        };
+        const root = node('section', '', document.body);
+        const data = {html:'<img src="/img/quickscience/waves.png">',diagram:{source:'native-wave',params:{}}};
+        let apply, prepare, result;
+        tools.illustrationEditor = (id,copy,details,img,review,item,save,layout) => {
+            copy.params.amplitude = 2;
+            apply = save;
+            prepare = layout;
+        };
+        figureActions({root,tools,node,button,parent:root,data,update:async changes => {
+            result = changes;
+            return true;
+        }});
+        const edit = root.querySelector('button');
+        edit.click();
+        root.querySelector('dialog').close();
+        const params = {amplitude:2};
+        const svg = new DOMParser().parseFromString(nativeIllustration('native-wave', params), 'image/svg+xml').documentElement;
+        prepare(svg);
+        const ticks = [svg.querySelectorAll('text[y="284"]').length, svg.querySelectorAll('text[y="521"]').length];
+        const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        const save = () => apply(src, params, {clear() {}});
+        await save();
+        const cancelled = !result && !Object.keys(data.diagram.params).length;
+        edit.click();
+        await save();
+        root.remove();
+        return {cases, cancelled, ticks, edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
+            embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
+    }""", entry)
+    assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, True, False]
+    assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]
+    assert result['ticks'] == [0, 9] and result['cancelled'] and result['edited'] == 2
+    assert result['embedded'] and result['mime'] == 'image/png' and '/img/quickscience/waves.png' in result['original']
+
+
 def assert_pins(page):
     def position(n, x):
         return (f'<span class="studio-answer-pin" style="left:{x}%;top:50%">'
@@ -284,6 +361,8 @@ def main():
         page.goto(URL)
         assert_exchange(page)
         print('Passed JS → PHP → JS verSHion round trips and explicit unsupported cases')
+        assert_artwork(page)
+        print('Passed detached figure edits and version, choice and direction label safeguards')
         assert_pins(page)
         print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_documents(page)
