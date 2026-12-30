@@ -872,10 +872,10 @@ def assert_picture_reopen(page):
     assert image(again[2]['stem'])['worksheetStudentAlt'] == 'EDITED_WAVE'
 
 
-def edit_pictures(page, sheet, index=None, action=None):
+def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
     # Exercise the worksheet editor with a local document. Keep its preview
     # panel hidden so the test can inspect the exact state sent to PHP.
-    return page.evaluate("""async ([sheet, index, action]) => {
+    return page.evaluate("""async ([sheet, index, actions, answerText]) => {
         const {worksheetStudio} = await import('/javascript/stemworksheet.js');
         const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
         const node = (tag, text, parent) => {
@@ -906,37 +906,43 @@ def edit_pictures(page, sheet, index=None, action=None):
         byId('worksheet').hidden = true;
         worksheetStudio({root, byId, node, field, button, api, run:(label, fn)=>fn()}).restore({document:sheet, revision:1});
         for (const title of root.querySelectorAll('.ws-item-name')) title.click();
-        if (action) {
+        for (const action of actions) {
+            if (action === 'undo') {
+                byId('undo').onclick();
+                await byId('save-sheet').onclick();
+                continue;
+            }
             const el = typeof index === 'number' ? root.querySelectorAll('[aria-label="Question text"]')[index]
                 : root.querySelector('[aria-label="' + index + '"]');
             const [first, second] = el.querySelectorAll('img');
+            const [a, b, c, d] = el.querySelectorAll('li');
             if (action === 'remove' || action === 'exclude') first.remove();
             if (action === 'removeLast') second.remove();
-            if (action === 'swap' || action === 'swapThenEdit' || action === 'undo') {
-                const a = first.parentElement, b = second.parentElement;
+            if (action === 'swap') {
                 first.remove();
                 second.remove();
                 a.prepend(second);
                 b.prepend(first);
             }
-            if (action === 'move') second.closest('li').after(first.closest('li'));
+            if (action === 'move') b.after(a);
+            if (action === 'moveEnds') {
+                a.before(d);
+                c.after(a);
+            }
+            if (action === 'caption') a.querySelector('p').textContent = 'ZZ';
+            if (action === 'text') c.querySelector('p').textContent = 'FF';
+            if (action === 'distractor') a.append('NEW DISTRACTOR');
+            if (action === 'swapCaptions' || action === 'duplicate') a.querySelector('p').textContent = 'BB';
+            if (action === 'swapCaptions' || action === 'finishSwap') b.querySelector('p').textContent = 'AA';
             if (action === 'prompt') el.prepend('EDITED ');
             if (action === 'fill') el.querySelector('li:last-child').textContent = 'REPLACEMENT';
             el.dispatchEvent(new InputEvent('input', {bubbles:true}));
-            if (action === 'swapThenEdit') {
-                el.querySelector('li').append('NEW DISTRACTOR');
-                el.dispatchEvent(new InputEvent('input', {bubbles:true}));
-            }
             if (action === 'exclude') byId('sheet-items').children[index].querySelector('input[type=checkbox]').click();
-            if (action === 'undo') {
-                byId('undo').onclick();
-                await byId('save-sheet').onclick();
-            }
             if (action === 'confirm') {
                 const answer = el.parentElement.querySelector('details');
                 const input = answer.querySelector('textarea');
                 if (!answer.open || answer.querySelector('button').parentElement.hidden) throw new Error('Missing key review');
-                input.value = 'B: [Figure] BB';
+                input.value = answerText;
                 input.dispatchEvent(new InputEvent('input'));
                 answer.querySelector('button').click();
             }
@@ -945,7 +951,7 @@ def edit_pictures(page, sheet, index=None, action=None):
         root.remove();
         return {sheet, text, checks:unverifiedPictures(sheet).length,
             keys:[...root.querySelectorAll('details textarea')].map(el=>el.value)};
-    }""", [sheet, index, action])
+    }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text])
 
 
 def assert_section_pictures(page):
@@ -1124,15 +1130,15 @@ def assert_pictured_choice_keys(page):
             choice['content']['content'][0]['worksheetStudentAlt'] = label
     saved = project(package)['json']
     for i in (0, 1):
-        for action in ('swap', 'move', 'undo', 'prompt', 'swapThenEdit'):
+        for action in ('swap', 'move', ('swap', 'undo'), 'prompt', ('swap', 'distractor')):
             edited = edit_pictures(page, saved, i, action)
-            moved = action in ('swap', 'move', 'swapThenEdit')
+            moved = action in ('swap', 'move', ('swap', 'distractor'))
             letter = 'B' if moved else 'A'
             key = letter + ': [Figure]' + ('\nC: CC' if i else '')
             assert edited['keys'][i] == key
             data = project(edited['sheet'])
             assert data['key']['questions'][i]['key'] == key
-            if i and action != 'swapThenEdit':
+            if i:
                 assert data['json']['questions'][i]['choiceSets'] == [[letter + 'C']]
             again = exchange(page, data['vershion'])['file']
             choices = again['questionBanks'][0]['record']['bank']['questions'][i]['choices']
@@ -1153,10 +1159,89 @@ def assert_pictured_choice_keys(page):
     for output in ('print', 'docx'):
         assert 'pictureKeyReview' not in json.dumps(pending[output]) and len(pending[output]['questions']) == 3
     assert 'confirm the answer' in exchange(page, pending['vershion'])['error']
-    checked = edit_pictures(page, pending['json'], 2, 'confirm')['sheet']
+    checked = edit_pictures(page, pending['json'], 2, 'confirm', 'B: [Figure] BB')['sheet']
     assert 'pictureKeyReview' not in checked['questions'][2]
     again = exchange(page, project(checked)['vershion'])['file']
     assert project(again)['key']['questions'][2]['key'] == 'B: [Figure] BB'
+
+
+def assert_picture_caption_edits(page):
+    picture = '<img src="/img/studio/box-plot.png">'
+    pair = ('<div role="radiogroup"><ol type="A"><li>' + picture + '<p>AA</p></li>'
+            '<li>' + picture + '<p>BB</p></li></ol></div>')
+    four = ('<div role="group"><ol type="A"><li>' + picture + '</li><li>BB</li><li>CC</li>'
+            '<li>' + picture + '</li></ol></div>')
+    original = worksheet({'html': 'CAPTIONS' + pair, 'key': 'A: [Figure] AA'},
+                         {'html': 'FOUR' + four, 'key': 'A: [Figure]\nB: BB\nC: CC', 'choiceSets': [['ABC']]})
+    package = exchange(page, project(original)['vershion'])['file']
+    saved = project(package)['json']
+    # A caption on a distractor must not turn the middle selection into
+    # a possible separator, even after a private save and two reopens.
+    for i, actions, key, letters in (
+            (0, 'caption', 'A: [Figure] ZZ', 'A'),
+            (0, ('caption', 'undo'), 'A: [Figure] AA', 'A'),
+            (1, ('moveEnds', 'distractor'), 'B: BB\nC: CC\nD: [Figure]', 'BCD'),
+            (1, ('moveEnds', 'distractor', 'undo'), 'B: BB\nC: CC\nD: [Figure]', 'BCD'),
+            (1, ('moveEnds', 'undo'), 'A: [Figure]\nB: BB\nC: CC', 'ABC'),
+            (1, ('text', 'moveEnds'), 'B: BB\nC: FF\nD: [Figure]', 'BCD')):
+        edited = edit_pictures(page, saved, i, actions)
+        assert edited['keys'][i] == key
+        data = project(project(edited['sheet'])['json'])
+        for _ in range(2):
+            assert data['key']['questions'][i]['key'] == key
+            if i:
+                assert data['json']['questions'][i]['choiceSets'] == [[letters]]
+            result = exchange(page, data['vershion'])['file']
+            question = result['questionBanks'][0]['record']['bank']['questions'][i]
+            assert question['type'] == 'multiple-choice' and question['allowMultiple'] == bool(i)
+            assert [c['correct'] for c in question['choices']] == [c in letters for c in ('ABCD' if i else 'AB')]
+            assert 'suggestedAnswer' not in question
+            data = project(result)
+            assert data['json']['questions'][i]['key'] == key
+            if i:
+                assert data['json']['questions'][i]['choiceSets'] == [[letters]]
+
+    # Exchanging captions without moving their pictures is ambiguous.
+    # Leave written keys, numbered keys and multipart keys intact for review.
+    for kind, actions in (('captions', 'swapCaptions'), ('typed', ('duplicate', 'finishSwap')),
+                          ('after', ('duplicate', 'finishSwap')), ('reverse', ('finishSwap', 'duplicate')),
+                          ('alternatives', 'move'), ('part1', 'move'), ('part2', 'move')):
+        source = deepcopy(saved)
+        if kind == 'after':
+            # Compare the visible captions even when only the second option
+            # has its picture below the text.
+            changed = deepcopy(package)
+            options = changed['questionBanks'][0]['record']['bank']['questions'][0]['choices']
+            options[1]['content']['content'].reverse()
+            source = project(changed)['json']
+        item = source['questions'][0]
+        if kind == 'alternatives':
+            item['key'] += ' or B: [Figure] BB'
+        elif kind == 'part1':
+            item['key'] = 'Part 1. ' + item['key']
+        elif kind == 'part2':
+            item.update(points=2, parts=[1, 1], key='Part 1. EXPLAIN\nPart 2. ' + item['key'],
+                        html='<div class="question"><strong>Part 1</strong><p>ONE</p><span class="afterquestion"></span>'
+                             '<strong>Part 2</strong>' + item['html'] + '<span class="afterquestion"></span></div>')
+        prompt = project(edit_pictures(page, source, 0, 'prompt')['sheet'])
+        assert prompt['key']['questions'][0]['key'] == item['key']
+        edited = edit_pictures(page, source, 0, actions)
+        assert edited['keys'][0] == item['key']
+        pending = project(project(edited['sheet'])['json'])
+        assert pending['json']['questions'][0]['pictureKeyReview']
+        assert pending['json']['questions'][0]['key'] == item['key']
+        for output in ('key', 'vershion'):
+            assert pending[output]['questions'][0]['key'] == 'Teacher review'
+        assert 'confirm the answer' in exchange(page, pending['vershion'])['error']
+        if kind in ('part1', 'part2'):
+            corrected = item['key'].replace('A: [Figure]', 'B: [Figure]')
+            checked = project(edit_pictures(page, pending['json'], 0, 'confirm', corrected)['sheet'])
+            assert checked['key']['questions'][0]['key'] == corrected
+            result = exchange(page, checked['vershion'])
+            if kind == 'part1':
+                assert project(result['file'])['key']['questions'][0]['key'] == 'B: [Figure] AA'
+            else:
+                assert 'part’s choices' in result['error']
 
 
 def assert_hidden_pictures(page):
@@ -1464,6 +1549,7 @@ def main():
         assert_section_pictures(page)
         assert_composite_pictures(page)
         assert_pictured_choice_keys(page)
+        assert_picture_caption_edits(page)
         assert_hidden_pictures(page)
         print('Passed repeated pictures, separate choice labels and rejected hidden images')
         assert_scoring(page)

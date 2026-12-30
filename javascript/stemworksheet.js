@@ -60,48 +60,78 @@ function trackChoices(data, partLabel) {
 // use identical pixels. Follow a complete permutation by editor occurrence.
 // Never infer a new selection from similar captions or a partial move.
 function trackPictureKey(editor, data) {
-    if (data.pictureKeyReview || !data.key || data.key === 'Teacher review' || partCount(data) > 1) return;
-    const list = () => {
-        const lists = editor.querySelectorAll(':is([role="group"], [role="radiogroup"]) > :is(ol, ul)');
-        return lists.length === 1 ? lists[0] : null;
-    };
-    const initial = list();
-    if (!initial?.querySelector('img') || initial.children.length > 26) return;
-    const multiple = initial.parentElement.getAttribute('role') === 'group';
-    const options = () => Array.from(list()?.children || [], option => {
+    if (data.pictureKeyReview || !data.key || data.key === 'Teacher review') return;
+    const lists = () => [...editor.querySelectorAll(':is([role="group"], [role="radiogroup"]) > :is(ol, ul)')];
+    const initial = lists();
+    if (!initial.some(list => list.querySelector('img'))) return;
+    // Match the printed choice label, including the picture's position.
+    // Never use descriptions or infer a selection from free-form key text.
+    function plain(node) {
+        if (node.nodeType === Node.TEXT_NODE) return node.data;
+        if (node.nodeName === 'IMG') return ' [Figure] ';
+        const space = /^(P|DIV|LI|TR|BR)$/.test(node.nodeName) ? ' ' : '';
+        return Array.from(node.childNodes, plain).join('') + space;
+    }
+    const options = list => Array.from(list?.children || [], option => {
         const images = Array.from(option.querySelectorAll('img'), img => img.dataset.worksheetOccurrence);
-        return {images: JSON.stringify(images), id: JSON.stringify([images, option.textContent.trim()])};
+        const label = plain(option).replace(/\s+/gu, ' ').trim();
+        const caption = option.textContent.replace(/\s+/gu, ' ').trim();
+        return {option, label, caption, images: JSON.stringify(images), id: JSON.stringify([images, label])};
     });
-    const before = options();
+    if (partCount(data) > 1 || initial.length !== 1 || initial[0].children.length > 26) {
+        // Never remap just one letter in a multipart or written answer.
+        const snapshot = () => JSON.stringify(lists().filter(list => list.querySelector('img'))
+            .map(list => options(list).map(item => item.id)));
+        const original = snapshot();
+        return () => {
+            if (snapshot() !== original) data.pictureKeyReview = true;
+            else delete data.pictureKeyReview;
+        };
+    }
+    const multiple = initial[0].parentElement.getAttribute('role') === 'group';
+    const before = options(initial[0]);
     const key = data.key, sets = data.choiceSets;
-    const rows = key.split('\n').map(row => /^([A-Z])(:.*)$/.exec(row));
+    const rows = key.split('\n').map(row => /^([A-Z]): (.+)$/.exec(row));
     const index = letter => letter.charCodeAt(0) - 65;
-    const keyed = rows.every(row => row && index(row[1]) < before.length) &&
+    const keyed = rows.every(row => row && row[2] === before[index(row[1])]?.label) &&
         (multiple ? sets?.[0]?.length === 1 && sets[0][0] === rows.map(row => row[1]).join('') : rows.length === 1);
     return () => {
-        const after = options();
+        const current = lists();
+        const after = options(current.length === 1 ? current[0] : null);
         const same = before.length === after.length;
-        const order = before.map(item => after.findIndex(candidate => candidate.id === item.id));
-        const permutation = same && !order.includes(-1) && new Set(order).size === before.length;
-        const unchanged = same && before.every((item, i) => item.id === after[i].id);
-        if (unchanged || (!permutation && same && before.every((item, i) => item.images === after[i].images))) {
-            if (unchanged && sets) data.choiceSets = sets;
+        if (same && before.every((item, i) => item.id === after[i].id)) {
+            if (sets) data.choiceSets = sets;
             delete data.pictureKeyReview;
             return;
         }
-        if (keyed && permutation) {
-            const moved = rows.map(([, letter, rest]) => String.fromCharCode(65 + order[index(letter)]) + rest).sort();
-            data.key = moved.join('\n');
-            if (multiple) data.choiceSets = [[moved.map(row => row[0]).join('')]];
-            delete data.pictureKeyReview;
-            return true;
-        } else if (keyed && rows.every(([, letter]) => before[index(letter)].id === after[index(letter)]?.id)) {
-            // Editing an unselected distractor leaves the answer in place.
-            delete data.pictureKeyReview;
-        } else {
-            data.pictureKeyReview = true;
-            delete data.choiceSets;
+        const order = before.map(item => after.findIndex(candidate => candidate.id === item.id));
+        const permutation = same && !order.includes(-1) && new Set(order).size === before.length;
+        // A single caption edit can update the generated key. Treat a
+        // caption exchanged with another choice as an ambiguous picture edit.
+        function sameChoice(i) {
+            const old = before[i], next = after[i];
+            if (old.id === next?.id) return true;
+            if (!same || !next.label || old.option !== next.option || old.images !== next.images) return false;
+            return before.every((item, j) => {
+                if (j === i) return true;
+                if (item.id !== after[j].id) return false;
+                return !item.caption || (item.caption !== old.caption && item.caption !== next.caption);
+            });
         }
+        if (keyed && (permutation || rows.every(([, letter]) => sameChoice(index(letter))))) {
+            const selected = rows.map(([, letter]) => permutation ? order[index(letter)] : index(letter));
+            if (permutation) selected.sort((a, b) => a - b);
+            const letters = selected.map(i => String.fromCharCode(65 + i));
+            const updated = selected.map((i, j) => letters[j] + ': ' + after[i].label).join('\n');
+            if (updated.length <= 10000) {
+                data.key = updated;
+                if (multiple) data.choiceSets = [[letters.join('')]];
+                delete data.pictureKeyReview;
+                return true;
+            }
+        }
+        data.pictureKeyReview = true;
+        delete data.choiceSets;
     };
 }
 
