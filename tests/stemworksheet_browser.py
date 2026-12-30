@@ -917,6 +917,13 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
             const [first, second] = el.querySelectorAll('img');
             const [a, b, c, d] = el.querySelectorAll('li');
             if (Array.isArray(action)) el.querySelectorAll('li')[action[0]].querySelector('p').textContent = action[1];
+            if (action === 'describe') {
+                const field = [...el.parentElement.querySelectorAll('label')].find(x =>
+                    x.textContent.startsWith('Student description for this picture')).querySelector('input,textarea');
+                field.value = answerText;
+                field.dispatchEvent(new InputEvent('input'));
+                continue;
+            }
             if (action === 'remove' || action === 'exclude') first.remove();
             if (action === 'removeLast') second.remove();
             if (action === 'swap') {
@@ -953,6 +960,59 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
         return {sheet, text, checks:unverifiedPictures(sheet).length,
             keys:[...root.querySelectorAll('details textarea')].map(el=>el.value)};
     }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text])
+
+
+def assert_native_drawing(page):
+    response = json.loads(subprocess.check_output(
+        [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--drawing'], cwd=ROOT))
+    held = response['worksheet']
+    assert 'error' in project(held)
+    assert 'pendingDrawing' not in json.dumps(held) and '<svg' not in json.dumps(held)
+    painted = page.evaluate("""async ({worksheet, drawings}) => {
+        const {paintWorksheetDrawings} = await import('/javascript/stemworksheet-media.js');
+        const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
+        const before = JSON.stringify(worksheet);
+        const result = await paintWorksheetDrawings(worksheet, drawings);
+        const reviews = unverifiedPictures(result, {});
+        if (reviews.length !== 2 || reviews[0].version !== 0 || reviews[1].version !== 1)
+            throw new Error('Check the picture separately on both forms');
+        const budget = {...worksheet, figures: {full: {data: 'A'.repeat(2000000)}}};
+        if (await paintWorksheetDrawings(budget, drawings) !== budget) throw new Error('Over budget');
+        const failed = await paintWorksheetDrawings(worksheet,
+            [{...drawings[0], svg: 'unreadable'}, drawings[1]]);
+        if (failed.questions[0].issue !== 'interactive' || failed.questions[0].versions[0].issue)
+            throw new Error('A failed picture must hold only the affected version');
+        if (JSON.stringify(worksheet) !== before) throw new Error('Held form was mutated');
+        return result;
+    }""", response)
+    assert len(painted['figures']) == 1 and '<svg' not in json.dumps(painted)
+    data = project(painted)
+    assert 'error' not in data, data.get('error')
+    item = data['json']['questions'][0]
+    assert item['html'] == item['versions'][0]['html'] and item['key'] == item['versions'][0]['key']
+    assert not item['issue'] and item['html'].count('__________') == 2
+    assert '77231' in item['key'] and '77232' in item['key']
+    assert data['docx'] == data['print']
+    assert all(s not in json.dumps(data['print']) for s in (PRIVATE, '77231', '77232', '<svg'))
+    image = next(iter(data['print']['figures'].values()))
+    assert image['mimeType'] == 'image/png'
+    assert base64.b64decode(image['data']).startswith(b'\x89PNG\r\n')
+    alt = 'Horizontal scale with a point and an ellipse.'
+    changed = edit_pictures(page, data['json'], 0, 'describe', alt)['sheet']
+    assert alt in changed['questions'][0]['studentPictures'][0]['alt']
+    assert not changed['questions'][0]['versions'][0].get('studentPictures')
+    edited = project(changed)
+    assert alt in edited['print']['questions'][0]['html']
+    with word_archive(page, edited['docx']) as archive:
+        word = ElementTree.fromstring(archive.read('word/document.xml'))
+        assert [p.get('descr') for p in word.iterfind('.//{*}docPr')] == [alt]
+    package = exchange(page, edited['vershion'])['file']
+    reopened = project(package)
+    assert alt in reopened['print']['questions'][0]['html']
+    cleared = edit_pictures(page, edited['json'], 0, 'describe', '')['sheet']
+    assert alt not in json.dumps(project(cleared)['print'])
+    removed = edit_pictures(page, edited['json'], 0, 'remove')['sheet']
+    assert not removed['questions'][0].get('studentPictures')
 
 
 def assert_section_pictures(page):
@@ -1625,6 +1685,8 @@ def main():
         print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_picture_reopen(page)
         print('Passed student descriptions and numbered Word fields through package reopen and re-export')
+        assert_native_drawing(page)
+        print('Passed static native graphics, descriptions, version review and conversion holds')
         assert_section_pictures(page)
         assert_composite_pictures(page)
         assert_pictured_choice_keys(page)

@@ -118,7 +118,7 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         $sets = null;
         $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom, $params, $sets) : null;
         if ($sets) $choiceSets[$i] = $sets;
-        if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
+        if ($choiceKey !== null || preg_match('~<(?:img|svg)\b~i', $text)) {
             $parts[] = $prefix . ($choiceKey ?? _('Teacher review'));
             continue;
         }
@@ -131,7 +131,7 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
 }
 
 function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version, bool $draft,
-    float $points, ?array $override = null, bool $fixedSeed = false): array {
+    float $points, ?array $override = null, bool $fixedSeed = false, bool $collectDrawing = false): array {
     // Studio's paired values cycle in the order entered, even for A. This copy
     // of Common Control is never written back to the assignment or its bank.
     $control = $source['control'];
@@ -190,6 +190,20 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         && str_contains($control, '$snaptogrid = "1:1"')
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
     $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native', $pie ? $control : null);
+    // Keep the current hold until the editor has made a real PNG. A
+    // drawing may replace only its own warning, never a second omission.
+    $drawing = null;
+    if ($collectDrawing && !$scripts && $type !== 'draw' && str_contains($html, 'worksheet-unsupported') &&
+        stripos($raw, '<svg') !== false && !str_contains($raw, '#stem-worksheet-figure-')) {
+        $drawing = [];
+        $candidate = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native', staticDrawing: $drawing);
+        if ($drawing && substr_count($candidate, $drawing['token']) === 1 && substr_count($candidate, '<img ') === 1) {
+            $held = $html;
+            $html = $candidate;
+        } else {
+            $drawing = null;
+        }
+    }
     $issue = '';
     if (($scripts && (!$pie || !str_contains($html, 'worksheet-pie'))) || str_contains($html, 'worksheet-unsupported') ||
         in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
@@ -202,7 +216,18 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $choiceSets = [];
     $answer = $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
         $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? ''), $key['jsparams'] ?? [], $choiceSets, $wholeScoreParts > 1);
-    return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
+    $pending = [];
+    if ($drawing) {
+        if (!$issue && $answer !== '') {
+            $pending['pendingDrawing'] = $drawing + ['html' => $html, 'key' => $answer];
+            if ($choiceSets) $pending['pendingDrawing']['choiceSets'] = $choiceSets;
+        }
+        $html = $held;
+        $issue = 'interactive';
+        $answer = '';
+        $choiceSets = [];
+    }
+    return $pending + ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
         ...($wholeScoreParts > 1 ? ['wholeScoreParts' => $wholeScoreParts] : []),
         ...($choiceSets ? ['choiceSets' => $choiceSets] : []),
         'lines' => match ($type) {
@@ -219,7 +244,7 @@ function stemWorksheetItem(int $slot, string $title, float $points, int $qid, in
         'issue' => 'preview', 'pageBreak' => false];
 }
 
-function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $version, string $name): array {
+function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $version, string $name, bool $collectDrawings = false): array {
     $items = [];
     foreach (stemStudioDraftItems($draft) as $slot => $entry) {
         $seed = 311 + $slot + 1009 * $version;
@@ -228,7 +253,8 @@ function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $vers
         $item = stemWorksheetItem($slot, $title, $points ?: 1, 0, $seed);
         try {
             $source = stemStudioCompileQuestion($entry, $canGradeAxes);
-            $item = stemWorksheetRenderItem($db, $source, $seed, $version, true, $source['points']) + $item;
+            $item = stemWorksheetRenderItem($db, $source, $seed, $version, true, $source['points'],
+                collectDrawing: $collectDrawings && !isset($entry['diagram'])) + $item;
             if (isset($entry['diagram'])) $item['diagram'] = stemWorksheetDiagram($entry['diagram']);
         } catch (InvalidArgumentException | RuntimeException | TypeError $error) {
             // An incomplete or held draft stays visible. Never set its approval
@@ -305,7 +331,8 @@ function stemWorksheetSeeds(array $seeds, array $fixed, bool $same, int $version
     return $seeds;
 }
 
-function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = null, ?AssessInfo $snapshot = null): array {
+function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = null, ?AssessInfo $snapshot = null,
+    bool $collectDrawings = false): array {
     $version ??= 0;
     $info = $snapshot ?? stemWorksheetAssessment($db, $cid, $aid);
     // Use AssessInfo's fixed-seed mode on this local instance only. It handles
@@ -350,7 +377,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
             $item['title'] = mb_substr((string)$source['description'], 0, 254);
             $override = $info->getQuestionSetting($qid, 'partpoints') ?: null;
             $fixedSeed = !empty($fixed[$slot]) || (($shuffle & 2) && array_filter($fixed));
-            $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override, $fixedSeed) + $item;
+            $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override, $fixedSeed, $collectDrawings) + $item;
         } catch (InvalidArgumentException | RuntimeException | TypeError $error) {
             if ($error instanceof PDOException) throw $error;
             // The unresolved slot remains in the editor and prevents export.

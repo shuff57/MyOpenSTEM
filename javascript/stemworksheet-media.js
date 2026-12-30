@@ -68,6 +68,47 @@ export async function mediaId(figure) {
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// Only the authenticated worksheetSource response supplies drawings. Paint
+// the server's rebuilt geometry once, before validation and before undo
+// history. A failed or oversized drawing leaves the original warning intact.
+export async function paintWorksheetDrawings(worksheet, drawings) {
+    const next = structuredClone(worksheet);
+    const figures = {...next.figures};
+    const painted = new Map();
+    let bytes = Object.values(figures).reduce((sum, f) => sum + f.data.length, 0);
+    let changed = false;
+    for (const {slot, version, token, svg, html, key, choiceSets} of drawings.slice(0, 150)) {
+        const question = next.questions[slot];
+        const item = version ? question?.versions?.[version - 1] : question;
+        if (!item || item.issue !== 'interactive' || !assetId(token) || !html.includes(token)) continue;
+        let id = painted.get(token);
+        if (!id) {
+            let png;
+            try {
+                png = await picture(new Blob([svg], {type: 'image/svg+xml'}));
+                id = await mediaId(png);
+            } catch {
+                continue;
+            }
+            if (!figures[id]) {
+                if (Object.keys(figures).length >= 150 || bytes + png.data.length > 2000000) continue;
+                bytes += png.data.length;
+                figures[id] = png;
+            }
+            painted.set(token, id);
+        }
+        item.html = html.replace(token, marker + id);
+        item.key = key;
+        if (choiceSets) item.choiceSets = choiceSets;
+        item.issue = '';
+        changed = true;
+    }
+    if (!changed) return worksheet;
+    next.figures = figures;
+    if (new Blob([JSON.stringify({worksheet: next, output: 'json'})]).size > 2500000) return worksheet;
+    return next;
+}
+
 // The default wave's tick labels touch the curve. Use Studio's own editable
 // plot for paper and position its distance labels below the plotting area.
 export function positionWaveTicks(svg) {
