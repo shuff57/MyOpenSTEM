@@ -465,6 +465,48 @@ def answer_controls(page, root, fixture, html, layout):
     assert not page.locator('.stem-position-grid input:checked').count()
 
 
+def math_entries(page, root, fixture, layout):
+    # Reopening a scored response adds both an editor and a mark inside the field.
+    answers = ['3', r'12\sqrt{11}-9\sqrt{5}', r'\frac{1311}{7}+\frac{126}{13}-\sqrt{8}', '1234567890' * 6]
+    prompts = ''.join(f'<p>Value {i} <span class="stem-entry"><input type="text" class="text ansgrn" '
+                      f'id="qn{i}" name="qn{i}" aria-label="Value {i}" data-mq="calculated" value=""></span></p>'
+                      for i in range(len(answers)))
+    fields, _ = mount(page, root, fixture, f'<div class="question">{prompts}</div>', layout, layout)
+    for path in ('mathquill/mathquill-basic.css', 'mathquill/mqeditor.css'):
+        page.add_style_tag(url=(root / path).as_uri())
+    for path in ('javascript/jquery.min.js', 'mathquill/mathquill.min.js', 'mathquill/mqeditor.js'):
+        page.add_script_tag(path=root / path)
+    fields.evaluate_all('''(els, values) => els.forEach((el, i) => {
+        el.value = values[i];
+        MQeditor.toggleMQ(el, true, true);
+    })''', answers)
+    editors = page.locator('.stem-entry[data-stem] > .mq-editable-field.ansgrn')
+    assert editors.count() == len(answers)
+    for width in (320, 390, 1280):
+        page.set_viewport_size({'width': width, 'height': 900})
+        page.evaluate('document.fonts.ready')
+        check_width(page, layout)
+        sizes = editors.evaluate_all('''els => els.map(el => {
+            const math = el.querySelector('.mq-root-block');
+            const pad = el.parentElement.querySelector('.stem-entry-pad');
+            const box = el.getBoundingClientRect();
+            return [math.scrollWidth - math.clientWidth, box.right, pad.getBoundingClientRect().top < box.bottom];
+        })''')
+        for i, (overflow, right, alongside) in enumerate(sizes):
+            assert right <= width + 1, (layout, width, i, right)
+            if i < len(answers) - 1 or width == 1280:
+                assert overflow <= 1, (layout, width, i, overflow)
+            if not i:
+                assert alongside, (layout, width, 'short answer controls wrapped')
+        assert page.evaluate('Array.from(new FormData(document.forms[0]).values())') == answers
+    # Less space than the initial editor width. The buttons can move down.
+    page.locator('.question').evaluate("el => el.style.width = '104px'")
+    assert editors.evaluate_all('''els => els.every(el => {
+        const box = el.parentElement.getBoundingClientRect();
+        return el.getBoundingClientRect().right <= box.right + 1 && el.scrollWidth <= el.clientWidth + 1;
+    })'''), layout
+
+
 def check_browser(root, examples):
     rendered = render(root, [*examples, ANSWERS])
     with sync_playwright() as p, TemporaryDirectory() as tmp:
@@ -478,6 +520,7 @@ def check_browser(root, examples):
         assert not errors, errors
         for layout in ('student', 'preview'):
             answer_controls(page, root, Path(tmp) / 'answers.html', rendered[ANSWERS[0]][layout], layout)
+            math_entries(page, root, Path(tmp) / 'math.html', layout)
             assert not errors, (layout, errors)
         for name, _, _, prompt in examples:
             for layout in ('student', 'preview'):
