@@ -1964,6 +1964,32 @@ class AssessRecord
   }
 
 
+  // Use the control the student actually received, including accessible
+  // alternatives. Older saved attempts predate the exact_completion flag.
+  private function versionQuestionData(array $version): ?array {
+    $id = $this->assess_info->getQuestionSetting($version['qid'], 'questionsetid');
+    if (!$id) return null;
+    $row = $this->assess_info->getQuestionSetData($id);
+    if (!empty($version['useda11yalt']) && !empty($row['a11yalt'])) {
+      $row = $this->assess_info->getQuestionSetData($row['a11yalt']) ?? $row;
+    }
+    return $row;
+  }
+
+  private function exactCompletion(array $version): bool {
+    return !empty($version['exact_completion']) || AssessUtils::isGradedFigure($this->versionQuestionData($version));
+  }
+
+  private function scoringQuestionData(array &$version): ?array {
+    $row = $this->versionQuestionData($version);
+    if (AssessUtils::isGradedFigure($row)) {
+      $version['exact_completion'] = true;
+    } else {
+      unset($version['exact_completion']);
+    }
+    return $row;
+  }
+
   /**
    * Generate the question API object
    * @param  int  $qn            Question number (0 indexed)
@@ -1993,6 +2019,7 @@ class AssessRecord
     }
 
     $tryToGet = ($tryToShow === 'scored') ? 'all' : 'last';
+    $exact = !empty($curq['exact_completion']) || ($generate_html && $this->exactCompletion($curq));
 
     // get basic settings
     $out = $this->assess_info->getQuestionSettings($curq['qid']);
@@ -2117,9 +2144,16 @@ class AssessRecord
         }
         if ($include_scores && $answeights[$pn] > 0) {
           if ($status != 'unattempted' && isset($parts[$pn]['rawscore'])) {  // TODO: not sure why this isset check is needed; investigate
-            if ($parts[$pn]['rawscore'] > .99) {
+            $partRaw = $parts[$pn]['rawscore'];
+            // Avoid loading every question in an old gradebook just to
+            // distinguish a near-perfect or very small partial score.
+            if (!$exact && !$generate_html && count($parts) === 1 &&
+              (($partRaw > 0 && $partRaw < .01) || ($partRaw >= .98 && $partRaw < 1))) {
+              $exact = $this->exactCompletion($curq);
+            }
+            if (AssessUtils::isCompleteScore($partRaw, $exact, .99)) {
               $status = ($status === 'incorrect' || $status === 'partial') ? 'partial': 'correct';
-            } else if ($parts[$pn]['rawscore'] < .01) {
+            } else if ($exact ? $partRaw <= 0 : $partRaw < .01) {
               $status = ($status === 'correct' || $status === 'partial') ? 'partial': 'incorrect';
             } else {
               $status = 'partial';
@@ -2138,6 +2172,7 @@ class AssessRecord
       $out['parts'] = $parts;
     }
     $out['status'] = $status;
+    if ($exact) $out['exact_completion'] = true;
     if ($out['withdrawn'] !== 0) {
       $out['status'] = 'attempted';
     }
@@ -2624,6 +2659,7 @@ class AssessRecord
     } else {
         $numParts = 0;
     }
+    $exact = $numParts === 1 && $this->exactCompletion($qver);
     // separate numpartautosave, since in conditional, answeights tells us 1 part, and we want to
     // continue to use that for qcolor and such
     $numPartsAutosave = $numParts;
@@ -2751,7 +2787,7 @@ class AssessRecord
       } else if ($showscores) {
         // move on if correct or out of tries or manually graded
         $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] === $trylimit ||
-          $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] > .98 ||
+          AssessUtils::isCompleteScore($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'], $exact) ||
           $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == -2
         ));
       } else {
@@ -2952,21 +2988,15 @@ class AssessRecord
 
     $scoreEngine = new ScoreEngine($this->DBH, $GLOBALS['RND']);
 
-    if (!empty($qver['useda11yalt'])) {
-      $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
-      if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
-        $qsettings['questionsetid'] = $qsdata['a11yalt'];
-      }
-    }
-
+    $qsdata = $this->scoringQuestionData($qver);
     $scoreQuestionParams = new ScoreQuestionParams();
     $scoreQuestionParams
         ->setUserRights($GLOBALS['myrights'])
         ->setRandWrapper($GLOBALS['RND'])
         ->setQuestionNumber($qn)
-        ->setQuestionData($this->assess_info->getQuestionSetData($qsettings['questionsetid']))
+        ->setQuestionData($qsdata)
         ->setAssessmentId($this->assess_info->getSetting('id'))
-        ->setDbQuestionSetId($qsettings['questionsetid'])
+        ->setDbQuestionSetId($qsdata['id'] ?? $qsettings['questionsetid'])
         ->setQuestionSeed($qver['seed'])
         ->setGivenAnswer($_POST['qn'.$qn] ?? '')
         ->setProcessedStuans($processed_stuans)
@@ -3219,7 +3249,8 @@ class AssessRecord
         } else {
           $lasttry = $curq['tries'][$pn][count($curq['tries'][$pn]) - 1];
           $scorenonzeroparts[$pn] = ($lasttry['raw'] > 0) ? 1 : 0;
-          $scoreiscorrectparts[$pn] = ($lasttry['raw'] > .99) ? 1 : 0;
+          $exact = $lasttry['raw'] > .99 && $lasttry['raw'] < 1 && $this->exactCompletion($curq);
+          $scoreiscorrectparts[$pn] = (int) AssessUtils::isCompleteScore($lasttry['raw'], $exact, .99);
         }
       }
       if (count($scorenonzeroparts) > 1) {
@@ -3642,6 +3673,7 @@ class AssessRecord
           }
           $qnsAffected[] = $qn;
           // regrade it.
+          $qsdata = $this->scoringQuestionData($curQver);
           $_POST = array(); // total hack job here.
           $partattemptn = array();
           $numParts = count($curQver['answeights']);
@@ -3677,9 +3709,9 @@ class AssessRecord
               ->setUserRights($GLOBALS['myrights'])
               ->setRandWrapper($GLOBALS['RND'])
               ->setQuestionNumber($qn)
-              ->setQuestionData($this->assess_info->getQuestionSetData($qsettings['questionsetid']))
+              ->setQuestionData($qsdata)
               ->setAssessmentId($this->assess_info->getSetting('id'))
-              ->setDbQuestionSetId($qsettings['questionsetid'])
+              ->setDbQuestionSetId($qsdata['id'] ?? $qsettings['questionsetid'])
               ->setQuestionSeed($curQver['seed'])
               ->setGivenAnswer($_POST['qn'.$qn] ?? '')
               ->setAttemptNumber($attemptn)

@@ -62,7 +62,9 @@ class FunctionExpressionScorePart implements ScorePart
             list($givenans, $answer) = scorenosolninf($qn, $givenans, $answer, $ansprompt);
         }
 
-        $scorePartResult->setLastAnswerAsGiven($givenans);
+        $scorePartResult->setLastAnswerAsGiven(
+            !$multi && $scoremethod === 'studiopolynomial' ? $rawExpression : $givenans
+        );
         if (isset($overridescore) && is_numeric($overridescore)) {
             return $scorePartResult;
         }

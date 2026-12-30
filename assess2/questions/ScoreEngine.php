@@ -786,6 +786,11 @@ class ScoreEngine
             }
             
 
+            // A scatter plot may share a question with a written line of fit.
+            // AssessRecord applies the part points later (e.g. 1/6 of 6).
+            $figurePart = $qtype === 'multipart' && $anstype === 'string'
+                && ($optionsPack['answerformat'][$partnum] ?? '') === 'figurepoints'
+                && $scoremethodwhole !== 'acct';
             if ($scoremethodwhole == 'acct') {
                 if (($anstype == 'string' || $anstype == 'number') && $answer[$partnum] === '') {
                     $scores[$partnum] = $raw[$partnum] - 1;  //0 if correct, -1 if wrong
@@ -800,10 +805,11 @@ class ScoreEngine
                     $accpts++;
                 }
             } else {
-                $scores[$partnum] = ($raw[$partnum] < 0) ? 0 : round($raw[$partnum] * $answeights[$partnum]/$answeightTot, 4);
+                $share = ($raw[$partnum] < 0) ? 0 : $raw[$partnum] * $answeights[$partnum]/$answeightTot;
+                $scores[$partnum] = $figurePart ? $share : round($share, 4);
             }
 
-            $raw[$partnum] = round($raw[$partnum], 2);
+            if (!$figurePart) $raw[$partnum] = round($raw[$partnum], 2);
             if (isset($scorePartResult)) {
                 $partLastAnswerAsGiven[$partnum] = $scorePartResult->getLastAnswerAsGiven();
                 $partLastAnswerAsNumber[$partnum] = $scorePartResult->getLastAnswerAsNumber();

@@ -74,8 +74,10 @@ function stemCellMeaningEligible(string $response): bool {
         !preg_match('/\b(?:ignore|instructions?|verdict|grader|full credit|answer key)\b/iu', $response);
 }
 
-function stemCellMeaningHash(int $qsid, int $part, string $accepted, string $response): string {
-    return hash('sha256', implode("\0", [$qsid, $part, stemCellMeaningFold($accepted), stemCellMeaningFold($response)]));
+function stemCellMeaningHash(int $qsid, int $part, string $accepted, string $response, ?string $scope = null): string {
+    $fields = [$qsid, $part, stemCellMeaningFold($accepted), stemCellMeaningFold($response)];
+    if ($scope !== null) $fields[] = $scope;
+    return hash('sha256', implode("\0", $fields));
 }
 
 // $cells maps part number => ['accepted' => the exact accepted-answer string,
@@ -89,7 +91,7 @@ function stemCellMeaning(PDO $db, int $qsid, array $cells, bool $live, ?callable
         if (!stemCellMeaningEligible($response)) continue;
         // Another cell's answer is never an equivalent wording for this one.
         if (in_array(stemCellMeaningFold($response), array_map('stemCellMeaningFold', $cell['others']), true)) continue;
-        $pending[$part] = $cell + ['hash' => stemCellMeaningHash($qsid, (int)$part, $cell['accepted'], $response)];
+        $pending[$part] = $cell + ['hash' => stemCellMeaningHash($qsid, (int)$part, $cell['accepted'], $response, $cell['scope'] ?? null)];
     }
     if (!$pending) return [];
     try {
@@ -174,6 +176,13 @@ function stemCellMeaningRescore(PDO $db, int $qsid, array $marked, array $anstyp
                                 array $raw, array $liveParts, ?callable $judge = null): array {
     $cells = [];
     foreach ($marked as $part => $context) {
+        // Only word cells use the site's existing automatic meaning check.
+        // A mark for a label, number, unit or free response is not permission
+        // to send a different kind of student work to the grader.
+        if (is_array($context) && ($context[1] ?? null) === 'guard-v1' &&
+            !in_array($context[2] ?? null, ['cell', 'cell-closed'], true)) continue;
+        [$context, $scope, $label, $blocked, $closed] = stemCellMeaningMark($context);
+        if ($label) continue;
         if (($anstypes[$part] ?? '') !== 'string' || !is_string($context) || (float)($raw[$part] ?? 1) !== 0.0) continue;
         $response = trim((string)($given[$part] ?? ''));
         $accepted = (string)($answers[$part] ?? '');
@@ -183,9 +192,20 @@ function stemCellMeaningRescore(PDO $db, int $qsid, array $marked, array $anstyp
             if ($other === $part || ($anstypes[$other] ?? '') !== 'string' || !is_string($value)) continue;
             foreach (explode(' *or* ', $value) as $word) $others[] = $word;
         }
-        $own = array_map('stemCellMeaningFold', explode(' *or* ', $accepted));
+        $keys = explode(' *or* ', $accepted);
+        if ($blocked !== null) {
+            if (!stemCellMeaningEligible($response) || stemStudioMeaningVeto($keys, $response, $blocked, $others)) continue;
+            if ($closed && !array_filter($keys, static fn($key) =>
+                stemStudioWordingCovers([$key], $response, true) &&
+                stemStudioWordingCovers([$response], $key, true))) continue;
+            // Keep the legacy string cache intact. A different instruction,
+            // row, closed choice or list of forbidden answers starts afresh.
+            $scope = json_encode(['table-word-v1', $scope, $context, $closed, $blocked], JSON_THROW_ON_ERROR);
+        }
+        $own = array_map('stemCellMeaningFold', $keys);
         $cells[$part] = ['accepted' => $accepted, 'shown' => explode(' *or* ', $accepted)[0], 'context' => $context,
             'response' => $response, 'others' => array_values(array_filter($others, fn($w) => !in_array(stemCellMeaningFold($w), $own, true)))];
+        if ($scope !== null) $cells[$part]['scope'] = $scope;
     }
     if (!$cells) return [];
     $liveCells = array_intersect_key($cells, array_filter($liveParts));

@@ -87,6 +87,7 @@
 
 <script>
 import { store, actions } from '@/basicstore';
+import { creditStatus } from '@/mixins/scoreStatus';
 import SummaryHeader from '@/components/summary/SummaryHeader.vue';
 import SummaryGbScore from '@/components/summary/SummaryGbScore.vue';
 import SummaryScoreTotal from '@/components/summary/SummaryScoreTotal.vue';
@@ -155,7 +156,8 @@ export default {
     allRight () {
       // four rows of full marks say nothing the score above did not
       return this.ainfo.submitby === 'by_assessment' &&
-        this.ainfo.questions.every(q => q.rawscore > 0.99 && !(q.parts && Object.values(q.parts).some(part => part.req_manual)));
+        this.ainfo.questions.every(q => creditStatus(q, q.rawscore) === 'correct' &&
+          !(q.parts && Object.values(q.parts).some(part => part.req_manual)));
     },
     exitUrl () {
       return this.ainfo.submitby === 'by_assessment' && !this.ainfo.is_lti ? (window.exiturl || '') : '';
