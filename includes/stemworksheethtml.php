@@ -32,15 +32,15 @@ function stemWorksheetImagePath(string $url): ?string {
     return null;
 }
 
+function stemWorksheetStyleRules(DOMElement $node): string {
+    return preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+}
+
 function stemWorksheetHidden(DOMElement $node): bool {
-    $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
-    // A transparent upload field can sit over a visible custom label.
-    if ($node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'file') {
-        return $node->hasAttribute('hidden') || preg_match('/(?:^|;)display:none(?:!important)?(?:;|$)/', $styles);
-    }
+    $styles = stemWorksheetStyleRules($node);
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
         $node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'hidden' ||
-        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
+        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
         preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
             $node->getAttribute('class'));
 }
@@ -48,7 +48,7 @@ function stemWorksheetHidden(DOMElement $node): bool {
 // Only discard inline formatting we understand. Unknown visibility effects,
 // including custom properties and escaped declarations, require a paper copy.
 function stemWorksheetSafeFormatting(DOMElement $node): bool {
-    $style = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+    $style = stemWorksheetStyleRules($node);
     $pin = preg_match('/\bstudio-answer-pin\b/', $node->getAttribute('class'));
     $canvas = preg_match('/\b(?:canvasbg|drawcanvasholder)\b/', $node->getAttribute('class'));
     foreach (explode(';', $style) as $rule) {
@@ -182,12 +182,18 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
-    // A closed disclosure may still offer an activity on screen. Do not
-    // expose its contents on paper or let the activity disappear silently.
+    // Transparent uploads may sit over a clickable custom label. Remove
+    // truly hidden fields first, then check transparent fields and wrappers.
     $needsPaper = false;
+    foreach ($xp->query('//body//*[@style]') as $node) {
+        if (!preg_match('/(?:^|;)opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)/', stemWorksheetStyleRules($node))) continue;
+        if ($xp->query('descendant-or-self::input[translate(@type,"FILE","file")="file"]', $node)->length) $needsPaper = true;
+        $node->parentNode->removeChild($node);
+    }
+    // A student can open a disclosure after making a prediction. Neither
+    // dropping the observation nor printing it early preserves the task.
     foreach ($xp->query('//body//*[@popover] | //details[not(@open)] | //dialog[not(@open)]') as $node) {
-        if ($xp->query('.//iframe | .//object | .//embed | .//canvas | .//applet | .//audio | .//video | .//svg | ' .
-            './/img | .//button | .//input | .//select | .//textarea', $node)->length) $needsPaper = true;
+        $needsPaper = true;
         $node->parentNode->removeChild($node);
     }
     // aria-hidden content can still be visible to a sighted student. Preserve

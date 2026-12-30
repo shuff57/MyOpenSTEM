@@ -100,8 +100,8 @@ $project['questions'][1]['include'] = false;
 $project['questions'][1]['html'] = $private;
 $project['questions'][2]['html'] .= '<!--' . $private . '--><span aria-hidden="true" class="private">' . $private .
     '</span><p hidden>' . $private . '</p><span style="display: none;">' . $private . '</span>' .
-    '<input type="hidden" value="' . $private . '"><details><summary>Test</summary>' . $private . '</details>' .
-    '<dialog>' . $private . '</dialog><span popover>' . $private . '</span><img src="/img/quickscience/waves.png" alt="' . $private . '">' .
+    '<input type="hidden" value="' . $private . '"><details class="hint"><summary>Test</summary>' . $private . '</details>' .
+    '<dialog hidden>' . $private . '</dialog><span hidden popover>' . $private . '</span><img src="/img/quickscience/waves.png" alt="' . $private . '">' .
     '<span style="opacity:0%">' . $private . '</span><div class="studio-chart"><p class="sr-only private">' . $private . '</p></div>' .
     '<strong title="' . $private . '" data-answer="' . $private . '">.</strong>';
 $project = stemStudioValidateWorksheet($project);
@@ -216,6 +216,9 @@ foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . 
     '<table><tr><td>Mass</td><td aria-hidden="true">' . $private . '</td></tr></table>',
     '<ol><li aria-hidden="true"><img src="/img/studio/box-plot.png"></li></ol>',
     '<details><summary>Help</summary><video src="activity"></video></details>',
+    '<details><summary>Predict first</summary>' . $private . '</details>',
+    '<dialog>' . $private . '</dialog>', '<span popover>' . $private . '</span>',
+    '<label>Upload<span style="opacity:0"><input type="file"></span></label>',
     '<select><option>One <span aria-hidden="true">' . $private . '</span></option></select>',
     '<select><option>Two <canvas></canvas></option></select>',
     '<div aria-hidden="true"><img src="/img/studio/box-plot.png" alt="' . $private . '"></div>',

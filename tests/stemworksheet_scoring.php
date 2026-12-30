@@ -101,6 +101,9 @@ foreach (['<svg><circle/></svg>', '<img src="/img/studio/box-plot.png">', '<butt
 foreach (['<span aria-hidden="true">5 ft</span><span class="sr-only">five feet</span>',
     '<pre role="img" aria-hidden="true">A | ***</pre>',
     '<details><summary>Watch</summary><video src="lesson.mp4"></video></details>',
+    '<details><summary>Predict first</summary><p>Then use 12.</p></details>',
+    '<details><summary>Formula</summary><math><mn>12</mn></math></details>',
+    '<label>Upload<span style="opacity:0"><input type="file"></span></label>',
     '<div popover><canvas></canvas></div>', '<label>Upload<input type="file" style="opacity:0"></label>',
     '<div aria-hidden="true"><div style="width:40px;height:90px;background:red"></div></div>',
     '<div aria-hidden="true" role=" img "></div>',
@@ -120,6 +123,8 @@ checkPaper(substr_count($spaced, '<tr>') === 3 && str_contains($spaced, 'rowspan
     'Keep the blank row under a spanning cell');
 foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>', '<!-- <video></video> -->',
     '<canvas style="display:none"></canvas>', '<input type="file" hidden>',
+    '<input type="file" class="d-none">', '<input type="file" inert>', '<input type="file" style="visibility:hidden">',
+    '<div style="opacity:0"><input type="file" hidden></div>',
     '<table><tr aria-hidden="true"><td>&nbsp;</td></tr></table>',
     '<div hidden><svg aria-hidden="true"></svg></div>', '<div aria-hidden="true"><svg hidden></svg></div>'] as $invisible) {
     $graph['text'] = $invisible . '<p>Calculate. $answerbox</p>';
