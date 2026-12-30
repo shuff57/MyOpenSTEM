@@ -76,7 +76,7 @@ function stemStudioRememberStudentRender(string $key): void {
     $_SESSION['stem_student_renders']=array_slice($recent,-128,null,true);
 }
 
-function stemStudioMatchesStudentRender(string $source,array $params,string $id): bool {
+function stemStudioMatchesStudentRender(string $source,array $params,string $id,?array $import=null): bool {
     if (!stemStudioStudentSettings($source,$params)) return false;
     try {
         $key=stemStudioStudentRenderKey($source,$params,$id);
@@ -90,7 +90,26 @@ function stemStudioMatchesStudentRender(string $source,array $params,string $id)
         // The native saver normalizes through GD. A package may instead
         // contain the matching original PNG. Neither check writes an image.
         if ($id!=='studio-'.hash('sha256',$png) &&
-            $id!=='studio-'.hash('sha256',stemStudioEncodePng($png))) return false;
+            $id!=='studio-'.hash('sha256',stemStudioEncodePng($png))) {
+            // Earlier imports used the document renderer for the student
+            // copy. Font changes can alter pixels even with identical
+            // settings. Only retry an intact signed worksheet diagram after
+            // the current renderer has validated and rendered the settings.
+            // Never cache this exception as proof for an unsigned upload.
+            $diagram=$import['diagram']??null;
+            if (empty($import['worksheetImport']) || ($diagram['id']??null)!==$id ||
+                ($diagram['source']??null)!==$source || ($diagram['params']??null)!==$params ||
+                !is_string($import['answerSeal']??null) || ($seal=stemStudioAnswerSeal($import))===null ||
+                !hash_equals($seal,$import['answerSeal'])) return false;
+            if (session_status()===PHP_SESSION_ACTIVE) stemStudioUseModelBudget('render',120);
+            return stemStudioWorkspace(static function ($dir) use ($source,$params,$id) {
+                stemStudioEngine($dir, ['VERSHION_RENDER_FIG'=>$source,
+                    'VERSHION_FIG_PARAMS'=>json_encode($params,JSON_THROW_ON_ERROR),
+                    'VERSHION_OUT'=>"$dir/render.png"], 15);
+                $bytes=@file_get_contents("$dir/render.png");
+                return $bytes!==false && $id==='studio-'.hash('sha256',stemStudioEncodePng($bytes));
+            });
+        }
         stemStudioRememberStudentRender($key);
         return true;
     } catch (InvalidArgumentException|RuntimeException|JsonException $error) {

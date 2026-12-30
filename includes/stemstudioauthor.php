@@ -324,7 +324,7 @@ function stemStudioHiddenFigureIssue(array $item, bool $checkBytes = true): stri
         if (!is_file($saved) || hash_file('sha256', $saved) !== $m[1]) return $issue;
         // A labelled image can differ from its master because the renderer
         // found another font. Prove the actual student render instead.
-        if (!stemStudioMatchesStudentRender($source,$params,$id)) return $issue;
+        if (!stemStudioMatchesStudentRender($source,$params,$id,$field==='diagram' ? $item : null)) return $issue;
     }
     return '';
 }

@@ -94,6 +94,8 @@ Import a worksheet with a shared prompt, illustrated choices and a labeled diagr
 
 Recorded model responses apply only to an identical request, including the exact image bytes. When changing the renderer, compare the new output with the source and repeat affected checks before relying on a prior benchmark. Keep scans, answer keys, model replies and private evidence outside the repository and runtime packages.
 
+Some saved student diagrams came from the document renderer. When the current renderer validates the settings but produces different pixels, Studio can reopen an intact signed import if the document renderer reproduces the exact stored image. New and edited figures use the current renderer. Exercise this upgrade path with `php tests/stemstudio_imported_render.php` on a disposable instance with both runtimes and an empty question-image directory.
+
 ### Optional worksheet routing
 
 Use the worksheet overlay only for the teacher importer. It sends Terra High and Sol High to OpenAI directly and the independent DeepSeek check to Cheaper Inference. On an explicit OpenAI quota or billing-limit response it tries the same OpenAI model once through Cheaper Inference with ZDR off. An ordinary rate limit, authentication failure, timeout or server error does not trigger that handoff. Alternate model availability depends on the account. Verify both model IDs with public samples before enabling real uploads.
