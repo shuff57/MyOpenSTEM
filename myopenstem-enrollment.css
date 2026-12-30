@@ -47,14 +47,18 @@ body.stem-enrollment {
     font-size: .9375rem;
 }
 
-.stem-enrollment .enrollment-compare {
-    margin-block: 0;
-    padding: 0;
+/* Keep the form, the fields and the action together even on a wide home page. */
+.stem-enrollment .enrollment-card:has(.enrollment-submit) {
+    box-sizing: border-box;
+    max-inline-size: 28rem;
 }
 
-/* a code and a key are short, so their boxes are too */
-.stem-enrollment .enrollment-field input[type="text"] {
-    max-inline-size: 24rem;
+.stem-enrollment .enrollment-submit {
+    inline-size: 100%;
+}
+
+.stem-enrollment #courseinfo > .enrollment-help:first-child {
+    margin-block: 0 1rem;
 }
 
 /* what is wrong stands under the box it is about */

@@ -17,7 +17,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122802\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=123001\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=122906\"></script>";
@@ -57,7 +57,7 @@ if ($haslogin) {
         // two short lines, so the form stays where it was; an email address typed as the username is the likeliest slip
         $loginHint = strpos(is_string($_POST['username'] ?? null) ? $_POST['username'] : '', '@') !== false
             ? _('Your username may not be your email address. You can also %sreset your password%s.')
-            : _('Try again, or %sreset your password%s. Students can also ask their teacher.');
+            : _('Try again, ask your teacher, or %sreset your password%s.');
     }
 }
 
@@ -138,7 +138,7 @@ require 'header.php';
             <p class="stem-login-recovery"><?= sprintf(_('Forgot %1$susername%3$s or %2$spassword%3$s?'),
                 '<a href="' . $imasroot . '/forms.php?action=lookupusername">', '<a href="' . $resetUrl . '">', '</a>') ?></p>
             <div class="stem-login-accounts">
-                <p><?= _('New here?') ?></p>
+                <p><?= _('Have a sign-in card? Sign in above.') ?></p>
                 <?php if ($leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
                     <a class="abutton stem-login-alt" href="<?= $imasroot ?>/requeststudent.php"><?= _('Join as a student') ?></a>
                 <?php } else { ?>
@@ -174,6 +174,12 @@ require 'header.php';
     (function () {
         var field = document.getElementById('password');
         var button = document.querySelector('.stem-login-show');
+        var username = document.getElementById('username');
+        // On a class link, account connection or error, read the message under the heading first.
+        if (!location.hash && document.activeElement === document.body && !document.querySelector('#stem-sign-in + p') &&
+                matchMedia('(pointer: fine) and (min-width: 701px)').matches) {
+            username.focus({preventScroll: true});
+        }
         function show(on) {
             field.type = on ? 'text' : 'password';
             button.textContent = on ? button.dataset.hide : button.dataset.show;
@@ -195,7 +201,7 @@ require 'header.php';
         field.addEventListener('mousedown', sayCaps);
         field.addEventListener('blur', function () { caps.textContent = ''; });
         button.addEventListener('click', function () { show(field.type === 'password'); });
-        // never submit a visible password: browsers would remember it as plain text
+        // Never submit a visible password: browsers would remember it as plain text.
         field.form.addEventListener('submit', function () { show(false); });
     })();
 </script>

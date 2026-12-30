@@ -183,9 +183,12 @@ body.stem-paper-shell .mainbody .stem-login button.stem-login-show:hover {
     padding: 0;
 }
 
-/* a finger's height, in a line of text that stays as low as it is */
-.stem-login-recovery > a {
-    padding-block: .7rem;
+/* Keep recovery links easy to tap without adding space between lines. */
+.stem-login :is(.stem-login-recovery, .stem-login-error, .stem-login-credit) > a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin-block: calc((1.5em - 2.75rem) / 2);
 }
 
 .stem-login-accounts {
@@ -196,7 +199,8 @@ body.stem-paper-shell .mainbody .stem-login button.stem-login-show:hover {
 .stem-paper-shell .midwrapper .stem-login-accounts > p {
     margin: 0 0 .5rem;
     padding: 0;
-    font-weight: 600;
+    font-size: .9375rem;
+    color: var(--stem-quiet);
 }
 
 body.stem-paper-shell .mainbody .stem-login-accounts > a.stem-login-alt {
