@@ -69,6 +69,16 @@
 		sort.add(new Option(cell.dataset.sortName || button.textContent.trim(), index, start, start));
 		aim(cell);
 	});
+	// Keep the column names available to readers, but skip the clipped controls when Sort is on screen.
+	function headingControls() {
+		var clipped = getComputedStyle(table.tHead).position === 'absolute' && sort.getClientRects().length > 0;
+		table.tHead.querySelectorAll('input, button.tsortbtn').forEach(function (control) {
+			control.tabIndex = clipped ? -1 : 0;
+		});
+		if (clipped && table.tHead.contains(document.activeElement)) { sort.focus(); }
+	}
+	headingControls();
+	window.addEventListener('resize', headingControls);
 	sort.addEventListener('change', function () {
 		var cell = table.tHead.rows[0].cells[sort.value];
 		cell.removeAttribute('aria-sort');

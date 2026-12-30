@@ -58,7 +58,7 @@ if ($added > 0) {
     $settingUp = $stm->fetchColumn(0) == 0;
     $next = $settingUp ? ['addassessment.php?cid=' . $cid . '&block=0&tb=b', _('Next: new assignment')] : ['course.php?cid=' . $cid, _('Go to the class')];
     echo stemSignInsHtml($result['added'], $coursename, $next, $settingUp ? stemSetupSaid([true, false, false]) : '',
-        _('If a name is wrong, change it there too.'), stemNotAddedHtml($result));
+        _('To fix a name, open the menu (⋯) beside the student and choose Reset password or edit details.'), stemNotAddedHtml($result));
     require_once "../footer.php";
     exit;
 }

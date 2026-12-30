@@ -121,7 +121,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         return ($said !== '' && $here ? ' autofocus onfocus="this.select()" aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    $hint = $atKey ? sprintf(_('Check that %s is your class ID.'), $cid) : ($said === '' ? stemJoinHint() : '');
+    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint() : '');
     $note = $atKey ? 'cid-compare' : 'cid-note';
     return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
         . ($hint === '' ? '' : '<span class="enrollment-hint" id="' . $note . '">' . $hint . '</span>')
@@ -134,13 +134,13 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class code? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=9" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=10" defer></script>';
 }
 
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
 function stemJoinHint()
 {
-    return _('A code like 12-sunny or a class ID like 12.');
+    return _('For example, 12-sunny or just 12.');
 }
 
 /** What a student does, for the teacher to paste into a message */

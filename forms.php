@@ -201,7 +201,7 @@ switch($_GET['action']) {
 			echo '<span class="form"><label for="courseid">',_('Class code or link'),':</label><br/><span class="small grey" id="courseid-note">',stemJoinHint(),'</span></span>',
 				'<input class="form" type="text" size="20" name="courseid" id="courseid" aria-describedby="courseid-note" autocomplete="off" autocapitalize="none" spellcheck="false" value="',$joining['cid'] ?: '','"/><br class="form"/>';
 			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="',Sanitize::encodeStringForDisplay($joining['key']),'"/><br class="form"/>';
-			echo '<script src="',$staticroot,'/javascript/stem-join.js?v=9" defer></script>';
+			echo '<script src="',$staticroot,'/javascript/stem-join.js?v=10" defer></script>';
 			if ($doselfenroll) {
 				echo '</div>';
 				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('This is a self-study class, for practice on your own.') . ' ');
@@ -864,7 +864,7 @@ switch($_GET['action']) {
             $doselfenroll = empty($jsondata['under13']);
         }
         ?>
-        <?php if ($gb === '') { ?><div class="breadcrumb"><a href="index.php"><?= stemHomeName() ?></a></div><?php } ?>
+        <?php if ($gb === '' && empty($stemAtJoin)) { ?><div class="breadcrumb"><a href="index.php"><?= stemHomeName() ?></a></div><?php } ?>
         <div id="headerforms" class="pagetitle"><h1><?= _('Join your class') ?></h1></div>
         <?php
         $why = is_string($_GET['why'] ?? null) ? $_GET['why'] : '';
