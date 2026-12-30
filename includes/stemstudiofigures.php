@@ -76,11 +76,27 @@ function stemStudioRememberStudentRender(string $key): void {
     $_SESSION['stem_student_renders']=array_slice($recent,-128,null,true);
 }
 
+// An older receipt still binds the original diagram to the unchanged item.
+// It cannot verify the answer under the newer result-checking rules.
+function stemStudioSignedStudentDiagram(?array $item,string $source,array $params,string $id): bool {
+    $diagram=$item['diagram']??null;
+    if (empty($item['worksheetImport']) || ($diagram['id']??null)!==$id ||
+        ($diagram['source']??null)!==$source || ($diagram['params']??null)!==$params ||
+        !is_string($item['answerSeal']??null)) return false;
+    $seal=stemStudioAnswerSeal($item);
+    return ($seal!==null && hash_equals($seal,$item['answerSeal'])) || stemStudioRetiredResult($item);
+}
+
 function stemStudioMatchesStudentRender(string $source,array $params,string $id,?array $import=null): bool {
     if (!stemStudioStudentSettings($source,$params)) return false;
     try {
         $key=stemStudioStudentRenderKey($source,$params,$id);
         if (isset($_SESSION['stem_student_renders'][$key])) return true;
+        // The caller checks the saved PNG digest on every use. Only reuse
+        // a legacy comparison for these exact settings and pixels after
+        // authenticating the complete item again, including any edits.
+        $signed=stemStudioSignedStudentDiagram($import,$source,$params,$id);
+        if ($signed && isset($_SESSION['stem_legacy_student_renders'][$key])) return true;
         if (!function_exists('stemStudioRenderPng')) {
             if (!is_file(__DIR__.'/stemstudioconversion.php')) return false;
             require_once __DIR__.'/stemstudioconversion.php';
@@ -96,22 +112,26 @@ function stemStudioMatchesStudentRender(string $source,array $params,string $id,
             // settings. Only retry an intact signed worksheet diagram after
             // the current renderer has validated and rendered the settings.
             // Never cache this exception as proof for an unsigned upload.
-            $diagram=$import['diagram']??null;
-            if (empty($import['worksheetImport']) || ($diagram['id']??null)!==$id ||
-                ($diagram['source']??null)!==$source || ($diagram['params']??null)!==$params ||
-                !is_string($import['answerSeal']??null) || ($seal=stemStudioAnswerSeal($import))===null ||
-                !hash_equals($seal,$import['answerSeal'])) return false;
+            if (!$signed) return false;
             if (session_status()===PHP_SESSION_ACTIVE) stemStudioUseModelBudget('render',120);
-            return stemStudioWorkspace(static function ($dir) use ($source,$params,$id) {
+            $matches=stemStudioWorkspace(static function ($dir) use ($source,$params,$id) {
                 stemStudioEngine($dir, ['VERSHION_RENDER_FIG'=>$source,
                     'VERSHION_FIG_PARAMS'=>json_encode($params,JSON_THROW_ON_ERROR),
                     'VERSHION_OUT'=>"$dir/render.png"], 15);
                 $bytes=@file_get_contents("$dir/render.png");
                 return $bytes!==false && $id==='studio-'.hash('sha256',stemStudioEncodePng($bytes));
             });
+            if ($matches) {
+                $recent=$_SESSION['stem_legacy_student_renders']??[];
+                $recent[$key]=true;
+                $_SESSION['stem_legacy_student_renders']=array_slice($recent,-128,null,true);
+            }
+            return $matches;
         }
         stemStudioRememberStudentRender($key);
         return true;
+    } catch (StemStudioModelBudgetExceeded $error) {
+        throw $error;
     } catch (InvalidArgumentException|RuntimeException|JsonException $error) {
         return false;
     }
