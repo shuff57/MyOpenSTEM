@@ -43,7 +43,7 @@
     box.addEventListener('change', function () { if (!keyField || !keyField.hidden) { code(); } show(); });
     show();
     if (keyField && !box.value && !location.hash && document.activeElement === document.body &&
-            !document.querySelector('#join-problem, select#courseselect, .stem-join-here > h2') &&
+            !document.querySelector('#join-problem, #courseselect, .sysnotice, .courselist-tutor, .stem-join-here > h2') &&
             box.getBoundingClientRect().bottom <= innerHeight && matchMedia('(pointer: fine) and (min-width: 701px)').matches) {
         box.focus({preventScroll: true});
     }

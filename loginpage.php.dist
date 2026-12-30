@@ -175,7 +175,8 @@ require 'header.php';
         var field = document.getElementById('password');
         var button = document.querySelector('.stem-login-show');
         var username = document.getElementById('username');
-        if (!location.hash && document.activeElement === document.body && !document.getElementById('stem-login-error') &&
+        // On a class link, account connection or error, read the message under the heading first.
+        if (!location.hash && document.activeElement === document.body && !document.querySelector('#stem-sign-in + p') &&
                 matchMedia('(pointer: fine) and (min-width: 701px)').matches) {
             username.focus({preventScroll: true});
         }

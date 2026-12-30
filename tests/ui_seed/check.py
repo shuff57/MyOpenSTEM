@@ -3379,6 +3379,32 @@ def check_join_class(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_join_focus(browser):
+    """Focus the only task on a laptop, without bypassing class instructions, tutor links or notices."""
+    try:
+        context, page = open_page(browser, "laptop")
+        go(page, "/index.php")
+        assert page.locator("#username:focus").count() == 1
+        go(page, "/join.php?cid=2&ekey=maple57")
+        assert page.locator(".stem-login-joining a").is_visible() and not page.locator("#username:focus").count()
+        context.close()
+        context, page = open_page(browser, "laptop", "kmorgan")
+        go(page, "/index.php")
+        assert page.locator("#cid:focus").count() == 1
+        database("INSERT INTO imas_tutors (userid,courseid,section,hidefromcourselist) SELECT id,2,'',1 FROM imas_users WHERE SID='kmorgan'")
+        go(page, "/index.php")
+        assert page.locator("#unhidelinktutor a").is_visible() and not page.locator("#cid:focus").count()
+        context.close()
+        database("DELETE FROM imas_tutors WHERE courseid=2 AND userid=(SELECT id FROM imas_users WHERE SID='kmorgan')",
+                 "UPDATE imas_users SET email='BOUNCEDstudent@example.invalid' WHERE SID='kmorgan'")
+        context, page = open_page(browser, "laptop", "kmorgan")
+        go(page, "/index.php")
+        assert page.locator(".sysnotice a").is_visible() and not page.locator("#cid:focus").count()
+        context.close()
+    finally:
+        restore()
+
+
 def check_join_corrections(browser):
     """Students can correct the original text, or paste the number and word from a teacher's message."""
     try:

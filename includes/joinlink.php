@@ -134,7 +134,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class code? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=8" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=9" defer></script>';
 }
 
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
