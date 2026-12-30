@@ -204,6 +204,16 @@ function keyInlines(text) {
     return inlines;
 }
 
+function unsupportedKeyMath(tex) {
+    // The converter can omit labels, rules and colour without a warning.
+    if (/\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)\b/.test(tex) ||
+        /\\begin\s*\{[dt]?array\}\s*\{[^}]*\|/.test(tex)) return true;
+    // Writer can print alignment marks and replace a relation at the
+    // boundary of a matrix cell with an error glyph.
+    return /\\begin\s*\{(?:align(?:ed)?(?:at)?|flalign|split)\*?\}/.test(tex) ||
+        (/\\begin\s*\{/.test(tex) && /&\s*[=<>]|[=<>]\s*&/.test(tex));
+}
+
 // Use the server's key projection for one version. Never include the
 // worksheet, source data, prompt media or inactive versions as attachments.
 export async function teacherWord(sheet, root) {
@@ -231,9 +241,6 @@ export async function teacherWord(sheet, root) {
     }
     const title = ['TEACHER KEY', sheet.label && 'Version ' + sheet.label, points(pointsTotal(sheet)) + ' total'];
     row([bold(title.filter(Boolean).join('  ·  ')), line, bold(sheet.title)], true);
-    // These commands can lose labels, table rules or colour in Word
-    // without the converter reporting an error.
-    const unsupported = /\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)\b|\\begin\s*\{array\}\s*\{[^}]*\|/;
     function equationError(number) {
         const location = number ? ' in question ' + number : '';
         return new Error('Word could not convert a teacher key equation' + location +
@@ -254,7 +261,7 @@ export async function teacherWord(sheet, root) {
         for (const run of content) {
             if (run.t !== 'Math') continue;
             const tex = run.c[1];
-            if (unsupported.test(tex)) throw equationError(i + 1);
+            if (unsupportedKeyMath(tex)) throw equationError(i + 1);
             if (!formulaLocations.has(tex)) formulaLocations.set(tex, i + 1);
         }
         const entry = [item.heading, scoring, text].join('\n');

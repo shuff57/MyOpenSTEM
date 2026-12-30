@@ -28,7 +28,7 @@ When the key says **One score for all parts**, follow the original question's sc
 | **Teacher files → Editable worksheet JSON** | Downloads a private `.worksheet.json` project with the versions, unchecked items, answer text, layout, pictures and available editing settings. |
 | **Teacher files → verSHion package** | Downloads a private `.parrot.json` file for the selected questions and the version shown. It includes a question bank, a test with ordered positions and the answers. |
 
-Check the **TEACHER KEY** label, version and scores on the printed pages. If Word cannot convert an equation, review the key in Studio and use **Print teacher key / PDF**. Editing the downloaded answer key leaves the worksheet in Studio unchanged.
+Check the **TEACHER KEY** label, version and scores on the printed pages. If an equation cannot be converted reliably, Studio names the affected question. Check the equation in the print preview and use **Print teacher key / PDF** for layouts such as aligned equations and ruled arrays. Editing the downloaded answer key leaves the worksheet in Studio unchanged.
 
 Use **Open worksheet file** to reopen the editable project, a single-test verSHion package or a Test Parrot question bank record. Change the layout or answers, save and export again. Keep the editable project for future work and the original `.parrot.json` to reopen the test in Studio. The desktop app's separate bank backup uses a different JSON format and omits the test layout. A Word document or PDF cannot restore the worksheet settings.
 
