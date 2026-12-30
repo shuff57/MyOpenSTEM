@@ -1371,6 +1371,11 @@ function preSubmitString(name, str) {
   if (params.qtype === 'string' && (params.calcformat === 'figurepoints' || params.calcformat === 'figuremolecule')) {
     return str.slice(0, 30000);
   }
+  // A superscript mass is a single number. Math normalization would turn
+  // ³⁶Cl into ^3^6Cl, which is not an accepted isotope spelling.
+  if (params.qtype === 'string' && /^isotope(?:mass|symbol|super|nuclear|format)$/.test(params.calcformat)) {
+    return str.slice(0, 30000);
+  }
   // Keep a literal degree sign and internal spacing in protractor answers.
   if (params.qtype !== 'string' || params.calcformat !== 'figureangle') {
     str = normalizemathunicode(str, params);
