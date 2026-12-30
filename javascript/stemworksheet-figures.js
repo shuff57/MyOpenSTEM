@@ -1,4 +1,4 @@
-import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=7';
+import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=8';
 import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=4';
 import {nativeSettings} from './stemstudio-native.js';
 import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
@@ -129,11 +129,15 @@ export async function checkWorksheetFigures(tools, sheet, version, privateFile =
 }
 
 export function figureActions({root, tools, node, field, button, run, parent, data, figures, where, update, change}) {
-    if (!tools || !data.html.includes('<img')) return;
+    if (!data.html.includes('<img')) return;
     const source = data.diagram?.source;
     const pins = data.html.includes('studio-answer-pin');
+    if (!source && !pins) {
+        if (data.diagram?.alt && !data.studentPictures) node('p', 'Student description for picture 1 — ' + data.diagram.alt, parent);
+        return;
+    }
     const content = fragment(data.html);
-    if (content.querySelectorAll('img').length !== 1 || (!pins && !source)) return;
+    if (!tools || content.querySelectorAll('img').length !== 1) return;
     const actions = node('div', null, parent);
     actions.className = 'ws-actions';
     if (source) button('Edit figure', actions, () => open(false));

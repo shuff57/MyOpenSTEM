@@ -1,7 +1,7 @@
-import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=6';
-import {renderPages} from './stemworksheet-pages.js?v=6';
-import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
+import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
+import {renderPages} from './stemworksheet-pages.js?v=7';
+import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=8';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=10';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -16,6 +16,8 @@ const baseName = title => title.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0
 const formOf = (item, version) => version ? item.versions[version - 1] : item;
 const blockedText = html => /class="[^"]*\bworksheet-(?:unsupported|missing-figure)\b/.test(html || '');
 const needsPaper = item => item.issue || blockedText(item.context);
+const pictureFields = {html: 'studentPictures', context: 'contextPictures',
+    directionsHtml: 'directionsPictures', endingHtml: 'endingPictures'};
 const shortText = item => {
     const template = document.createElement('template');
     template.innerHTML = item.html;
@@ -51,6 +53,108 @@ function trackChoices(data, partLabel) {
         if (!keep.length) delete data.choiceSets;
         else if (keep.length === Object.keys(sets).length) data.choiceSets = sets;
         else data.choiceSets = Object.fromEntries(keep.map(i => [i, sets[i]]));
+    };
+}
+
+// A pictured choice can have an empty caption, and two choices can even
+// use identical pixels. Follow a complete permutation by editor occurrence.
+// Never infer a new selection from similar captions or a partial move.
+function trackPictureKey(editor, data, confirmed = false) {
+    if (data.pictureKeyReview || !data.key || data.key === 'Teacher review') return;
+    const lists = () => [...editor.querySelectorAll(':is([role="group"], [role="radiogroup"]) > :is(ol, ul)')];
+    const initial = lists();
+    const pictured = initial.some(list => list.querySelector('img'));
+    if (!pictured && !confirmed) return;
+    // Match the printed choice label, including the picture's position.
+    // Never use descriptions or infer a selection from free-form key text.
+    function plain(node) {
+        if (node.nodeType === Node.TEXT_NODE) return node.data;
+        if (node.nodeName === 'IMG') return ' [Figure] ';
+        const space = /^(P|DIV|LI|TR|BR)$/.test(node.nodeName) ? ' ' : '';
+        return Array.from(node.childNodes, plain).join('') + space;
+    }
+    const options = list => Array.from(list?.children || [], option => {
+        const images = Array.from(option.querySelectorAll('img'), img => img.dataset.worksheetOccurrence);
+        const label = plain(option).replace(/\s+/gu, ' ').trim();
+        const caption = option.textContent.replace(/\s+/gu, ' ').trim();
+        return {option, label, caption, pictured: !!images.length,
+            images: JSON.stringify(images), id: JSON.stringify([images, label])};
+    });
+    if (partCount(data) > 1 || initial.length !== 1 ||
+        initial[0].children.length < 2 || initial[0].children.length > 26) {
+        // Never remap just one letter in a multipart or written answer.
+        const snapshot = () => JSON.stringify(lists().filter(list => list.querySelector('img'))
+            .map(list => options(list).map(item => item.id)));
+        const original = snapshot();
+        return () => {
+            if (snapshot() !== original) data.pictureKeyReview = true;
+            else delete data.pictureKeyReview;
+        };
+    }
+    const multiple = initial[0].parentElement.getAttribute('role') === 'group';
+    const before = options(initial[0]);
+    // Keep the original captions through intermediate typing, saves and
+    // reopens. Only complete moves change their order. Confirmation resets them.
+    const original = data.pictureKeyCaptions ?? before.map(item => item.caption);
+    const rows = data.key.split('\n').map(row => /^([A-Z]): (.+)$/.exec(row));
+    const index = letter => letter.charCodeAt(0) - 65;
+    const exact = rows.every(row => row && row[2] === before[index(row[1])]?.label);
+    const letters = exact ? rows.map(row => row[1]).join('') : '';
+    if (confirmed && multiple && exact && new Set(letters).size === rows.length) data.choiceSets = [[letters]];
+    if (!pictured) return;
+    const sets = data.choiceSets;
+    const keyed = exact && original.length === before.length &&
+        (multiple ? sets?.[0]?.length === 1 && sets[0][0] === letters : rows.length === 1);
+    return () => {
+        const current = lists();
+        const after = options(current.length === 1 ? current[0] : null);
+        const same = before.length === after.length;
+        if (same && before.every((item, i) => item.id === after[i].id)) {
+            if (sets) data.choiceSets = sets;
+            delete data.pictureKeyReview;
+            return;
+        }
+        const order = before.map(item => after.findIndex(candidate => candidate.id === item.id));
+        // Text-only choices must move with their list items. Exchanging
+        // their text in place does not establish which answer was intended.
+        const permutation = same && !order.includes(-1) && new Set(order).size === before.length &&
+            order.every((to, i) => before[i].pictured || before[i].option === after[to].option);
+        // A single caption edit can update the generated key. Treat a
+        // caption exchanged with another choice as an ambiguous picture edit.
+        function sameChoice(i) {
+            const old = before[i], next = after[i];
+            if (old.id === next?.id) return true;
+            if (!same || !next.label || old.option !== next.option || old.images !== next.images) return false;
+            return before.every((item, j) => {
+                if (j === i) return true;
+                if (item.id !== after[j].id) return false;
+                return !item.caption || (item.caption !== old.caption && item.caption !== next.caption);
+            });
+        }
+        if (keyed && same && (permutation || rows.every(([, letter]) => sameChoice(index(letter))))) {
+            const selected = rows.map(([, letter]) => permutation ? order[index(letter)] : index(letter));
+            if (permutation) selected.sort((a, b) => a - b);
+            const baseline = permutation ? after.map((_, i) => original[order.indexOf(i)]) : original;
+            // Either half of a swap can pass through a blank or temporary
+            // value. Check both directions against the original captions.
+            const exchanged = selected.some(i => {
+                const from = baseline[i], to = after[i].caption;
+                return from !== to && after.some((item, j) =>
+                    i !== j && ((from && from === item.caption) || (to && to === baseline[j])));
+            });
+            const moved = selected.map(i => String.fromCharCode(65 + i));
+            const updated = selected.map((i, j) => moved[j] + ': ' + after[i].label).join('\n');
+            if (!exchanged && updated.length <= 10000) {
+                data.key = updated;
+                if (multiple) data.choiceSets = [[moved.join('')]];
+                if (baseline.some((text, i) => text !== after[i].caption)) data.pictureKeyCaptions = baseline;
+                else delete data.pictureKeyCaptions;
+                delete data.pictureKeyReview;
+                return true;
+            }
+        }
+        data.pictureKeyReview = true;
+        delete data.choiceSets;
     };
 }
 
@@ -327,6 +431,31 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         editable.setAttribute('aria-label', label);
         editable.setAttribute('aria-multiline', 'true');
         editableContent(editable, data[property], sheet.figures);
+        // A content ID cannot distinguish identical images in two choices.
+        // Keep the original occurrence on each editor node through moves and
+        // native undo. Neither this index nor the data URL goes into the file.
+        const field = pictureFields[property];
+        const original = data[field];
+        const images = editable.querySelectorAll('img');
+        images.forEach((img, i) => img.dataset.worksheetOccurrence = i);
+        if (original?.length) {
+            const labels = node('div', null, parent);
+            const describe = pictures => {
+                labels.replaceChildren();
+                for (const [i, picture] of pictures.entries()) {
+                    if (picture?.alt) node('p', 'Student description for picture ' + (i + 1) + ' — ' + picture.alt, labels);
+                }
+            };
+            describe(original);
+            if (images.length === original.length) {
+                editable.addEventListener('input', () => {
+                    const pictures = Array.from(editable.querySelectorAll('img'), img => original[img.dataset.worksheetOccurrence]);
+                    if (pictures.length) data[field] = pictures;
+                    else delete data[field];
+                    describe(pictures);
+                });
+            }
+        }
         editable.onpaste = event => {
             event.preventDefault();
             document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
@@ -336,6 +465,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             data[property] = editedHtml(editable);
             onChange(editable);
         };
+        return editable;
     }
 
     function editDirections(parent, data, property, label) {
@@ -353,6 +483,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         button('Use paper directions', parent, () => {
             if (!input.value.trim()) return input.focus();
             data[property] = node('p', input.value).outerHTML.replaceAll('\n', '<br>');
+            delete data[pictureFields[property]];
             if (property === 'directionsHtml') data.directions = input.value;
             change(true);
         });
@@ -415,28 +546,61 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 data.html = p.outerHTML.replaceAll('\n', '<br>');
                 data.key = '';
                 delete data.choiceSets;
+                delete data.pictureKeyReview;
+                delete data.pictureKeyCaptions;
                 delete data.wholeScoreParts;
                 data.issue = '';
                 delete data.diagram;
+                delete data.studentPictures;
                 item.lines ||= 2;
                 change(true);
             });
         } else {
-            const checkChoices = trackChoices(data, root.dataset.worksheetPartLabel);
-            editPrompt(parent, data, 'html', 'Question text', () => {
+            let checkChoices, checkPictureKey;
+            const editor = editPrompt(parent, data, 'html', 'Question text', () => {
                 checkChoices();
+                // Refresh the current order without replacing the original captions.
+                if (checkPictureKey?.()) trackOrder();
+                if (answerText.value !== data.key) answerText.value = data.key;
+                showReview();
                 label.textContent = shortText(data);
                 change();
             });
+            function trackOrder(confirmed = false) {
+                checkPictureKey = trackPictureKey(editor, data, confirmed);
+                checkChoices = trackChoices(data, root.dataset.worksheetPartLabel);
+            }
+            trackOrder();
             figureActions({root, tools: figureTools, node, field, button, run, parent, data, figures: sheet.figures,
                 where: 'question ' + (index + 1), change, update: (changes, dialog) => updatePicture(index, changes, dialog)});
             const answer = node('details', null, parent);
             node('summary', 'Teacher key', answer);
-            field(answer, 'Answer for this version', data.key, value => {
+            const answerText = field(answer, 'Answer for this version', data.key, value => {
                 data.key = value;
                 checkChoices();
+                checkPictureKey = trackPictureKey(editor, data);
                 remember();
-            }, {rows: 3}).maxLength = 10000;
+            }, {rows: 3});
+            answerText.maxLength = 10000;
+            let review;
+            function showReview() {
+                if (!data.pictureKeyReview) {
+                    review?.remove();
+                    review = null;
+                } else if (!review) {
+                    answer.open = true;
+                    review = node('div', null, answer);
+                    node('p', 'Picture choices changed. Check the answer letters against the current choices.', review).className = 'ws-warning';
+                    button('Confirm answer for these choices', review, () => {
+                        delete data.pictureKeyReview;
+                        delete data.pictureKeyCaptions;
+                        trackOrder(true);
+                        showReview();
+                        change();
+                    });
+                }
+            }
+            showReview();
         }
         const actions = node('div', null, parent);
         actions.className = 'ws-actions';
@@ -552,6 +716,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     byId('sheet-directions').oninput = event => {
         sheet.directions = event.target.value;
         sheet.directionsHtml = '';
+        delete sheet.directionsPictures;
         change();
     };
     byId('all-items').onchange = event => {
@@ -590,7 +755,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
-                const {studentWord} = await import('./stemworksheet-word.js?v=7');
+                const {studentWord} = await import('./stemworksheet-word.js?v=8');
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }
@@ -604,7 +769,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=23');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=24');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel, message => window.confirm(message));
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

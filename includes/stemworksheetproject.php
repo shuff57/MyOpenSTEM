@@ -25,6 +25,49 @@ function stemWorksheetDiagram($diagram): ?array {
     return ['source' => $source, 'params' => $params] + $description;
 }
 
+// A flattened package has no generator or movable covers. Bind public
+// descriptions to both position and asset, after stripping all raw HTML
+// attributes. Two choices can use the same bytes with different labels.
+function stemWorksheetStudentPictures(string &$html, $pictures, $masks = null): array {
+    if (!is_array($pictures) || !array_is_list($pictures)) {
+        throw new InvalidArgumentException(_('Check the worksheet picture descriptions.'));
+    }
+    if (!$pictures) return [];
+    if ($masks || preg_match('/class="[^"]*\bstudio-answer-pin\b/', $html)) {
+        throw new InvalidArgumentException(_('Use the original editable worksheet to move numbered spaces on a flattened picture.'));
+    }
+    $doc = stemWorksheetDom($html);
+    $images = $doc->getElementsByTagName('img');
+    $clean = [];
+    foreach ($pictures as $index => $picture) {
+        $id = $picture['asset'] ?? null;
+        if (count($pictures) !== $images->length || !is_string($id) ||
+            $images[$index]->getAttribute('src') !== '#stem-worksheet-figure-' . $id) {
+            throw new InvalidArgumentException(_('Restore the original worksheet pictures to keep their descriptions in order.'));
+        }
+        $entry = ['asset' => $id];
+        $image = $images[$index];
+        $count = $picture['answerSpaces'] ?? null;
+        if ($count !== null && (!is_int($count) || $count < 1 || $count > 100)) {
+            throw new InvalidArgumentException(_('Check the number of answer spaces on the worksheet picture.'));
+        }
+        if (isset($picture['alt']) || $count !== null) {
+            // The generated description can list up to 100 numbered positions.
+            $entry['alt'] = stemStudioText($picture['alt'] ?? '', $count ? 5000 : 500, true);
+            $image->setAttribute('alt', $entry['alt']);
+            $image->setAttribute('data-student-description', 'true');
+        }
+        if ($count !== null) {
+            $entry['answerSpaces'] = $count;
+            $image->setAttribute('class', 'worksheet-pinned');
+            $image->setAttribute('data-answer-spaces', (string)$count);
+        }
+        $clean[] = $entry;
+    }
+    $html = stemWorksheetBody($doc);
+    return array_column($clean, 'alt') ? $clean : [];
+}
+
 // Published questions retain their public artwork path, but may no longer
 // have the builder's descriptor. Recover a recipe only for a single known
 // reference picture. Never guess settings for an uploaded raster or option.
@@ -90,7 +133,9 @@ function stemWorksheetContent(array $item): array {
     $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
     $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000), origin: 'file',
         studentAlt: $diagram['alt'] ?? null);
+    $pictures = stemWorksheetStudentPictures($html, $item['studentPictures'] ?? [], $item['masks'] ?? null);
     $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000), origin: 'file');
+    $contextPictures = stemWorksheetStudentPictures($context, $item['contextPictures'] ?? []);
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = $issue ?: 'preview';
@@ -112,6 +157,23 @@ function stemWorksheetContent(array $item): array {
     }
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
+    if ($pictures) $clean['studentPictures'] = $pictures;
+    if ($contextPictures) $clean['contextPictures'] = $contextPictures;
+    if (($item['pictureKeyReview'] ?? false) === true) $clean['pictureKeyReview'] = true;
+    // Private comparison text only. A save midway through editing choices
+    // must not turn temporary captions into the teacher's confirmed set.
+    if (isset($item['pictureKeyCaptions'])) {
+        $captions = $item['pictureKeyCaptions'];
+        if (!is_array($captions) || !array_is_list($captions) || count($captions) < 2 || count($captions) > 26) {
+            throw new InvalidArgumentException(_('Check the original worksheet choice captions.'));
+        }
+        $remaining = 60000;
+        foreach ($captions as $caption) {
+            $text = stemStudioText($caption, $remaining);
+            $remaining -= mb_strlen($text);
+            $clean['pictureKeyCaptions'][] = $text;
+        }
+    }
     // A teacher-only list of accepted letter sets for each select-all part.
     // Keep the printed key editable. The exporter checks both against the
     // current choices before transferring any machine-readable selection.
@@ -156,6 +218,11 @@ function stemStudioValidateWorksheet(array $sheet): array {
         'directionsHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['directionsHtml'] ?? '', 60000), origin: 'file'),
         'endingHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['endingHtml'] ?? '', 60000), origin: 'file'),
         'versionCount' => $count, 'questions' => []];
+    foreach (['directions', 'ending'] as $section) {
+        $field = $section . 'Pictures';
+        $pictures = stemWorksheetStudentPictures($clean[$section . 'Html'], $sheet[$field] ?? []);
+        if ($pictures) $clean[$field] = $pictures;
+    }
     $seen = [];
     foreach ($sheet['questions'] as $item) {
         if (!is_array($item) || !is_string($item['id'] ?? null) || !preg_match('/^[a-f0-9]{16}$/D', $item['id']) || isset($seen[$item['id']])) {
@@ -233,6 +300,7 @@ function stemWorksheetKeySections(string $key, string $heading, int $count): arr
 // An older snapshot could encode an alternative separator as a selected
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): string {
+    if (!empty($form['pictureKeyReview'])) return _('Teacher review');
     $key = $form['key'];
     // Only new snapshots have this count. They always transfer as a single
     // manually graded answer. Even a numbered explanation containing "B: or"
@@ -312,7 +380,8 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
         if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);
         if ($output === 'vershion') {
-            if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
+            if (!empty($form['pictureKeyReview'])) $item['pictureKeyReview'] = true;
+            elseif (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
             $item['id'] = $question['id'];
             $item['title'] = $item['heading'];
         }

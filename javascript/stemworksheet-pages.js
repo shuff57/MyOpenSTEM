@@ -1,4 +1,4 @@
-import {addChoiceHints, partCount} from './stemworksheet-parts.js?v=6';
+import {addChoiceHints, partCount} from './stemworksheet-parts.js?v=7';
 import {overflows, splitPageSection} from './stemworksheet-flow.js?v=1';
 
 function add(parent, tag, name, text) {
@@ -108,7 +108,7 @@ async function printMathLabels(doc) {
 
 // Remove redundant engine spacing only where a table, figure, answer area or
 // choice group already supplies it. Preserve code, inline blanks and part breaks.
-export function formatPrompt(element, item, keyboard = false) {
+export function formatPrompt(element, item, format = 'print') {
     for (const empty of element.querySelectorAll('span:empty:not(.afterquestion), div:empty')) empty.remove();
     element.normalize();
     for (const br of element.querySelectorAll('br')) {
@@ -120,7 +120,7 @@ export function formatPrompt(element, item, keyboard = false) {
         const block = /^(IMG|PRE|TABLE|OL|UL|DIV|P|H[1-6])$/;
         if (block.test(next?.nodeName) || block.test(prev?.nodeName) || !next || !prev) br.remove();
     }
-    addChoiceHints(element, keyboard ? 'word' : 'print');
+    addChoiceHints(element, format);
     const headings = [...element.querySelectorAll('.question > strong, .question > b')]
         .filter(node => /^Part \d+$/.test(node.textContent.trim()));
     if (partCount(item) > 1 && headings.length === partCount(item) &&
@@ -135,9 +135,16 @@ export function formatPrompt(element, item, keyboard = false) {
                 content.push(end);
                 end = end.nextSibling;
             }
+            // A sheet-part stays together during pagination. Leave longer
+            // prose available to the normal page splitter.
+            if (content.reduce((size, n) => size + n.textContent.length, 0) > 300) return;
             const paragraphs = content.filter(n => n.nodeName === 'P');
-            if (paragraphs.length === 2 && /^\s*_{8,}\s*$/.test(paragraphs[1].textContent) &&
-                !paragraphs.some(p => p.querySelector('img, br, code'))) {
+            // A reopened part can already have its blank in the prompt
+            // paragraph. Unwrap only that single, self-contained response.
+            const inline = content.length === 1 && paragraphs.length === 1 &&
+                end?.classList?.contains('afterquestion') && /_{8,}\s*$/.test(paragraphs[0].textContent);
+            const separate = paragraphs.length === 2 && /^\s*_{8,}\s*$/.test(paragraphs[1].textContent);
+            if ((inline || separate) && !paragraphs.some(p => p.querySelector('img, br, code'))) {
                 for (const p of paragraphs) {
                     if (p === paragraphs[1]) p.prepend(' ');
                     const children = [...p.childNodes];
@@ -166,12 +173,16 @@ export function formatPrompt(element, item, keyboard = false) {
     } else if (item.parts.length > 1) {
         const summary = element.ownerDocument.createElement('p');
         summary.className = 'sheet-part-points';
-        const spaces = element.querySelector('img[data-answer-spaces]')?.dataset.answerSpaces;
+        const numbered = element.querySelectorAll('img[data-answer-spaces]');
+        const spaces = numbered.length === 1 && numbered[0].dataset.answerSpaces;
         summary.textContent = Number(spaces) === item.parts.length && item.parts.every(n => n === item.parts[0])
             ? spaces + ' spaces · ' + partPoints(item, item.parts[0]) + ' each'
             : partSummary(item);
         element.prepend(summary);
     }
+    // Printed pages can reposition a leading stimulus. Preserve the source
+    // reading order in the editable verSHion question.
+    if (format === 'written') return;
     const question = element.querySelector('.question') || element;
     if (item.lines > 0 && !partCount(item) && !question.querySelector('table td input, .studio-answer-pin')) {
         const last = question.lastChild;

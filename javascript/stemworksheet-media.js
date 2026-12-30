@@ -28,9 +28,10 @@ export function editableContent(element, html, figures) {
 
 export function editedHtml(element) {
     const copy = element.cloneNode(true);
-    for (const img of copy.querySelectorAll('img[data-worksheet-figure]')) {
-        img.setAttribute('src', marker + img.dataset.worksheetFigure);
+    for (const img of copy.querySelectorAll('img')) {
+        if (img.dataset.worksheetFigure) img.setAttribute('src', marker + img.dataset.worksheetFigure);
         delete img.dataset.worksheetFigure;
+        delete img.dataset.worksheetOccurrence;
     }
     for (const pin of copy.querySelectorAll('.studio-answer-pin')) pin.removeAttribute('contenteditable');
     return copy.innerHTML;
@@ -180,10 +181,10 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
         else figures[id] ??= figure;
         return marker + id;
     }
-    async function rewrite(html, where, masks) {
+    async function rewrite(html, where, pictures, masks) {
         if (!html || !html.includes('<img') && !html.includes('worksheet-pie') && !html.includes('studio-answer-pin')) return html;
         const template = templateOf(html);
-        for (const img of template.content.querySelectorAll('img')) {
+        for (const [index, img] of template.content.querySelectorAll('img').entries()) {
             const src = img.getAttribute('src');
             try {
                 if (!cache.has(src)) cache.set(src, await readPicture(src, sheet.figures));
@@ -218,8 +219,14 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
                     instruction.textContent = 'On paper, write in the numbered spaces.';
                     img.parentElement.before(instruction);
                 }
-            } else if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
-            img.setAttribute('src', await embed(image, stockImage(src, sheet.figures)));
+            } else if ((!portable || exchange) && img.classList.contains('worksheet-wave') && !img.dataset.studentDescription) {
+                img.alt = waveDescription();
+            }
+            const target = await embed(image, stockImage(src, sheet.figures));
+            img.setAttribute('src', target);
+            // A private save can re-encode an imported picture. Retain the
+            // description for this occurrence under its new content ID.
+            if (portable && !exchange && pictures?.[index]) pictures[index].asset = assetId(target);
         }
         if (!portable || exchange) {
             if (template.content.querySelector('.studio-answer-pin')) {
@@ -235,14 +242,14 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
         }
         return template.innerHTML;
     }
-    sheet.directionsHtml = await rewrite(sheet.directionsHtml, 'the directions');
-    sheet.endingHtml = await rewrite(sheet.endingHtml, 'the closing directions');
+    sheet.directionsHtml = await rewrite(sheet.directionsHtml, 'the directions', sheet.directionsPictures);
+    sheet.endingHtml = await rewrite(sheet.endingHtml, 'the closing directions', sheet.endingPictures);
     for (const [index, item] of sheet.questions.entries()) {
         for (const variant of [item, ...(item.versions || [])]) {
             const label = 'question ' + (index + 1);
-            variant.html = await rewrite(variant.html, label, variant.masks);
+            variant.html = await rewrite(variant.html, label, variant.studentPictures, variant.masks);
             if (!portable || exchange) delete variant.masks;
-            variant.context = await rewrite(variant.context, label);
+            variant.context = await rewrite(variant.context, label, variant.contextPictures);
         }
     }
     delete sheet.figures;

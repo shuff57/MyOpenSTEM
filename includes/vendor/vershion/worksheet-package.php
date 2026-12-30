@@ -73,6 +73,7 @@ function vershionWorksheet(array $package): array {
             throw new InvalidArgumentException(_('The verSHion exam has an unsupported question layout.'));
         }
         foreach ($exam['positions'] as $position) {
+            if (is_array($position)) vershionWorksheetCheckContent($position);
             $ref = $position['question'] ?? [];
             $bank = stemStudioText($ref['bank'] ?? '', 254, true);
             $id = stemStudioText($ref['question'] ?? '', 254, true);
@@ -94,9 +95,12 @@ function vershionWorksheet(array $package): array {
     $name = stemStudioText($exam['name'] ?? $name, 254);
     $sheet = ['title' => $name === '' ? _('Imported worksheet') : $name,
         'directions' => stemStudioText($exam['directions'] ?? '', 10000), 'questions' => []];
+    $sections = ['directions' => [], 'ending' => []];
     foreach ($ordered as [$question, $own, $position]) {
+        vershionWorksheetCheckContent($question);
         $partPoints = [];
         $heading = $context = '';
+        $sections['context'] = [];
         // The desktop reader ignores exam directions. Our package therefore
         // keeps them in a visible stem, with enough structure to restore them
         // as editable fields here without printing them twice.
@@ -121,7 +125,8 @@ function vershionWorksheet(array $package): array {
                     if (implode(' · ', $labels) === $node['content'][0]['text']) $partPoints = $node['worksheetPointSummary'];
                     else $body[] = $node;
                 } elseif (in_array($section, ['directions', 'context', 'ending'], true)) {
-                    $html = vershionWorksheetDocument($node, $figures, $sheet['figures'], $unused, own: true);
+                    $html = vershionWorksheetDocument($node, $figures, $sheet['figures'], $unused,
+                        own: true, pictures: $sections[$section]);
                     if ($section === 'context') $context .= $html;
                     else $sheet[$section . 'Html'] = ($sheet[$section . 'Html'] ?? '') . $html;
                 } else {
@@ -135,10 +140,8 @@ function vershionWorksheet(array $package): array {
         // Keep an edited teacher note. Only the exact generated instruction
         // is redundant when we restore the one-score setting in Studio.
         $note = $question['suggestedAnswer']['content'][0] ?? null;
-        if ($wholeScoreParts !== null && ($note['worksheetManualGrading'] ?? false) === true &&
-            ($note['type'] ?? '') === 'paragraph' && is_array($note['content'] ?? null) && count($note['content']) === 1 &&
-            ($note['content'][0]['type'] ?? '') === 'text' && ($note['content'][0]['text'] ?? '') ===
-                'Manual grading required. Use the original scoring rule for one overall score.') {
+        if ($wholeScoreParts !== null && vershionWorksheetGeneratedText($note, 'worksheetManualGrading',
+            'Manual grading required. Use the original scoring rule for one overall score.')) {
             array_shift($question['suggestedAnswer']['content']);
         }
         $render = vershionWorksheetQuestion($question, $figures, $sheet['figures'], $partPoints, $own);
@@ -148,18 +151,61 @@ function vershionWorksheet(array $package): array {
             'heading' => $heading, 'context' => $context, 'space' => $own ? ($position['space'] ?? 'lines') : 'lines',
             'html' => $render['html'], 'key' => $render['key'],
             'choiceSets' => $render['choiceSets'],
+            'studentPictures' => $render['pictures'], 'contextPictures' => $sections['context'],
             ...($wholeScoreParts !== null ? ['wholeScoreParts' => $wholeScoreParts] : []),
             'points' => $position['points'] ?? $question['points'] ?? ($partPoints ? array_sum($partPoints) : 1),
             'parts' => $partPoints, 'lines' => $position['workLines'] ?? 2, 'pageBreak' => $position['pageBreak'] ?? false,
         ];
     }
+    $sheet['directionsPictures'] = $sections['directions'];
+    $sheet['endingPictures'] = $sections['ending'];
     return stemStudioValidateWorksheet($sheet);
+}
+
+// Check the selected question before extracting sections, looking up media
+// or collecting public descriptions. Correct options are still visible.
+function vershionWorksheetCheckContent(array $node, bool $answer = false): void {
+    if (($node['hidden'] ?? false) === true || ($node['visible'] ?? true) === false) {
+        throw new InvalidArgumentException(_('Remove hidden content from the verSHion document before opening this worksheet.'));
+    }
+    $type = $node['type'] ?? '';
+    if ($answer && in_array($type, ['block-image', 'inline-image'], true)) {
+        throw new InvalidArgumentException(_('A verSHion answer contains a picture. Replace it with a text answer in verSHion before opening this worksheet.'));
+    }
+    foreach ($node as $field => $child) {
+        if (!is_array($child)) continue;
+        if (!is_int($field) && !in_array($field, [
+            'stem', 'content', 'choices', 'parts', 'prompts', 'wordBank', 'suggestedAnswer',
+        ], true)) continue;
+        vershionWorksheetCheckContent($child, $answer || $type === 'blank' || $field === 'suggestedAnswer');
+    }
+}
+
+// A teacher can edit a tagged paragraph or add more text to it. Remove
+// only the exact label that Studio will generate again from the controls.
+function vershionWorksheetGeneratedText($block, string $tag, string $text, array $marks = []): bool {
+    return ($block[$tag] ?? false) === true && ($block['type'] ?? '') === 'paragraph' &&
+        is_array($block['content'] ?? null) && count($block['content']) === 1 &&
+        ($block['content'][0]['type'] ?? '') === 'text' && ($block['content'][0]['text'] ?? '') === $text &&
+        ($block['content'][0]['marks'] ?? []) === $marks;
 }
 
 function vershionWorksheetQuestion(array $question, array $media, ?array &$figures, array &$partPoints, bool $own = false): array {
     $blanks = [];
     $choiceSets = [];
-    $html = vershionWorksheetDocument($question['stem'] ?? null, $media, $figures, $blanks, own: $own);
+    $pictures = [];
+    // Rebuilding the choice control restores its print and keyboard prompts.
+    if ($own && ($question['type'] ?? '') === 'multiple-choice' && is_array($question['stem']['content'] ?? null) &&
+        array_is_list($question['stem']['content'])) {
+        foreach ($question['stem']['content'] as $i => $block) {
+            if (vershionWorksheetGeneratedText($block, 'worksheetChoiceHint', 'Circle one.', ['italic']) ||
+                vershionWorksheetGeneratedText($block, 'worksheetChoiceHint', 'Circle all that apply.', ['italic'])) {
+                array_splice($question['stem']['content'], $i, 1);
+                break;
+            }
+        }
+    }
+    $html = vershionWorksheetDocument($question['stem'] ?? null, $media, $figures, $blanks, own: $own, pictures: $pictures);
     $key = '';
     $type = $question['type'] ?? (isset($question['parts']) ? 'multipart' :
         (isset($question['choices']) ? 'multiple-choice' : 'short-answer'));
@@ -176,11 +222,12 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
                     throw new InvalidArgumentException(_('Open a verSHion worksheet with a single level of question parts.'));
                 }
                 $points = $part['points'] ?? null;
-                if ($own && is_numeric($points) && ($part['stem']['content'][0]['worksheetPartPoints'] ?? false) === true &&
-                    ($part['stem']['content'][0]['content'][0]['text'] ?? '') === '(' . $points . ($points == 1 ? ' point)' : ' points)')) {
+                if ($own && is_numeric($points) && vershionWorksheetGeneratedText($part['stem']['content'][0] ?? null,
+                    'worksheetPartPoints', '(' . $points . ($points == 1 ? ' point)' : ' points)'))) {
                     array_shift($part['stem']['content']);
                 }
                 $render = vershionWorksheetQuestion($part, $media, $figures, $unused, $own);
+                array_push($pictures, ...$render['pictures']);
                 if ($render['choiceSets']) $choiceSets[$index] = $render['choiceSets'][0];
                 $label = sprintf(_('Part %d'), $index + 1);
                 $html .= '<strong>' . htmlspecialchars($label) . '</strong><br>' . $render['html'] . '<span class="afterquestion"></span>';
@@ -203,7 +250,8 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
             $answers = [];
             $selected = '';
             foreach ($choices as $index => $choice) {
-                $option = vershionWorksheetDocument($choice['content'] ?? null, $media, $figures, $unusedBlanks, own: $own);
+                $option = vershionWorksheetDocument($choice['content'] ?? null, $media, $figures, $unusedBlanks,
+                    own: $own, pictures: $pictures);
                 if (stemStudioPlain($option) === '' && !str_contains($option, '<img')) {
                     throw new InvalidArgumentException(_('The verSHion file has an empty choice.'));
                 }
@@ -238,11 +286,11 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
             foreach ($question['wordBank'] ?? [] as $option) {
                 $id = stemStudioText($option['id'] ?? '', 254, true);
                 if (isset($options[$id])) throw new InvalidArgumentException(_('Duplicate verSHion matching option.'));
-                $options[$id] = vershionWorksheetDocument($option['content'] ?? null, $media, $figures, $unusedBlanks, own: $own);
+                $options[$id] = vershionWorksheetMatchText($option['content'] ?? null, $media, $figures, $own);
             }
             $html .= '<div role="group"><div class="match"><ol>';
             foreach ($question['prompts'] ?? [] as $prompt) {
-                $left = vershionWorksheetDocument($prompt['content'] ?? null, $media, $figures, $unusedBlanks, own: $own);
+                $left = vershionWorksheetMatchText($prompt['content'] ?? null, $media, $figures, $own);
                 $html .= '<li> __________ ' . $left . '</li>';
                 $answer = stemStudioText($prompt['answer'] ?? '', 254);
                 $match = array_search($answer, array_map('strval', array_keys($options)), true);
@@ -260,7 +308,18 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
             throw new InvalidArgumentException(_('This verSHion question type does not have a printable worksheet equivalent.'));
     }
     return ['html' => $html === '' ? '<p>__________</p>' : $html, 'key' => $key === '' ? _('Teacher review') : $key,
-        'choiceSets' => $choiceSets];
+        'choiceSets' => $choiceSets, 'pictures' => $pictures];
+}
+
+function vershionWorksheetMatchText($doc, array $media, ?array &$figures, bool $own): string {
+    // Keep the blank or letter on the same line as a simple entry.
+    // Retain paragraph breaks when the entry has multiple blocks.
+    if (($doc['type'] ?? '') === 'document' && is_array($doc['content'] ?? null) && count($doc['content']) === 1 &&
+        ($doc['content'][0]['type'] ?? '') === 'paragraph') {
+        $doc = $doc['content'][0];
+        $doc['type'] = 'document';
+    }
+    return vershionWorksheetDocument($doc, $media, $figures, $unusedBlanks, own: $own);
 }
 
 function vershionWorksheetKey(string $html): string {
@@ -276,7 +335,8 @@ function vershionWorksheetLiteral(array $node): string {
     return ($node['worksheetEscaped'] ?? false) === true ? str_replace(['\\$', '\\*'], ['$', '*'], $value) : $value;
 }
 
-function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array &$blanks, bool $code = false, bool $own = false): string {
+function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array &$blanks, bool $code = false, bool $own = false,
+    ?array &$pictures = null): string {
     if ($node === null) {
         return '';
     }
@@ -326,6 +386,22 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
             $kind = $node['worksheetKind'] ?? '';
             $class = is_string($kind) && preg_match('/^worksheet-(?:grid|plane|wave|heating|punnett)$/D', $kind)
                 ? ' class="' . $kind . '"' : '';
+            // Keep each visible occurrence separate, including two choices
+            // that share pixels. Generic alt and captions may contain answers.
+            $picture = ['asset' => $id];
+            if ($own && $type === 'block-image' && isset($node['worksheetStudentAlt'])) {
+                if ($pictures === null && !$class) {
+                    throw new InvalidArgumentException(_('Move the described picture to a question prompt or choice before opening this worksheet.'));
+                }
+                $picture['alt'] = $node['worksheetStudentAlt'];
+            }
+            if ($own && isset($node['worksheetAnswerSpaces'])) {
+                if ($class || !isset($picture['alt']) || $pictures === null) {
+                    throw new InvalidArgumentException(_('Keep numbered answer spaces on a described worksheet picture in a prompt or choice.'));
+                }
+                $picture['answerSpaces'] = $node['worksheetAnswerSpaces'];
+            }
+            if ($own && $pictures !== null) $pictures[] = $picture;
             return '<img src="#stem-worksheet-figure-' . $id . '"' . $class . ' alt="">';
         }
         throw new InvalidArgumentException(_('A figure is missing from the verSHion file. Export it with its images embedded.'));
@@ -354,7 +430,7 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
     }
     $html = '';
     foreach ($node['content'] ?? [] as $child) {
-        $html .= vershionWorksheetDocument($child, $media, $figures, $blanks, $code || $type === 'code-block', $own);
+        $html .= vershionWorksheetDocument($child, $media, $figures, $blanks, $code || $type === 'code-block', $own, $pictures);
     }
     if ($type === 'blank') {
         $blanks[] = vershionWorksheetKey($html);
@@ -393,5 +469,7 @@ REGEX;
 }
 
 function vershionWorksheetPlain(string $html): string {
-    return stemStudioPlain(preg_replace('/<img\b[^>]*\balt="([^"]*)"[^>]*>/i', ' [Figure: $1] ', $html));
+    // Match the native worksheet key. The choice letter and caption identify
+    // the answer independently of the picture's student description.
+    return stemStudioPlain(preg_replace('/<img\b[^>]*>/i', ' [Figure] ', $html));
 }
