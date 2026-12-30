@@ -390,6 +390,8 @@ def check_todo_list(browser):
                 assert "11:59 PM" in due, (path, due)
                 kind = "Quiz" if "quiz" in card.locator(".stem-todo-name").inner_text() else "Homework"
                 assert kind in card.locator(".stem-todo-title .stem-todo-meta").inner_text(), card.inner_text()
+                saved_quiz = user == "pnair" and kind == "Quiz"
+                assert ("Not turned in" in card.inner_text()) == saved_quiz, (user, path, card.inner_text())
             # past due and never started is listed apart, so it is not mistaken for work that can be done
             missed = ["Explain your reasoning"] if user == "jprice" else []
             assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
@@ -1156,6 +1158,10 @@ def check_own_grades(browser):
                         ["Explain your reasoning", "Ask for more time", "Practice"], ["Linear equations practice", "Read feedback"]], (size, said)
         assert rows.nth(0).locator(".stem-gb-kind").inner_text() == "Quiz", size
         assert rows.nth(1).locator(".stem-gb-kind").inner_text() == "Homework", size
+        assert "Type and due date" in page.locator("table.stem-own thead").text_content()
+        assert "11:59 PM" in rows.nth(0).locator(".stem-grade-date").inner_text().replace(chr(0xa0), " ")
+        if size == "phone":
+            assert rows.nth(2).locator(".stem-grade-date").bounding_box()["height"] <= 26, "short details should fit on one line"
         assert rows.nth(2).locator(".stem-practice-rule").inner_text() == "Practice doesn’t change your grade.", size
         for button in rows.locator(".stem-practice").all():
             assert button.bounding_box()["height"] >= 44, "%s: %s is a small target" % (size, button.inner_text())

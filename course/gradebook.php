@@ -1034,7 +1034,7 @@ function gbstudisp($stu) {
 			$sarr .= ",'D'";
 		}
 		if ($includeduedate) {
-			echo '<th>'._('Due').'</th>';
+			echo '<th>', $stemOwn && array_filter($stemKinds) ? _('Type and due date') : _('Due'), '</th>';
 			$sarr .= ",'D'";
 		}
 		if (!$stemStaff || $stemHasComments) {
@@ -1396,16 +1396,17 @@ function gbstudisp($stu) {
 				}
 				if ($includeduedate) {
 					$kind = $stemOwn && $gbt[0][1][$i][6] == 0 ? ($stemKinds[$gbt[0][1][$i][7]] ?? '') : '';
-					$typeLabel = $kind === '' ? '' : '<span class="stem-gb-kind">' . $kind . '</span> ';
 					if ($gbt[0][1][$i][6]!=1 &&  //skip offline
 						$gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
 						$when = $gbt[0][1][$i][11];
-						echo '<td data-sort="', Sanitize::onlyInt($when), '">', $typeLabel,
-							$stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($when > $now ? _('Due') : _('Was due')) . ' </span>' : '',
-							$stemOwn ? stemDateSoon($when) : stemDate($when);
+						echo '<td class="stem-grade-date" data-sort="', Sanitize::onlyInt($when), '">';
+						$prefix = $stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($when > $now ? _('Due') : _('Was due')) . ' </span>' : '';
+						$shownDate = $prefix . ($stemOwn ? stemDateSoon($when) : stemDate($when));
 					} else {
-						echo '<td>', $typeLabel, _('No due date');
+						echo '<td class="stem-grade-date">';
+						$shownDate = _('No due date');
 					}
+					echo $kind === '' ? $shownDate : stemBits(['stem-gb-kind' => Sanitize::encodeStringForDisplay($kind), $shownDate], true);
 					echo $exceptionnote;
 					echo '</td>';
 				}

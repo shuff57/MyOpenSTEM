@@ -670,7 +670,7 @@ body.stem-guide {
 
 .stem-todo-title { display: grid; min-inline-size: 0; }
 .stem-todo-title > .stem-todo-meta { font-size: .9375rem; }
-.stem-gb-kind { display: block; color: var(--stem-quiet); font-size: .9375rem; }
+.stem-gb-kind { color: var(--stem-quiet); font-size: .9375rem; }
 /* Keep the due time next to the action, with its own line on a phone. */
 @media (min-width: 761px) {
     .stem-todo li > a.stem-todo-work { grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem) 7rem; }
@@ -2027,6 +2027,8 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
 }
 @media screen and (min-width: 601px) {
     .stem-stu-due { display: none; }
+    .stem-grade-date .stem-bit { display: block; inset-inline-start: 0; padding-inline-start: 0; }
+    .stem-grade-date .stem-dot { display: none; }
 }
 @media screen and (max-width: 600px) {
     /* two lines to a row: the name and its score, then the date and what the score means */
@@ -2037,9 +2039,9 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > th { grid-area: 1 / 1; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > th > a:only-child { display: inline; min-block-size: 0; margin: 0; font-weight: 600; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 3 / auto; text-align: end; }
-    .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td[data-label="Due"] { grid-area: 2 / 1; color: var(--stem-quiet); font-size: .9375rem; }
+    .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td.stem-grade-date { grid-area: 2 / 1; color: var(--stem-quiet); font-size: .9375rem; }
     .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td[data-label="Score"] { grid-row-end: 2; }
-    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td[data-label="Due"] { grid-column-end: 3; }
+    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td.stem-grade-date { grid-column-end: 3; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > .stem-row-act { grid-area: 1 / 3 / 3 / auto; }
     table.gbstu:is(.stem-stu, .stem-own) td[data-label]::before { content: none; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td:not([data-label], .stem-tick, .stem-row-act) { grid-area: 3 / 1 / auto / span 2; } /* its feedback */
@@ -2048,8 +2050,8 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-size: .9375rem; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small { display: block; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 2 / -1; align-self: start; }
-    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-own tbody tr > td[data-label="Due"] { grid-column: 1 / -1; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > :is(th, td[data-label="Due"]) { align-self: start; }
+    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-own tbody tr > td.stem-grade-date { grid-column: 1 / -1; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > :is(th, td.stem-grade-date) { align-self: start; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child:not(:empty) { grid-area: 3 / 1 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-start: .5rem; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr.stem-group { padding: .9rem .75rem .35rem; background: var(--stem-paper); }
     /* the column names are not drawn here, so the first row is the top of the table */
@@ -2062,7 +2064,7 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > .stem-tick { grid-area: 1 / 1 / 3 / auto; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > th { grid-column: 2; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > td[data-label="Score"] { grid-column: 3; }
-    .stem-paper-shell .midwrapper .stem-selecting table#myTable.gbstu.stem-stu tbody tr > td[data-label="Due"] { grid-column: 2 / 4; }
+    .stem-paper-shell .midwrapper .stem-selecting table#myTable.gbstu.stem-stu tbody tr > td.stem-grade-date { grid-column: 2 / 4; }
     .stem-selecting table.stem-stu .stem-row-act { display: none; }
 }
 @media (max-width: 640px) {
