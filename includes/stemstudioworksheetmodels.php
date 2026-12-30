@@ -1,10 +1,34 @@
 <?php
+// The model answered, but not with the JSON object asked for.
+class StemStudioBadReply extends RuntimeException {}
+
+// Shared by parallel groups only for the lifetime of one conversion.
+final class StemStudioImportBudget {
+    public int $writers=12;
+    public int $checks=32;
+    public ?float $deadline=null;
+    public bool $stopped=false;
+    // Only confirmed pages from this conversion. A question and its
+    // illustration can be on different sheets of the selected document.
+    public array $figurePages=[];
+    // Oversized label sets need their pre-split count, boxes and scan
+    // identity. These never come from a draft, retry or saved receipt.
+    public array $labelSets=[];
+}
+
 // Worksheet-only override. Never apply this route to grading or student hints.
 final class StemStudioWorksheetModels {
     const DRAFT='deepseek-v4.1-flash-1214';
     const VISION='gpt-6.1-terra';
     const SONNET='claude-sonnet-5.5';
     public static int $reviewsLeft=0;
+    public static ?StemStudioImportBudget $importBudget=null;
+
+    public static function stopOnThrottle(Throwable $error): bool {
+        if (!$error instanceof StemStudioModelRetry || !$error->throttled) return false;
+        if (self::$importBudget) self::$importBudget->stopped=true;
+        return true;
+    }
 
     public static function canReview(): bool {
         return self::$active && self::$reviewsLeft>0 && !empty(self::models()['review']);
@@ -88,7 +112,8 @@ final class StemStudioWorksheetModels {
             && $models['hint']['model']!==$models['draft']['model'];
     }
 
-    public static function payload(string $model,string $instruction,string $text,array $blocks,?array $schema): array {
+    public static function payload(string $model,string $instruction,string $text,array $blocks,?array $schema,
+        bool $pairedLabels=false): array {
         $parts=[];
         foreach ($blocks as $block) {
             if ($block['type']==='text') $parts[]=$block;
@@ -98,7 +123,13 @@ final class StemStudioWorksheetModels {
         }
         $parts[]=['type'=>'text','text'=>$text];
         if ($schema) $instruction.="\nReturn JSON matching ".json_encode($schema,JSON_THROW_ON_ERROR);
-        return (in_array($model,[self::VISION,'gpt-6.2-sol'],true) ? ['reasoning_effort'=>'high'] : []) + ['model'=>$model,'max_tokens'=>8192,'stream'=>false,'zdr'=>false,'min_discount_percent'=>0,
+        // Both halves of a large diagram must fit in one complete answer,
+        // including evidence for each endpoint. Only the paired read and
+        // page audit use the additional output allowance.
+        $paired=$pairedLabels && $model===self::DRAFT;
+        $options=$paired?['reasoning'=>['effort'=>'low']]:
+            (in_array($model,[self::VISION,'gpt-6.2-sol'],true)?['reasoning_effort'=>'high']:[]);
+        return $options+['model'=>$model,'max_tokens'=>$paired?16384:8192,'stream'=>false,'zdr'=>false,'min_discount_percent'=>0,
             'response_format'=>['type'=>'json_object'],'messages'=>[['role'=>'system','content'=>$instruction],
                 ['role'=>'user','content'=>$parts]]];
     }

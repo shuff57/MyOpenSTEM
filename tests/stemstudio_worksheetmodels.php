@@ -1,6 +1,7 @@
 <?php
 if (PHP_SAPI!=='cli') exit;
 require_once __DIR__.'/../includes/stemstudiomodels.php';
+expectWorksheet(StemStudioWorksheetModels::$importBudget===null,'Non-worksheet model entry started an import');
 require_once __DIR__.'/../includes/stemstudioconversion.php';
 require_once __DIR__.'/../includes/stemstudiocost.php';
 
@@ -23,7 +24,8 @@ try {
         stemStudioConvertDocument(['bytes'=>'invalid','type'=>'image'],'Bad');
         throw new RuntimeException('Invalid image accepted');
     } catch (InvalidArgumentException $e) {}
-    expectWorksheet(!StemStudioWorksheetModels::$active,'Leaked model on failure');
+    expectWorksheet(!StemStudioWorksheetModels::$active && StemStudioWorksheetModels::$importBudget===null &&
+        stemStudioModelSettings()['document']['hint']['model']==='original','Leaked worksheet routing or budget on failure');
     StemStudioWorksheetModels::$active=true;
     expectWorksheet(StemStudioWorksheetModels::independent($models),'Missing verification pair');
     expectWorksheet(!StemStudioWorksheetModels::canReview(),'Unexpected premium access');
@@ -54,6 +56,13 @@ try {
     unset($CFG['GEN']['stem_worksheet_terra_primary']);
     $vision=StemStudioWorksheetModels::payload($terra['hint']['model'],'inspect','question',[],null);
     expectWorksheet($vision['reasoning_effort']==='high' && $vision['zdr']===false,'Terra effort or ZDR');
+    $ordinary=StemStudioWorksheetModels::payload(StemStudioWorksheetModels::DRAFT,'inspect','question',[],null);
+    $paired=StemStudioWorksheetModels::payload(StemStudioWorksheetModels::DRAFT,'inspect','question',[],null,true);
+    expectWorksheet($ordinary['max_tokens']===8192 && !isset($ordinary['reasoning']) &&
+        $paired['max_tokens']===16384 && $paired['reasoning']===['effort'=>'low'] &&
+        $paired['messages']===$ordinary['messages'],'Paired label request allocation');
+    expectWorksheet($vision===StemStudioWorksheetModels::payload($terra['hint']['model'],'inspect','question',[],null,true),
+        'Paired labels changed another model');
     foreach ([$omni['hint'],$terra['draft']] as $other) {
         expectWorksheet(!isset(StemStudioWorksheetModels::payload($other['model'],'inspect','question',[],null)['reasoning_effort']),'Leaked effort');
     }

@@ -85,7 +85,8 @@ function stemStudioWrittenParts(array $render): array {
     $parts = [];
     if (empty($render['errors'])) {
         foreach ($render['jsparams'] as $ref => $params) {
-            if (is_int($ref) && ($params['qtype'] ?? null) === 'essay') {
+            $type=$params['qtype']??null;
+            if (is_int($ref) && ($type==='essay' || ($type==='draw' && isset($params['studioSketch'])))) {
                 $part = $ref % 1000;
                 if (($render['weights'][$part] ?? 0) > 0) {
                     $parts[] = $part;
@@ -118,6 +119,19 @@ function stemStudioIsNumericBestOf(array $variant): bool {
         $macro = '$hits = $hits + stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),';
         if ($loaded && str_starts_with($lines[0]??'', $macro) && str_ends_with($lines[0], ')')) {
             $values = explode(',', substr(array_shift($lines), strlen($macro), -1));
+            if (count($values)===3) {
+                $mode=array_pop($values);
+                if (!in_array($mode,['"scientific"','"number"','"relative"'],true)) return false;
+                foreach ($values as $j=>$token) {
+                    $value=substr($token,1,-1);
+                    if (!is_numeric($value) || !is_finite((float)$value) || $value!==trim($value) ||
+                        $token!==quoteQuickQuestionString($value)) return false;
+                    $values[$j]=$value;
+                }
+                if ($values[1]<0 || ($mode==='"relative"' && $values[1]==0)) return false;
+                $keys[]=($i+1).'. '.$values[0];
+                continue;
+            }
         } else {
             if ($load || array_shift($lines) !== 'if (stuansready($stuanswers,$thisq,'.$i.',$anstypes,"checknumeric")) {') return false;
             $prefix = '    if (abs(getstuans($stuanswers,$thisq,'.$i.') - (';
@@ -173,6 +187,10 @@ function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = n
                 $variant['a11yalttype'] = 0;
                 if (stemStudioIsNumericBestOf($variant)) continue;
                 $single = in_array($variant['qtype'], ['essay', 'conditional'], true);
+                if ($variant['qtype']==='draw' && str_contains($variant['control']??'','studiosketch')) {
+                    require_once __DIR__.'/stemstudiosketch.php';
+                    $single=stemStudioSketchPart($variant,0);
+                }
                 if ($single) {
                     $written[] = 0;
                 }
@@ -221,6 +239,13 @@ function stemStudioRubricDraftExample(array $render, array $parts, array $weight
     $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' . $render['html'] . '</body></html>',
         LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($doc);
+    foreach ($xpath->query('//*[@data-studio-sketch-root]') as $board) {
+        $input = $xpath->query('.//input[@data-studio-sketch]', $board)->item(0);
+        if ($input && preg_match('/^qn(\d+)$/D', $input->getAttribute('name'), $match)) {
+            $part = (int)$match[1] % 1000;
+            $board->parentNode->replaceChild($doc->createTextNode(' [Teacher-graded drawing for part ' . ($part + 1) . '] '), $board);
+        }
+    }
     foreach ($xpath->query('//img[@alt] | //embed[@alt] | //svg[@aria-label]') as $figure) {
         $alt = trim($figure->getAttribute($figure->tagName === 'svg' ? 'aria-label' : 'alt'));
         $figure->parentNode->replaceChild($doc->createTextNode($alt === '' ? '' : ' [Figure: ' . $alt . '] '), $figure);

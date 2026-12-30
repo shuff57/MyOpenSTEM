@@ -39,6 +39,12 @@ function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn
     if (!$qset || ($secondsAfterStart !== null && $qset['lastmoddate'] > $stored['startTime'] + $secondsAfterStart)) {
         return null;
     }
+    // A native manual drawing is graded from the actual graphic. Do not
+    // send its encoded vertices to a text evaluator as an essay.
+    if (str_contains($qset['control']??'','studiosketch')) {
+        require_once __DIR__.'/stemstudiosketch.php';
+        if (stemStudioSketchPart($qset,$part)) return null;
+    }
     return ['points' => round($points, 6), 'key' => $key, 'feedbackKey' => implode('-', array_slice(explode('-', $key), 0, 3)),
         'hash' => hash('sha256', serialize([$key, $version['qid'], $version['seed'], $response, (float)$points, $qset['lastmoddate']])),
         'feedback' => $version['feedback'] ?? '', 'qid' => (int)$version['qid'], 'questionSetId' => (int)$setting['questionsetid'],

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/worksheetwording.php';
 
 // Automatic meaning checks for word cells in imported response tables. An
 // exact match never reaches this file. A non-matching answer is judged once
@@ -7,6 +8,58 @@
 // the exact result: an error never gives credit.
 
 const STEM_CELL_MEANING_MAX = 120;
+
+const STEM_CELL_CONTEXT_MAX = 1200;
+
+function stemCellMeaningSameWord(string $a, string $b): bool {
+    $a = stemCellMeaningFold($a);
+    $b = stemCellMeaningFold($b);
+    return $a === $b || $a === $b.'s' || $a === $b.'es' || $b === $a.'s' || $b === $a.'es';
+}
+
+function stemCellMeaningUnit(string $text): bool {
+    require_once __DIR__.'/worksheetprintedunit.php';
+    require_once __DIR__.'/worksheetresponseplan.php';
+    // Folding writes "²" as "^2" but leaves a superscript minus, so write a
+    // negative power out first.
+    $plain = preg_replace_callback('/⁻([¹²³])/u', static fn($m) => '^-'.strtr($m[1], ['¹'=>'1','²'=>'2','³'=>'3']), $text) ?? $text;
+    return mb_strlen($text) <= 24 && preg_match('~^'.stemStudioUnitSymbols().'$~uD', stemStudioUnitFold($plain)) === 1;
+}
+
+function stemCellMeaningMark($context): array {
+    // New repeated-column controls carry a separate cache identity.
+    // Published string controls must replay exactly as recorded.
+    $scope = null;
+    // Figure labels sit side by side, so a neighbour's plural is its answer too.
+    $label = false;
+    if (is_array($context) && array_is_list($context) && count($context)===2 && $context[1]==='label-v1') {
+        $context = $context[0];
+        $label = true;
+    }
+    if (is_array($context) && array_is_list($context) && count($context)===2 &&
+        is_string($context[1]) && preg_match('/^column-v1:[a-f0-9]{64}$/D', $context[1])) {
+        [$context,$scope] = $context;
+    }
+    // Newer imports: ['context', 'guard-v1', kind, scope, wrong words...]. A kind is
+    // 'label', 'blank' or 'cell', with '-closed' when the page prints the choices.
+    // Deterministic vetoes come before the model. Older marks replay as recorded.
+    $blocked = null;
+    $closed = false;
+    $number = false;
+    $compound = false;
+    if (is_array($context) && array_is_list($context) && count($context)>=4 && $context[1]==='guard-v1' &&
+        $context===array_filter($context,'is_string')) {
+        // Verdicts are cached per instruction wording: a new one starts over.
+        $scope = 'guard-v2'.$context[3];
+        $label = !str_starts_with($context[2],'cell');
+        $closed = str_ends_with($context[2],'-closed');
+        $number = $context[2]==='number';
+        $compound = str_starts_with($context[2],'cell-unit');
+        $blocked = array_slice($context,4);
+        $context = $context[0];
+    }
+    return [$context,$scope,$label,$blocked,$closed,$number,$compound];
+}
 
 function stemCellMeaningFold(string $value): string {
     return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $value) ?? ''));

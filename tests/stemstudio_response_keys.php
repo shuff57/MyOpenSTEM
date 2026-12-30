@@ -32,7 +32,9 @@ foreach (['Helium | He'=>'Hydrogen | He','Protons | Electrons'=>'Electrons | Pro
     $copy['diagram']=['id'=>'periodic-table','source'=>'periodic-table','alt'=>'Periodic table','params'=>[]];
     $copy['referenceKey']=str_replace($from,$to,$copy['referenceKey']);
     stemStudioRecordCheck($copy,'blind');
-    responseCheck($copy['verified'],'Exercise a previously verified essay with its source illustration');
+    responseCheck(!$copy['verified'] && stemStudioSolutionEvidence($copy)!==null,
+        'A signed solution cannot verify several blanks as one answer');
+    $copy['verified']=$copy['answerVerified']=true; // Prior imports could carry these flags.
     $held=finishExample($copy);
     responseCheck($held['type']==='essay' && !$held['verified'] && !empty($held['sourceWarning']) &&
         $held['referenceKey']===$copy['referenceKey'] && !isset($held['answerSeal']),'Hold duplicate, shifted or incomplete keys for review');

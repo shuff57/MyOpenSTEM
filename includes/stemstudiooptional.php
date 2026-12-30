@@ -17,13 +17,19 @@ function stemStudioQuantityHint(array &$question,int $i): void {
     $question['text']=str_replace($box,'<small>'.encodeQuickQuestionText($hint).'</small><br>'.$box,$question['text']);
 }
 
-// Preserve NumberScorePart's absolute and relative limits. Only best-of
-// scoring already allows a floating-point margin at rounding boundaries.
-function stemStudioQuantityLimit(float $key,$rawTolerance,bool $bestOf=false): float {
+// With no authored tolerance, retain the ordinary relative default.
+function stemStudioRelativeLimit(float $key): float {
     $epsilon=$key==0 ? 1E-12 : min(1,abs($key))*1E-12;
-    if ($rawTolerance==='') return $key==0 ? .0015/1000+$epsilon : (abs($key)+$epsilon)*(.0015+1E-12);
-    $tol=(float)$rawTolerance;
-    return $tol+max($epsilon,$bestOf && $tol>0 ? abs($key)*PHP_FLOAT_EPSILON : 0);
+    return $key==0 ? .0015/1000+$epsilon : (abs($key)+$epsilon)*(.0015+1E-12);
+}
+
+// Preserve the key and the tolerance as decimal strings. A comparison
+// against a float or a rounded key can erase the last significant digit.
+function stemStudioQuantityArguments(array $part, bool $scientific): string {
+    $key=trim((string)$part['number']);
+    $tolerance=trim((string)$part['tolerance']);
+    return quoteQuickQuestionString($key).','.quoteQuickQuestionString($tolerance).','.
+        ($scientific?'"scientific"':'"number"');
 }
 
 // A native conditional question has one score across all submitted answer boxes.
@@ -37,39 +43,34 @@ function stemStudioBestOfQuestion(array $item, array $question): array {
     }
     $control = ['$anstypes = "' . implode(',', array_fill(0, $count, 'number')) . '"', '$hits = 0'];
     $keys = [];
-    $loaded = false;
     foreach ($parts as $i => $part) {
         if ($part['type'] !== 'number' || ($part['units'] ?? '') !== '' || ($part['sigfigs'] ?? '') !== '') {
             throw new InvalidArgumentException(_('Best-of grading supports numeric answers with absolute tolerances. Put units in the prompt or restore individual point weights.'));
         }
         $key = filter_var($part['number'] ?? '', FILTER_VALIDATE_FLOAT);
+        if (!empty($item['worksheetImport'])) {
+            require_once __DIR__.'/worksheetprecision.php';
+            $part['tolerance'] = stemStudioImportTolerance($item,$part,true);
+        }
         $rawTolerance = $part['tolerance'] ?? '';
         $tol = $rawTolerance === '' ? 0 : filter_var($rawTolerance, FILTER_VALIDATE_FLOAT);
         if ($key === false || !is_finite($key) || $tol === false || !is_finite($tol) || $tol < 0) {
             throw new InvalidArgumentException(sprintf(_('Check the number and tolerance for part %d.'), $i + 1));
         }
-        $value = json_encode($key);
+        $value = $rawTolerance==='' ? json_encode($key) : trim((string)$part['number']);
         $keys[] = ($i + 1) . '. ' . $value;
-        $limit = stemStudioQuantityLimit($key,$rawTolerance,true);
+        $limit = stemStudioRelativeLimit($key);
         if (!is_finite($limit) || $limit <= 0) {
             throw new InvalidArgumentException(sprintf(_('Check the number and tolerance for part %d.'), $i + 1));
         }
         if (isset($part['pin'])) $control[] = '$answerboxsize['.$i.'] = 5';
-        if (stemStudioScientificInput($item,$part)) {
-            if (!$loaded) {
-                $control[]='loadlibrary("stemstudioquantity")';
-                $loaded=true;
-            }
-            $control[]='$hits = $hits + stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),'.$value.','.json_encode($limit).')';
-            stemStudioQuantityHint($question,$i);
-            continue;
-        }
-        // An untouched field must never count as zero.
-        $control[] = 'if (stuansready($stuanswers,$thisq,'.$i.',$anstypes,"checknumeric")) {';
-        $control[] = '    if (abs(getstuans($stuanswers,$thisq,'.$i.') - ('.$value.')) < '.json_encode($limit).') {';
-        $control[] = '        $hits = $hits + 1';
-        $control[] = '    }';
-        $control[] = '}';
+        if ($i===0) $control[]='loadlibrary("stemstudioquantity")';
+        $scientific=stemStudioScientificInput($item,$part);
+        if ($rawTolerance!=='') $args=stemStudioQuantityArguments($part,$scientific);
+        elseif ($scientific) $args=$value.','.json_encode($limit);
+        else $args=quoteQuickQuestionString($value).','.quoteQuickQuestionString(json_encode($limit)).',"relative"';
+        $control[]='$hits = $hits + stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),'.$args.')';
+        if ($scientific) stemStudioQuantityHint($question,$i);
     }
     $control[] = '$answer = min(1,$hits/'.$required.')';
     $control[] = '$showanswer = ' . quoteQuickQuestionString(implode(' · ', $keys));

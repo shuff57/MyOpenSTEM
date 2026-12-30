@@ -6,6 +6,7 @@ require_once '../init.php';
 require_once '../includes/stemstudio.php';
 require_once '../includes/stemstudioconversion.php';
 require_once '../includes/stemstudioimportstatus.php';
+require_once '../includes/stemstudioimportrequest.php';
 require_once '../includes/stemstudiolibrary.php';
 require_once '../includes/stemstudiosource.php';
 require_once '../includes/stemstudiopdf.php';
@@ -50,22 +51,18 @@ try {
     }
     $settings = stemStudioSettings($DBH, $aid);
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
-        stemStudioJson(['usage'=>stemStudioImportStatus(stemStudioLoad($DBH,$aid,$userid,'lastImport')['document'],$usageDir),
-            'draft' => stemStudioLoad($DBH, $aid, $userid, 'draft'),
+        $last = stemStudioLoad($DBH,$aid,$userid,'lastImport')['document'];
+        $draft = stemStudioLoad($DBH, $aid, $userid, 'draft');
+        if (is_array($draft['document'])) stemStudioRefreshRetiredResults($draft['document']);
+        stemStudioJson(['usage'=>stemStudioImportStatus($last,$usageDir),'progress'=>stemStudioImportProgress($last),
+            'draft'=>$draft,
             'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings,
             'courseBooks' => stemStudioCourseBooks($DBH, $cid), 'coursePdfs' => stemStudioCoursePdfs($DBH, $cid)]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'lastImport') {
-        $last = stemStudioLoad($DBH,$aid,$userid,'lastImport')['document'];
-        if (($last['state'] ?? '') === 'running' && $last['started'] <= time()-STEM_STUDIO_IMPORT_EXPIRY) {
-            $last['state'] = ($last['stage']??'')==='redraw' ? 'ready' : 'failed';
-        }
-        $usage = stemStudioImportStatus($last,$usageDir);
-        if (($last['state']??'')==='running') unset($last['draft']);
-        elseif (!empty($last['draft']['questions'])) $last['draft']=stemStudioRecoverWorksheetFields($last['draft']);
-        unset($last['usageFile'],$last['fingerprint'],$last['previousNano'],$last['previousPartial']);
-        stemStudioJson(['conversion'=>$last,'usage'=>$usage,'progress'=>stemStudioImportProgress($last)]);
+        $last = stemStudioReadImport($DBH,$aid,$userid);
+        stemStudioJson(stemStudioLatestImport($last['document'],$usageDir) + ['importRevision'=>$last['revision']]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
@@ -119,61 +116,14 @@ try {
     }
     if ($action === 'convertWorksheet' && isset($_FILES['file'])) {
         $file = $_FILES['file'];
-        if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > 20*1024*1024) {
+        if (($file['error']??-1) !== UPLOAD_ERR_OK || !is_string($file['tmp_name']??null) ||
+            !is_uploaded_file($file['tmp_name']) || $file['size'] > STEM_STUDIO_SOURCE_MAX_BYTES) {
             throw new InvalidArgumentException(_('Upload a worksheet up to 20 MB.'));
         }
         $title = stemStudioText($file['name'],254,true);
-        $previous = stemStudioLoad($DBH,$aid,$userid,'lastImport');
-        if (($previous['document']['state'] ?? '') === 'running' && $previous['document']['started'] > time()-STEM_STUDIO_IMPORT_EXPIRY) {
-            throw new StemStudioConflict(_('An import is already running. Check the latest import instead.'));
-        }
-        $word = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION))==='docx';
-        $fingerprint = stemStudioImportFingerprint($file['tmp_name'],$word,$_POST,StemStudioWorksheetModels::models());
-        $prior = stemStudioImportStatus($previous['document'],$usageDir);
-        $plan = ($_POST['reuse']??'')==='1' ? stemStudioImportRetryPlan($previous['document'],$fingerprint) : null;
-        if ($plan===[]) {
-            $draft = stemStudioRecoverWorksheetFields($previous['document']['draft']);
-            $draft['title'] = $draft['sourceLabel'] = $title;
-            stemStudioJson(['draft'=>$draft,'reused'=>true,'usage'=>$prior,
-                'previewPdf'=>$word ? base64_encode(stemStudioWordPdf($file['tmp_name'])) : null]);
-            exit;
-        }
         stemStudioRequireWorksheetRuntimes();
-        if (!StemStudioWorksheetModels::ready()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
-        stemStudioUseModelBudget('worksheet',12);
-        $job = ['title'=>$title,'started'=>time(),'state'=>'running','fingerprint'=>$fingerprint,
-            'usageFile'=>$usageDir ? StemStudioUsage::filename() : null,
-            'previousNano'=>$prior['total']??0,'previousPartial'=>$prior['partial']??false];
-        $revision = stemStudioSave($DBH,$aid,$userid,'lastImport',$previous['revision'],$job)['revision'];
-        // Keep the result available after a proxy timeout, without persisting the original file.
-        ignore_user_abort(true);
-        session_write_close();
-        try {
-            $data = $word ? stemStudioWordPdf($file['tmp_name']) : file_get_contents($file['tmp_name']);
-            $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($data);
-            if (!in_array($mime,['application/pdf','image/png','image/jpeg','image/webp'],true)) {
-                throw new InvalidArgumentException(_('Choose a DOCX, PDF, PNG, JPEG or WebP worksheet.'));
-            }
-            $checkpoint=static function (string $stage,array $partial) use (&$job,&$revision,$DBH,$aid,$userid) {
-                $next=stemStudioCheckpoint($job,$stage,$partial);
-                if (strlen(json_encode($next,JSON_INVALID_UTF8_SUBSTITUTE))>2500000) return;
-                $revision=stemStudioSave($DBH,$aid,$userid,'lastImport',$revision,$next)['revision'];
-                $job=$next;
-            };
-            $draft = stemStudioConvertDocument(['checkpoint'=>$checkpoint,'type'=>$mime==='application/pdf'?'document':'image','bytes'=>$data,
-                'retryDraft'=>$plan ? $previous['document']['draft'] : null,'retryIndices'=>$plan,
-                'reuseFigures'=>($_POST['reuse']??'')==='1','fullConversion'=>($_POST['reuse']??'')!=='1',
-                'firstPage'=>$_POST['firstPage']??'', 'lastPage'=>$_POST['lastPage']??''],$title,$job['usageFile']);
-            $complete=['state'=>'ready','draft'=>$draft]+$job;
-            unset($complete['stage'],$complete['keys']);
-            stemStudioSave($DBH,$aid,$userid,'lastImport',$revision,$complete);
-            $job=$complete;
-        } catch (Throwable $error) {
-            $job['state'] = 'failed';
-            stemStudioSave($DBH,$aid,$userid,'lastImport',$revision,$job);
-            throw $error;
-        }
-        stemStudioJson(['draft'=>$draft,'usage'=>stemStudioImportStatus($job,$usageDir),'previewPdf'=>$word ? base64_encode($data) : null]);
+        $word=strtolower(pathinfo($title,PATHINFO_EXTENSION))==='docx';
+        stemStudioJson(stemStudioSubmitImport($DBH,$aid,$userid,$usageDir,$file['tmp_name'],$title,$word,$_POST));
         exit;
     }
     $raw = file_get_contents('php://input', false, null, 0, 2500001);
@@ -199,8 +149,7 @@ try {
             $item = $body['item'] ?? null;
             if (!is_array($item)) throw new InvalidArgumentException(_('Choose a question.'));
             // A preview may show an unapproved draft. Never persist this override.
-            $item['approved'] = true;
-            $result = ['check'=>stemStudioCheckDraft($DBH,['questions'=>[$item]],$canGradeAxes)[0]];
+            $result = ['check'=>stemStudioCheckDraft($DBH,['questions'=>[stemStudioPrivatePreviewItem($item)]],$canGradeAxes)[0]];
             break;
         case 'saveCourseBook':
         case 'removeCourseBook':
@@ -293,7 +242,7 @@ try {
             if (!$usageDir || !StemStudioWorksheetModels::enabled() || !StemStudioWorksheetModels::ready()) {
                 throw new InvalidArgumentException(_('Configure worksheet inference and cost tracking first.'));
             }
-            $last=stemStudioLoad($DBH,$aid,$userid,'lastImport');
+            $last=stemStudioAvailableImport($DBH,$aid,$userid);
             $job=$last['document']??[];
             [$question,$path]=stemStudioOriginalCrop($job,stemStudioText($body['id']??'',90,true));
             stemStudioUseModelBudget('redraw',12);
@@ -303,7 +252,7 @@ try {
             $job['started']=time();
             $job['usageFile']=StemStudioUsage::filename();
             $running=['state'=>'running','stage'=>'redraw']+$job;
-            $rev=stemStudioSave($DBH,$aid,$userid,'lastImport',$last['revision'],$running)['revision'];
+            $rev=stemStudioStoreImport($DBH,$aid,$userid,$last['revision'],$running,$last['carry']??null);
             ignore_user_abort(true);
             session_write_close();
             $diagram=null;
@@ -331,9 +280,7 @@ try {
             break;
         case 'convertWorksheet':
             stemStudioRequireWorksheetRuntimes();
-            stemStudioUseModelBudget('worksheet',12);
-            $result = ['draft'=>stemStudioConvertDocument(stemStudioWorksheetAttachment($body['data'] ?? null),
-                stemStudioText($body['filename'] ?? '',254,true))];
+            $result=stemStudioJsonImport($DBH,$aid,$userid,$usageDir,$body);
             break;
         case 'generate':
         case 'generateFromChapter':
@@ -393,7 +340,7 @@ try {
                 }
                 foreach ($issues as $issue) {
                     $item = $draft['questions'][$issue['index']];
-                    if (isset($item['diagram']) || isset($item['worksheetImport']) || !empty($item['variants']) || $item['type']==='plot') {
+                    if (stemStudioHasSketch($item) || isset($item['diagram']) || isset($item['worksheetImport']) || !empty($item['variants']) || $item['type']==='plot') {
                         throw new InvalidArgumentException(_('Review imported questions, diagrams and versions directly in the editor.'));
                     }
                 }
@@ -535,6 +482,9 @@ try {
         default:
             stemStudioJson(['error' => _('Unsupported request.')], 404);
             exit;
+    }
+    if (in_array($action, ['autosave', 'check', 'saveDraft'], true)) {
+        $result['approvalIssues'] = stemStudioApprovalIssues($body['draft'], $draft);
     }
     stemStudioJson($result);
 } catch (StemStudioModelBudgetExceeded $error) {

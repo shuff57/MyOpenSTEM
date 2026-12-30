@@ -71,12 +71,52 @@ stemStudioValidateGradingRubrics($settings,$questions);
 // A generated header or a numeric result at a few seeds must not exempt custom logic.
 $info->order=[1];
 $control=$numeric['control'];
+// Older controls with an embedded comparison remain recognized. Check
+// changed operands and hit counting in both control formats.
+$legacy=$item;
+foreach ($legacy['parts'] as &$part) unset($part['tolerance']);
+unset($part);
+$relative=rubricRow($legacy);
+rubricCheck(stemStudioIsNumericBestOf($relative),'Generated relative-tolerance pool should be recognized');
+foreach (['"not-numeric"','"relative"+1','"numbers"'] as $replacement) {
+    $modified=str_replace('"relative"',$replacement,$relative['control']);
+    rubricCheck($modified!==$relative['control'] && !stemStudioIsNumericBestOf(['control'=>$modified]+$relative),
+        'Unrecognized score mode accepted');
+}
+// Keep the published layout here so the test exercises an older control
+// even after the compiler starts generating a different layout.
+$old=['control'=><<<'LEGACY'
+$anstypes = "number,number"
+$hits = 0
+if (stuansready($stuanswers,$thisq,0,$anstypes,"checknumeric")) {
+    if (abs(getstuans($stuanswers,$thisq,0) - (-3)) < 0.004500000003001501) {
+        $hits = $hits + 1
+    }
+}
+if (stuansready($stuanswers,$thisq,1,$anstypes,"checknumeric")) {
+    if (abs(getstuans($stuanswers,$thisq,1) - (0)) < 1.500001e-6) {
+        $hits = $hits + 1
+    }
+}
+$answer = min(1,$hits/1)
+$showanswer = "1. -3 · 2. 0"
+LEGACY
+]+$relative;
+rubricCheck(stemStudioIsNumericBestOf($old),'Older conditional rule requires no rubric');
+foreach ([['$hits = $hits + 1','$hits = $hits + 2'],['(-3)','(rand(1,2))']] as [$find,$replace]) {
+    $modified=str_replace($find,$replace,$old['control']);
+    rubricCheck($modified!==$old['control'] && !stemStudioIsNumericBestOf(['control'=>$modified]+$old),
+        'Changed legacy control accepted');
+}
 foreach ([
     ['control'=>'$anstypes = "number,number"'."\n".'$answer = 1'],
     ['control'=>str_replace('number,number','number,essay',$control)],
     ['control'=>$control."\n".'$answer = -2'],
-    ['control'=>str_replace('$hits = $hits + 1','$hits = $hits + 2',$control)],
-    ['control'=>str_replace('(-3)','(rand(1,2))',$control)],
+    ['control'=>str_replace('$hits = $hits + stemstudioquantityscore','$hits = $hits + 2*stemstudioquantityscore',$control)],
+    ['control'=>str_replace('"-3"','rand(1,2)',$control)],
+    ['control'=>str_replace('"0.05"','"-1"',$control)],
+    ['control'=>str_replace('"number"','"expression"',$control)],
+    ['control'=>str_replace('"0.05"','"0.05"+1',$control)],
     ['control'=>str_replace('min(1,$hits/2)','min(1,$hits/9)',$control)],
     ['control'=>substr($control,0,-2)],
     ['qcontrol'=>'$anstypes = "essay"'],

@@ -152,7 +152,11 @@ function stemStudioFigureSettings(string $id, $params): string {
 }
 
 function stemStudioRenderFigure(array $body): string {
-    return stemStudioSaveImage(stemStudioRenderPng($body));
+    $id = stemStudioSaveImage(stemStudioRenderPng($body));
+    if (stemStudioStudentSettings($body['id'], $body['params'])) {
+        stemStudioRememberStudentRender(stemStudioStudentRenderKey($body['id'], $body['params'], $id));
+    }
+    return $id;
 }
 
 function stemStudioFigurePreview(array $body): array {

@@ -1,20 +1,10 @@
 <?php
+require_once __DIR__.'/worksheetdeviation.php';
 // Compute independent facts before reading an essay key. Only a separate
 // semantic comparison can establish that the whole explanation matches.
 function stemStudioComputedFacts(array $item): ?array {
+    if (stemStudioDeviationRequest($item['prompt'])) return stemStudioDeviationFacts($item['prompt']);
     $s=stemStudioPlainProblem($item['prompt']);
-    if (preg_match('/Calculate the standard deviation\.$/iD',$s) &&
-        preg_match('/((?:\d+(?:\.\d+)? [a-z]+ *, *){2,49}\d+(?:\.\d+)? [a-z]+)\. Calculate/i',$s,$set)) {
-        preg_match_all('/(\d+(?:\.\d+)?) ([a-z]+)/i',$set[1],$data);
-        if (count(array_unique($data[2]))!==1) return null;
-        $n=count($data[1]);
-        $total=array_sum($data[1]);
-        $mean=$total/$n;
-        $squares=array_map(static fn($x)=>($x-$mean)**2,$data[1]);
-        $ss=array_sum($squares);
-        return ['sum'=>$total,'mean'=>$mean,'squared deviations'=>$squares,'sum of squares'=>$ss,
-            'population SD'=>sqrt($ss/$n),'sample SD'=>sqrt($ss/($n-1)),'unit'=>$data[2][0]];
-    }
     $params=$item['diagram']['params']??[];
     $kind=$item['diagram']['source']??'';
     if ($kind==='geometry-diagram' && preg_match('/^Find the volume of each figure\. +Round your answers to the nearest tenth, if necessary\.$/D',$s)) {
