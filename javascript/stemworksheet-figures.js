@@ -68,22 +68,23 @@ export function unverifiedPictures(sheet, library) {
         for (const [index, img] of images.entries()) {
             const src = img.getAttribute('src') || '';
             const stock = stockImage(src, sheet.figures);
-            if (!stock && (nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid'))) continue;
+            const description = descriptions?.[index]?.alt ?? (images.length === 1 ? diagram?.alt : undefined);
+            if (!description && !stock && (nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid'))) continue;
             const source = stock || (images.length === 1 ? diagram?.source : undefined);
-            if (source && (known.has(source) || Object.hasOwn(nativeSettings, source))) continue;
-            pictures.push({where, src, version, source, description: descriptions?.[index]?.alt});
+            if (!description && source && (known.has(source) || Object.hasOwn(nativeSettings, source))) continue;
+            pictures.push({where, src, version, source, description});
         }
     }
-    inspect(sheet.directionsHtml, 'introduction');
+    inspect(sheet.directionsHtml, 'introduction', null, undefined, sheet.directionsPictures);
     for (const [index, item] of sheet.questions.entries()) {
         if (!item.include) continue;
         for (const [which, form] of [item, ...(item.versions || [])].entries()) {
             const where = 'question ' + (index + 1) + (sheet.versionCount > 1 ? ' ' + String.fromCharCode(65 + which) : '');
-            inspect(form.context, where, which);
+            inspect(form.context, where, which, undefined, form.contextPictures);
             inspect(form.html, where, which, form.diagram, form.studentPictures);
         }
     }
-    inspect(sheet.endingHtml, 'closing section');
+    inspect(sheet.endingHtml, 'closing section', null, undefined, sheet.endingPictures);
     return pictures;
 }
 
@@ -132,10 +133,7 @@ export function figureActions({root, tools, node, field, button, run, parent, da
     if (!data.html.includes('<img')) return;
     const source = data.diagram?.source;
     const pins = data.html.includes('studio-answer-pin');
-    if (!source && !pins) {
-        if (data.diagram?.alt && !data.studentPictures) node('p', 'Student description for picture 1 — ' + data.diagram.alt, parent);
-        return;
-    }
+    if (!source && !pins) return;
     const content = fragment(data.html);
     if (!tools || content.querySelectorAll('img').length !== 1) return;
     const actions = node('div', null, parent);

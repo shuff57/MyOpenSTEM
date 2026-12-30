@@ -519,9 +519,10 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         // Only the teacher supplies it. Never copy the source's own label.
         const image = images.length === 1 ? images[0] : null;
         const asset = image?.dataset.worksheetFigure;
-        if (property === 'html' && asset && !sheet.figures[asset]?.stock && !data.diagram && !data.masks &&
-            !original?.[0]?.answerSpaces && !editable.contains(image.closest('li, [role=group], [role=radiogroup], .studio-diagram'))) {
-            const entry = {asset, ...original?.[0]};
+        if (property === 'html' && asset && !sheet.figures[asset]?.stock && !data.diagram?.source && !data.masks &&
+            !image.matches('[class*="worksheet-"]') && !original?.[0]?.answerSpaces &&
+            !editable.contains(image.closest('li, [role=group], [role=radiogroup], .studio-diagram'))) {
+            const entry = {asset, alt: data.diagram?.alt || '', ...original?.[0]};
             const description = field(parent, 'Student description for this picture', entry.alt || '', value => {
                 entry.alt = value.trim();
                 syncDescription();
@@ -534,6 +535,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 const current = editable.querySelector('img');
                 const same = current?.dataset.worksheetFigure === asset;
                 description.parentElement.hidden = !same;
+                // Once edited, migrate a source-less upload's old description
+                // to the same position-bound record used by imported pictures.
+                delete data.diagram;
                 if (same && entry.alt) data[pictureField] = [{...entry}];
                 else delete data[pictureField];
                 if (same) {
@@ -559,6 +563,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                     describe(pictures);
                 });
             }
+        } else if (property === 'html' && image && !data.diagram?.source && data.diagram?.alt) {
+            node('p', 'Student description for picture 1 — ' + data.diagram.alt, parent);
         }
         editable.onpaste = event => {
             event.preventDefault();
@@ -819,11 +825,27 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const draft = source === 'draft' ? getDraft() : undefined;
             if (draft && !draft.questions.length) throw new Error('Add a question to the draft first.');
             const {worksheet, drawings} = await api('worksheetSource', {source, draft, versionCount: count, drawings: 1});
-            const painted = drawings?.length ? await paintWorksheetDrawings(worksheet, drawings) : worksheet;
-            const project = painted === worksheet ? worksheet :
-                (await api('checkWorksheet', {worksheet: painted, output: 'json'})).worksheet;
+            // The server already validated the ordinary, held worksheet.
+            // A failure while enhancing it must not cost the other questions.
+            let project = worksheet;
+            if (drawings?.length) {
+                try {
+                    const painted = await paintWorksheetDrawings(worksheet, drawings);
+                    if (painted !== worksheet) {
+                        const checked = await api('checkWorksheet', {worksheet: painted, output: 'json'});
+                        if (!checked.worksheet?.questions) throw new Error('Missing worksheet');
+                        requireSize(checked.worksheet);
+                        project = checked.worksheet;
+                    }
+                } catch {
+                    // Keep the original warnings for paper replacements.
+                }
+            }
             requireSize(project);
             setProject(project);
+            if (drawings?.length && project === worksheet) {
+                return 'Questions loaded. Drawings could not be verified. Review the flagged questions before printing.';
+            }
             return 'Questions loaded. Uncheck any to leave out. Select a prompt to edit its text and response space.';
         });
     };

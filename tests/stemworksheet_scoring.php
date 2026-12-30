@@ -83,7 +83,7 @@ foreach (['hyphens:var(--rule)', 'hyphens:none;mask:none', 'overflow-wrap:inheri
 // Native static prompt drawings use a transient response alongside the held
 // item. Neither the old client nor the saved-file reader accepts SVG.
 $axis = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PRIVATE_FIXTURE_MARKER" ' .
-    'viewBox="0 0 300 120" width="100%" style="max-width:25em">' .
+    'viewBox="0 0 300 120" font-size="16" width="100%" style="max-width:25em">' .
     '<rect width="300" height="120" fill="#fff"/><g stroke="#346" stroke-width="2">' .
     '<path d="M12 60H280 M20 50V70 L22,70"/><polyline points="32,20 42,30 60,45" fill="none"/>' .
     '<ellipse cx="200" cy="60" rx="31.333333333333" ry="11" fill="none"/>' .
@@ -137,6 +137,33 @@ foreach ([$axis . $axis, '<label>' . $axis . '</label>', '<div role="group">' . 
     str_replace('300 120', '90000 120', $axis)] as $input) {
     checkPaper(!isset($probe($input)['pendingDrawing']), 'Hold mixed, staged or unsupported images');
 }
+// A paper drawing cannot depend on styles from the surrounding page.
+// Changing the size of covered text, for example, could expose a label.
+$label = '<text x="12" y="60">HIDDEN</text><rect x="8" y="45" width="53" height="22" fill="white"/>';
+$covered = str_replace('</svg>', $label . '</svg>', $axis);
+$inherits = str_replace(' font-size="16"', '', $covered);
+foreach ([
+    $covered, $inherits, str_replace(' font-size="16"', '', $axis),
+    str_replace('</svg>', '<circle cx="17" cy="94" r="12" fill="white"/></svg>', $axis),
+    str_replace('</svg>', '<path d="M10 80H100V110H10Z" fill="white"/></svg>', $axis),
+    '<div style="font-size:8px">' . $inherits . '</div>',
+    '<p style="font-family:serif">' . $axis . '</p>', '<div style="overflow:hidden">' . $axis . '</div>',
+    '<p style="color:white">' . str_replace('>0</text>', '>HIDDEN</text>', str_replace('<text ', '<text fill="currentColor" ', $axis)) . '</p>',
+    '<figure aria-hidden="true">' . $axis . '</figure>', '<div hidden>' . $axis . '</div>',
+    str_replace('width="100%"', 'width="120" height="300"', $axis),
+    '<div class="studio-chart"></div>' . $axis, $axis . '<div class="studio-chart">No data</div>',
+] as $input) {
+    checkPaper(!isset($probe($input)['pendingDrawing']), 'Hold dependent or covered labels and unrelated charts');
+}
+$long = $probe($axis . str_repeat('X', 60000 - mb_strlen($heldItem['html'])));
+checkPaper(mb_strlen($long['html']) === 60000 && !isset($long['pendingDrawing']), 'Hold oversized paper replacement');
+$longKey = ['type' => 'number', 'description' => 'Large answer',
+    'control' => '$answer = 4' . "\n" . '$showanswer = "' . str_repeat('A', 11000) . '"',
+    'text' => $axis . '<p>VALUE $answerbox</p>'];
+$plainKey = stemWorksheetRenderItem($DBH, array_replace($longKey, ['text' => '<p>VALUE $answerbox</p>']), 7, 0, true, 4);
+$tooLarge = stemWorksheetRenderItem($DBH, $longKey, 7, 0, true, 4, collectDrawing: true);
+checkPaper(mb_strlen($plainKey['key']) > 10000 && !isset($tooLarge['pendingDrawing']) &&
+    $tooLarge['issue'] === 'interactive' && !$tooLarge['key'], 'Hold oversized paper key');
 // Exercise the assignment path, including the separate response and two
 // forms, without a site or a student's data.
 require_once 'assess2/AssessInfo.php';

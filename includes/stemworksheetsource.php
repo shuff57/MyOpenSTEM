@@ -194,7 +194,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     // drawing may replace only its own warning, never a second omission.
     $drawing = null;
     if ($collectDrawing && !$scripts && $type !== 'draw' && str_contains($html, 'worksheet-unsupported') &&
-        stripos($raw, '<svg') !== false && !str_contains($raw, '#stem-worksheet-figure-')) {
+        stripos($raw, '<svg') !== false && stripos($raw, 'studio-chart') === false && !str_contains($raw, '#stem-worksheet-figure-')) {
         $drawing = [];
         $candidate = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native', staticDrawing: $drawing);
         if ($drawing && substr_count($candidate, $drawing['token']) === 1 && substr_count($candidate, '<img ') === 1) {
@@ -216,18 +216,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $choiceSets = [];
     $answer = $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
         $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? ''), $key['jsparams'] ?? [], $choiceSets, $wholeScoreParts > 1);
-    $pending = [];
-    if ($drawing) {
-        if (!$issue && $answer !== '') {
-            $pending['pendingDrawing'] = $drawing + ['html' => $html, 'key' => $answer];
-            if ($choiceSets) $pending['pendingDrawing']['choiceSets'] = $choiceSets;
-        }
-        $html = $held;
-        $issue = 'interactive';
-        $answer = '';
-        $choiceSets = [];
-    }
-    return $pending + ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
+    $item = ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
         ...($wholeScoreParts > 1 ? ['wholeScoreParts' => $wholeScoreParts] : []),
         ...($choiceSets ? ['choiceSets' => $choiceSets] : []),
         'lines' => match ($type) {
@@ -235,6 +224,23 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
             'multipart', 'conditional' => 0,
             default => min(6, max(3, 1 + (int)ceil($points))),
         }];
+    if (!$drawing) return $item;
+
+    // Use the real content validator before offering the replacement.
+    // Otherwise one oversized prompt or key can reject every version.
+    if (!$issue && $answer !== '') {
+        try {
+            $checked = stemWorksheetContent($item);
+            if (!$checked['issue'] && substr_count($checked['html'], $drawing['token']) === 1) {
+                $item['pendingDrawing'] = $drawing + ['html' => $html, 'key' => $answer];
+                if ($choiceSets) $item['pendingDrawing']['choiceSets'] = $choiceSets;
+            }
+        } catch (InvalidArgumentException $e) {
+            // Keep this version's original warning.
+        }
+    }
+    unset($item['choiceSets']);
+    return array_replace($item, ['html' => $held, 'issue' => 'interactive', 'key' => '']);
 }
 
 function stemWorksheetItem(int $slot, string $title, float $points, int $qid, int $seed): array {

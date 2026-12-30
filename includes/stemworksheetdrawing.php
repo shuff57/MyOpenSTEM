@@ -12,6 +12,7 @@ final class StemWorksheetDrawing {
     ];
     private DOMDocument $output;
     private int $count = 0;
+    private array $labelBands = [];
 
     private function __construct(private int $width, private int $height) {
         $this->output = new DOMDocument('1.0', 'UTF-8');
@@ -27,15 +28,26 @@ final class StemWorksheetDrawing {
         if ($start === false || $end === false || $start >= $end || $end - $start > 65530 ||
             substr_count($html, '<svg') !== 1 || substr_count($html, '</svg>') !== 1) return null;
         $fragment = substr($html, $start, $end - $start + 6);
+        $xml = new DOMDocument();
         if (str_contains($fragment, '<!') || str_contains($fragment, '<?') ||
-            !(new DOMDocument())->loadXML($fragment, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) return null;
+            !$xml->loadXML($fragment, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) ||
+            !$xml->documentElement->hasAttribute('viewBox')) return null;
         $roots = $xp->query('//svg');
         if ($roots->length !== 1 || $xp->query('//img | //embed | //object | //canvas | //script | //style | //math')->length) return null;
         $root = $roots->item(0);
         if ($root->getAttribute('role') !== 'img' ||
-            $xp->query('ancestor::*[not(self::html or self::body or self::p or self::div or self::figure or self::span) or @aria-hidden or @hidden or @inert]', $root)->length ||
+            $xp->query('ancestor::*[not(self::html or self::body or self::p or self::div or self::figure or self::span)]', $root)->length ||
             !preg_match('/^0 0 ([1-9]\d{1,3}) ([1-9]\d{1,3})$/D', $root->getAttribute('viewbox'), $size)) return null;
-        foreach ($xp->query('ancestor::*[@class or @role]', $root) as $parent) {
+        // The detached picture cannot inherit color, typography, clipping
+        // or visibility from a question. Accept only known containers and
+        // ordinary spacing around the drawing.
+        foreach ($xp->query('ancestor::*', $root) as $parent) {
+            foreach ($parent->attributes as $attr) {
+                if (in_array($attr->name, ['class', 'role', 'aria-label'], true)) continue;
+                if ($attr->name === 'style' && preg_match('/^margin:(?:\d+(?:\.\d+)?em)(?: 0)?;?$/D', $attr->value)) continue;
+                return null;
+            }
+            if (!$parent->hasAttribute('class') && !$parent->hasAttribute('role')) continue;
             if ($parent->tagName !== 'div') return null;
             if ($parent->getAttribute('class') === 'stem-responses' && !$parent->hasAttribute('role')) continue;
             if ($parent->getAttribute('role') === 'region' && preg_match('/^question qscope[0-9]+$/D', $parent->getAttribute('class'))) continue;
@@ -44,6 +56,11 @@ final class StemWorksheetDrawing {
         $w = (int)$size[1];
         $h = (int)$size[2];
         if (min($w, $h) < 32 || max($w, $h) > 1024 || strlen($root->ownerDocument->saveHTML($root)) > 65536) return null;
+        if ($root->hasAttribute('height')) {
+            $width = $root->getAttribute('width');
+            $height = $root->getAttribute('height');
+            if (!is_numeric($width) || !is_numeric($height) || $width * $h != $height * $w) return null;
+        }
         $builder = new self($w, $h);
         $clean = $builder->copy($root, 0, '#000');
         if (!$clean || !$clean->hasChildNodes()) return null;
@@ -52,7 +69,6 @@ final class StemWorksheetDrawing {
         $clean->setAttribute('width', (string)$w);
         $clean->setAttribute('height', (string)$h);
         if (!$clean->hasAttribute('font-family')) $clean->setAttribute('font-family', 'sans-serif');
-        if (!$clean->hasAttribute('font-size')) $clean->setAttribute('font-size', '16');
         $svg = $builder->output->saveXML($clean);
         $token = '#stem-worksheet-figure-' . hash('sha256', $svg);
         $image = $root->ownerDocument->createElement('img');
@@ -89,7 +105,7 @@ final class StemWorksheetDrawing {
         return $segments >= 2;
     }
 
-    private function copy(DOMElement $node, int $depth, string $fill): ?DOMElement {
+    private function copy(DOMElement $node, int $depth, string $fill, float $fontSize = 0, float $strokeWidth = 1): ?DOMElement {
         $tag = $node->tagName;
         if ($depth > 8 || ++$this->count > 256 || !isset(self::GEOMETRY[$tag]) ||
             ($depth > 0 && $tag === 'svg')) return null;
@@ -132,6 +148,8 @@ final class StemWorksheetDrawing {
             if (!$ok) return null;
             $out->setAttribute($k, $v);
             if ($k === 'fill') $fill = $v;
+            if ($k === 'font-size') $fontSize = (float)$v;
+            if ($k === 'stroke-width') $strokeWidth = (float)$v;
         }
         foreach ($geometry as $k) {
             if ($tag === 'rect' && in_array($k, ['rx', 'x', 'y'], true)) continue;
@@ -146,10 +164,27 @@ final class StemWorksheetDrawing {
         }
         if ($tag === 'rect' && ((float)$out->getAttribute('x') + (float)$out->getAttribute('width') > $this->width ||
             (float)$out->getAttribute('y') + (float)$out->getAttribute('height') > $this->height)) return null;
+        if ($this->labelBands && !in_array($tag, ['g', 'text'], true)) {
+            // No opaque paint over earlier labels. Allow thin grid lines,
+            // unfilled outlines and point markers clear of every text row.
+            if ($strokeWidth > 4) return null;
+            if ($tag === 'circle') {
+                $cy = (float)$out->getAttribute('cy');
+                $extent = (float)$out->getAttribute('r') + $strokeWidth;
+                foreach ($this->labelBands as [$start, $end]) {
+                    if ($cy + $extent >= $start && $cy - $extent <= $end) return null;
+                }
+            } elseif ($fill !== 'none' && $tag !== 'line') {
+                // A single horizontal or vertical segment encloses no area.
+                if ($tag !== 'path' || !preg_match('/^M[0-9., ]+[HV][0-9.]+$/D', $out->getAttribute('d'))) return null;
+            }
+        }
         if ($tag === 'text') {
             // Keep labels that are visibly dark on white. Treat unknown
             // contrasts, concealed labels and nested text as unsupported.
-            if ($out->getAttribute('y') == 0) return null;
+            $y = (float)$out->getAttribute('y');
+            if (!$fontSize || $y == 0) return null;
+            $this->labelBands[] = [$y - 2 * $fontSize, $y + $fontSize];
             if (!in_array($fill, ['currentColor', 'black'], true) &&
                 !preg_match('/^#(?:[0-9a-b][0-9a-f]){3}$|^#[0-9a-b]{3}$/iD', $fill)) return null;
             if ($node->childNodes->length !== 1 || $node->firstChild->nodeType !== XML_TEXT_NODE ||
@@ -159,7 +194,7 @@ final class StemWorksheetDrawing {
             foreach ($node->childNodes as $child) {
                 if ($child->nodeType === XML_TEXT_NODE && trim($child->nodeValue) === '') continue;
                 if (!in_array($tag, ['g', 'svg'], true) || !($child instanceof DOMElement)) return null;
-                $element = $this->copy($child, $depth + 1, $fill);
+                $element = $this->copy($child, $depth + 1, $fill, $fontSize, $strokeWidth);
                 if (!$element) return null;
                 $out->appendChild($element);
             }

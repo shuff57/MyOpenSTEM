@@ -622,6 +622,7 @@ def assert_artwork(page):
     assert [item['where'] for item in result['retained']] == ['question 1 A', 'question 1 B']
     assert [item['where'] for item in result['local']] == ['introduction', 'question 1 A', 'question 1 B', 'closing section']
     assert result['local'][1]['src'] != result['local'][2]['src']
+    assert result['local'][1]['description'] == 'MARK'
     assert 'different answer positions' in result['conflict']
     assert result['movement']['masks'] == [{'x': 25, 'y': 20}] and '80%' in result['movement']['html']
     assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]
@@ -872,10 +873,10 @@ def assert_picture_reopen(page):
     assert image(again[2]['stem'])['worksheetStudentAlt'] == 'EDITED_WAVE'
 
 
-def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
+def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source=None):
     # Exercise the worksheet editor with a local document. Keep its preview
     # panel hidden so the test can inspect the exact state sent to PHP.
-    return page.evaluate("""async ([sheet, index, actions, answerText]) => {
+    return page.evaluate("""async ([sheet, index, actions, answerText, source]) => {
         const {worksheetStudio} = await import('/javascript/stemworksheet.js');
         const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
         const node = (tag, text, parent) => {
@@ -898,13 +899,31 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
             input.oninput = () => set(input.value);
             return input;
         };
+        let attempted = false;
         const api = async (name, body) => {
+            if (name === 'worksheetSource' && source) return structuredClone(source);
+            if (name === 'checkWorksheet' && source) {
+                if (body.output !== 'json' || !Object.keys(body.worksheet.figures).length) throw new Error('Missing drawing');
+                attempted = true;
+                if (answerText === 'reject') throw new Error('Could not validate replacement');
+                if (answerText === 'large') body.worksheet.questions[0].html = 'A'.repeat(2500001);
+                return {worksheet:body.worksheet};
+            }
             if (name !== 'saveWorksheet') throw new Error(name);
             sheet = structuredClone(body.worksheet);
             return {saved:{document:sheet, revision:2}};
         };
         byId('worksheet').hidden = true;
-        worksheetStudio({root, byId, node, field, button, api, run:(label, fn)=>fn()}).restore({document:sheet, revision:1});
+        let task;
+        const editor = worksheetStudio({root, byId, node, field, button, api, run:(label, fn)=>task=fn()});
+        if (source) {
+            byId('sheet-source').value = 'assignment';
+            byId('version-count').value = '2';
+            byId('load-sheet').click();
+            await task;
+            if (!attempted) throw new Error('Did not validate the painted copy');
+            await byId('save-sheet').onclick();
+        } else editor.restore({document:sheet, revision:1});
         for (const title of root.querySelectorAll('.ws-item-name')) title.click();
         for (const action of actions) {
             if (action === 'undo') {
@@ -957,9 +976,10 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
         }
         const text = [...root.querySelectorAll('p')].map(p=>p.textContent).filter(t=>t.startsWith('Student description'));
         root.remove();
-        return {sheet, text, checks:unverifiedPictures(sheet).length,
+        return {sheet, text, checks:unverifiedPictures(sheet).length, reviews:unverifiedPictures(sheet),
+            labels:[...root.querySelectorAll('label')].map(el=>el.textContent),
             keys:[...root.querySelectorAll('details textarea')].map(el=>el.value)};
-    }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text])
+    }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text, source])
 
 
 def assert_native_drawing(page):
@@ -968,6 +988,11 @@ def assert_native_drawing(page):
     held = response['worksheet']
     assert 'error' in project(held)
     assert 'pendingDrawing' not in json.dumps(held) and '<svg' not in json.dumps(held)
+    for fail in ('reject', 'large'):
+        result = edit_pictures(page, None, answer_text=fail, source=response)['sheet']
+        assert result == held, 'Keep both held forms if the painted copy cannot load'
+    loaded = edit_pictures(page, None, source=response)['sheet']
+    assert not loaded['questions'][0]['issue'] and len(loaded['figures']) == 1
     painted = page.evaluate("""async ({worksheet, drawings}) => {
         const {paintWorksheetDrawings} = await import('/javascript/stemworksheet-media.js');
         const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
@@ -1013,6 +1038,19 @@ def assert_native_drawing(page):
     assert alt not in json.dumps(project(cleared)['print'])
     removed = edit_pictures(page, edited['json'], 0, 'remove')['sheet']
     assert not removed['questions'][0].get('studentPictures')
+    for kind in ('plane', 'grid', 'wave', 'punnett', 'heating'):
+        built_in = deepcopy(data['json'])
+        first = built_in['questions'][0]
+        first['html'] = first['html'].replace('<img ', '<img class="worksheet-' + kind + '" ')
+        result = edit_pictures(page, built_in)
+        assert 'Student description for this picture' not in result['labels']
+    upload = deepcopy(data['json'])
+    upload['questions'][0]['diagram'] = {'alt': 'Old description'}
+    assert edit_pictures(page, upload)['reviews'][0]['description'] == 'Old description'
+    updated = edit_pictures(page, upload, 0, 'describe', alt)
+    assert updated['reviews'][0]['description'] == alt
+    printed = project(updated['sheet'])['print']['questions'][0]['html']
+    assert alt in printed and 'Old description' not in printed
 
 
 def assert_section_pictures(page):
