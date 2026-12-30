@@ -2841,7 +2841,20 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     padding: .5rem .75rem;
   }
 }
+.gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {
+  padding-inline: 1rem;
+}
 @media (max-width: 359px) {
+  .gb-top > .gbmainview > div:first-child {
+    margin-block-end: .5rem;
+  }
+  /* Keep room for the score's focus ring and the full input example. */
+  .gbmainview .gb-inline-feedback {
+    gap: .375rem;
+  }
+  .gbmainview .gb-quick ~ [role="alert"] {
+    font-weight: 600;
+  }
   .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox:has(.gb-boxes) {
     grid-area: 3 / 1 / 4 / -1;
     margin-block-start: .5rem;
@@ -2898,9 +2911,6 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-questions .bigquestionwrap > .headerpane:first-child:has(> .gb-unfold[aria-expanded="false"]) {
   border-radius: inherit;
-}
-.gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {
-  padding-inline: 1rem;
 }
 .gb-questions .bigquestionwrap .questionpane {
   margin-inline: 0;
