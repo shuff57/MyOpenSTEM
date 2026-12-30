@@ -696,6 +696,50 @@ html.stemui :is(#app.assess-player, .question) .sc-model :is(.sc-sort-bins, .sc-
   .stem-chem[data-display="acid-formula"] .sc-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* A sample keeps the same row across independent sorts. */
+.stem-chem .sc-sample-cards { display: grid; gap: 5px; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-sample-card {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+.stem-chem .sc-sample-card > span { display: grid; font-weight: 500; }
+.stem-chem .sc-sample-card small { font-size: .82em; font-weight: 600; }
+.stem-chem .sc-evidence, .stem-chem .sc-given {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--sc-sea);
+  background: var(--sc-wash);
+  border-radius: 4px;
+}
+.stem-chem .sc-sample-editors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0 14px;
+}
+.stem-chem .sc-sample-editors .sc-atom-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  align-items: stretch;
+}
+.stem-chem .sc-sample-editors .sc-pieces { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.stem-chem .sc-trial, .stem-chem .sc-given { text-align: center; }
+.stem-chem .sc-trial-stops { justify-content: center; margin-top: 8px; }
+.stem-chem .sc-phase-marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; min-height: 14px; }
+.stem-chem .sc-phase-marks span { width: 22px; height: 14px; border-radius: 4px; background: var(--sc-sea); }
+.stem-chem .sc-matter-row { min-width: 0; }
+@container (max-width: 410px) {
+  html.stemui :is(#app.assess-player, .question) .sc-model .sc-sample-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+    gap: 4px 10px;
+  }
+  .stem-chem .sc-sample-card > strong, .stem-chem .sc-sample-card > span:only-of-type { grid-column: 1 / -1; }
+}
+
 /* Whole ions, shared pairs and electronegativity. */
 .stem-chem .sc-ions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .stem-chem .sc-ions span {

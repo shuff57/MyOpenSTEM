@@ -732,10 +732,14 @@ window.stemChemistry = function (ui) {
     let drag = null;
     surface.setAttribute('role', 'slider');
     surface.tabIndex = 0;
+    // An exploratory reading follows the answer's lock but can never write it.
+    const current = c => c.trial ? c.trial.value : read(c.field);
     function send(c, v) {
       const decimals = c.digits;
       const next = c.lo + Math.round((v - c.lo) / c.step) * c.step;
-      enter(c.field, clamp(next, c.lo, c.hi).toFixed(decimals));
+      const value = clamp(next, c.lo, c.hi).toFixed(decimals);
+      if (c.trial) { c.trial.value = Number(value); sync(); }
+      else { enter(c.field, value); }
     }
     function scale(e, c) {
       const matrix = svg.getScreenCTM();
@@ -749,8 +753,8 @@ window.stemChemistry = function (ui) {
       const c = config();
       const disabled = locked(c.field);
       if (disabled || (drag && c.field !== drag.field)) { drag = null; }
-      const v = drag ? drag.value : read(c.field);
-      const show = drag ? v.toFixed(c.digits) : c.field.value.trim();
+      const v = drag ? drag.value : current(c);
+      const show = drag || c.trial ? v.toFixed(c.digits) : c.field.value.trim();
       const display = show ? show + ' ' + c.unit : t('Unset');
       label(surface, c.title);
       surface.setAttribute('aria-disabled', String(disabled));
@@ -794,10 +798,13 @@ window.stemChemistry = function (ui) {
       if (locked(c.field) || e.altKey || e.metaKey || e.ctrlKey) { return; }
       const steps = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1, PageUp:10, PageDown:-10};
       if (e.key === 'Escape' && drag) { drag = null; sync(); }
-      else if (['Delete', 'Backspace'].includes(e.key)) { enter(c.field, null); }
+      else if (['Delete', 'Backspace'].includes(e.key)) {
+        if (c.trial) { send(c, c.start); }
+        else { enter(c.field, null); }
+      }
       else if (e.key === 'Home') { send(c, c.lo); }
       else if (e.key === 'End') { send(c, c.hi); }
-      else if (steps[e.key]) { send(c, (read(c.field) ?? c.start ?? c.lo) + steps[e.key] * c.step); }
+      else if (steps[e.key]) { send(c, (current(c) ?? c.start ?? c.lo) + steps[e.key] * c.step); }
       else { return; }
       e.preventDefault();
       e.stopPropagation();
@@ -2581,11 +2588,12 @@ window.stemChemistry = function (ui) {
 
   // The same number line can edit different fields, including a signed charge.
   // Get the current field on every event so changing rows cancels a pending drag.
-  function atomScale(parent, config, marks) {
+  function atomScale(parent, config, marks, filled = false) {
     const item = add(parent, 'div', 'sc-beam sc-atom-scale');
     const title = add(item, 'strong');
     const surface = add(item, 'div', 'sc-surface sc-ruler');
     const svg = svgFrame(surface, 340, 68, 'sc-apparatus');
+    const fill = filled && bar(svg, 28, 16, 0, 16, 'sc-fill', 3);
     const ticks = draw(svg, 'g', {});
     const thumb = draw(svg, 'circle', {cy:32, r:9, class:'sc-thumb'});
     const tools = add(item, 'div', 'sc-tools sc-beam-edit');
@@ -2618,6 +2626,7 @@ window.stemChemistry = function (ui) {
         previous = key;
       }
       text(title, c.title);
+      if (fill) { fill.setAttribute('width', v === null || outside ? 0 : x(v) - x(c.lo)); }
       thumb.setAttribute('visibility', v === null || outside ? 'hidden' : 'visible');
       if (v !== null) { thumb.setAttribute('cx', x(v)); }
       adjust(c, v, display.trim().replace(/^-/, '−'));
@@ -3148,7 +3157,202 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  // A card follows its printed sample through independent shuffles. Each
+  // column uses the letters in its own list, even when option text repeats.
+  function sampleSort({data, model, root, numbers, choices, selects}) {
+    const names = list(data.samples), notes = list(data.observations), titles = list(data.labels);
+    const paired = data.display === 'paired';
+    const blocks = [...root.querySelectorAll(':scope > div.stem-work')];
+    if (numbers.length || choices.length || !['sort', 'paired'].includes(data.display) ||
+        names.length < 2 || names.length > 8 || new Set(names).size !== names.length || !names.every(valid) ||
+        !titles.length || titles.length > 2 || !distinctLabels(data, titles.length) ||
+        (data.observations !== undefined && (notes.length !== names.length || notes.some(s => !s || s.length > 200))) ||
+        blocks.length !== (paired ? 1 : titles.length) || selects.length !== names.length * blocks.length) { return; }
+    const matches = blocks.map(block => atomMatches(block, selects.filter(s => block.contains(s)), names));
+    if (matches.some(m => !m) ||
+        new Set(matches.map(m => m.fields[0].name.split('-')[0])).size !== matches.length) { return; }
+    const pieces = list(data.pieces);
+    let pairs = list(data.pairs);
+    if (paired) {
+      if (titles.length !== 2 || pieces.length !== 4 || !pieces.every(valid) ||
+          pieces[0] === pieces[1] || pieces[2] === pieces[3]) { return; }
+      if (data.pairs === undefined) {
+        pairs = pieces.slice(0, 2).flatMap(a => pieces.slice(2).map(b => a + ' · ' + b));
+      }
+      if (pairs.length !== 4 || new Set(pairs).size !== 4 || matches[0].options.length !== 4 ||
+          pairs.some(s => !matches[0].options.includes(s))) { return; }
+    } else if (data.pieces !== undefined || data.pairs !== undefined) { return; }
+
+    const badge = panel(model, paired ? t('Build a sample label') : t('Sort the samples'), paired ?
+      t('Choose one piece from each group. Only a complete pair is saved. Tap a selected piece to remove it.') :
+      t('Select a sample and give it a label. Choose another label to move it or the same label to clear it.'));
+    let active = 0;
+    const cards = group(model, t('Samples'), 'sc-sample-cards');
+    const rows = names.map((name, i) => {
+      const card = button(cards, '', () => { active = i; sync(); }, 'sc-sample-card');
+      add(card, 'strong', '', name);
+      const cells = titles.map(title => {
+        const cell = add(card, 'span');
+        add(cell, 'small', '', title);
+        return add(cell, 'span');
+      });
+      return {card, cells, draft:[null, null]};
+    });
+    const evidence = notes.length && add(model, 'div', 'sc-evidence');
+    if (evidence) { evidence.setAttribute('role', 'status'); }
+    const editors = add(model, 'div', 'sc-sample-editors');
+    const controls = titles.map((title, k) => {
+      const section = add(editors, 'div');
+      add(section, 'div', 'sc-part-title', title);
+      if (!paired) { return atomOptions(section, matches[k], () => active); }
+      const side = group(section, title, 'sc-pieces');
+      const picks = pieces.slice(k * 2, k * 2 + 2).map((name, j) => button(side, name, () => {
+        const {fields, options} = matches[0], field = fields[active];
+        if (locked(field)) { return; }
+        const draft = rows[active].draft;
+        draft[k] = draft[k] === j ? null : j;
+        const value = draft.includes(null) ? '-' : String(options.indexOf(pairs[2 * draft[0] + draft[1]]));
+        choose(field, value);
+        sync();
+      }));
+      return name => {
+        label(side, name);
+        picks.forEach((pick, j) => {
+          pressed(pick, rows[active].draft[k] === j);
+          pick.disabled = locked(matches[0].fields[active]);
+        });
+      };
+    });
+    for (const match of matches) {
+      match.fields.forEach((field, i) => {
+        const follow = () => { active = i; sync(); };
+        field.addEventListener('focus', follow);
+        field.addEventListener('input', follow);
+      });
+    }
+    function sync() {
+      rows.forEach((row, i) => {
+        pressed(row.card, i === active);
+        if (paired) {
+          const {fields, options} = matches[0];
+          const n = pairs.indexOf(options[fields[i].value]);
+          if (n >= 0) { row.draft = [Math.floor(n / 2), n % 2]; }
+          else if (locked(fields[i]) || !row.draft.includes(null)) { row.draft = [null, null]; }
+        }
+        row.cells.forEach((cell, k) => {
+          const value = paired ? (row.draft[k] === null ? '' : pieces[k * 2 + row.draft[k]]) :
+            matches[k].options[matches[k].fields[i].value];
+          text(cell, value || '—');
+        });
+      });
+      text(badge, names[active]);
+      if (evidence) { text(evidence, names[active] + ' · ' + notes[active]); }
+      controls.forEach((update, k) => update(names[active] + ' · ' + titles[k]));
+    }
+    return sync;
+  }
+
+  // The available space is proportional to the reading. Don't draw a particle
+  // count or an inferred state of the comparison liquid.
+  function volumeTrial(model, field, readings, unit, tank) {
+    const [start, end] = readings.map(Number), digits = Math.max(...readings.map(s => (s.split('.')[1] || '').length));
+    const title = tank ? t('Available volume') : t('Plunger reading');
+    const trial = {value:start};
+    const lo = Math.min(start, end), hi = Math.max(start, end);
+    const wrap = add(model, 'div', 'sc-trial');
+    const display = add(wrap, 'output', 'sc-instrument-value');
+    label(display, title);
+    const surface = add(wrap, 'div', 'sc-surface');
+    const svg = svgFrame(surface, 340, 96, 'sc-apparatus');
+    const x = n => 24 + 260 * n / hi;
+    const config = () => ({title, trial, start, field, lo, hi, digits, unit, step:10 ** -digits,
+      map:point => (point.x - 24) * hi / 260});
+    const controls = group(wrap, title, 'sc-trial-stops');
+    const names = tank ? [t('Bag'), t('Tank')] : [t('Before'), t('After')];
+    const stops = readings.map((s, k) => button(controls, names[k] + ' · ' + s + ' ' + unit, () => {
+      if (!locked(field)) { trial.value = Number(s); sync(); }
+    }));
+    const sync = instrument(surface, svg, config, (c, v, caption) => {
+      text(display, caption);
+      stops.forEach((b, k) => { b.disabled = locked(field); pressed(b, v === Number(readings[k])); });
+      svg.replaceChildren();
+      if (!tank) {
+        bar(svg, 5, 40, 23, 13, 'sc-glass', 3);
+        bar(svg, 3, 37, 7, 19, 'sc-core', 2);
+        line(svg, 285, 10, 285, 84, 'sc-tick');
+      }
+      bar(svg, 24, 19, 260, 56, 'sc-glass', tank ? 14 : 4);
+      bar(svg, 25, 21, Math.max(0, x(v) - 25), 52, 'sc-vapor', tank ? 12 : 3);
+      for (let j = 1; j < 20; j++) { line(svg, 24 + 13 * j, 75, 24 + 13 * j, j % 5 ? 68 : 61); }
+      line(svg, x(start), 9, x(start), 85, 'sc-reference');
+      if (!tank) {
+        bar(svg, x(v), 42, 324 - x(v), 9, 'sc-plunger', 3);
+        bar(svg, 317, 28, 8, 37, 'sc-plunger', 3);
+      }
+      bar(svg, x(v) - 6, 20, 12, 54, 'sc-core', 4);
+      line(svg, x(v), 37, x(v), 57, 'sc-handle');
+    });
+    return sync;
+  }
+
+  function matterMeasure({data, model, numbers, choices, selects}) {
+    const mode = data.display, names = distinctLabels(data, numbers.length);
+    const gas = mode === 'syringe' || mode === 'tank';
+    const readings = list(data.readings), limits = list(data.max), digits = list(data.precision);
+    const sizes = {syringe:1, tank:1, volume:1, mass:1, density:3, fractions:4, phases:Math.min(2, numbers.length)};
+    if (!numbers.length || choices.length || selects.length || !names || !Object.hasOwn(sizes, mode) ||
+        numbers.length !== sizes[mode] || (gas || mode === 'volume' ? !['mL', 'L'].includes(data.unit) : data.unit !== undefined) ||
+        readings.length !== (gas ? 2 : mode === 'density' ? 3 : 0) || data.readings === '' ||
+        readings.some(s => !/^\d+(?:\.\d{1,6})?$/.test(s) || +s <= 0 || +s > 1000000) ||
+        (gas && (+readings[0] === +readings[1] || (mode === 'tank' && +readings[0] > +readings[1])))) { return; }
+    if (mode === 'phases') {
+      if (data.max !== undefined || data.precision !== undefined) { return; }
+      panel(model, t('Count the phases'), t('Set each count from the observations. Each mark represents one phase in your answer.'));
+      const rows = numbers.map((field, i) => {
+        const update = counter(model, names[i], () => field, 0, 20, true);
+        const marks = add(model, 'div', 'sc-phase-marks');
+        marks.setAttribute('aria-hidden', 'true');
+        return () => {
+          update();
+          const count = integer(field, 0, 20) ?? 0;
+          while (marks.childElementCount > count) { marks.lastChild.remove(); }
+          while (marks.childElementCount < count) { add(marks, 'span'); }
+        };
+      });
+      return () => rows.forEach(update => update());
+    }
+    if (limits.length !== numbers.length || digits.length !== numbers.length ||
+        limits.some((s, i) => !measureLimit(s, digits[i])) ||
+        (mode === 'fractions' && (+limits[0] !== 1 || +limits[2] !== 1))) { return; }
+    const titles = {syringe:t('Move the plunger'), tank:t('Compare the two spaces'), mass:t('Set the balance'),
+      volume:t('Set the occupied volume'), fractions:t('Compare mass fractions'), density:t('Compare equal volumes')};
+    const help = gas ? t('Drag between the two readings or tap an endpoint. Only the separate factor below records an answer.') :
+      mode === 'density' ? t('Set each density on its own scale. Work out the ratio separately using unrounded values.') :
+      mode === 'fractions' ? t('Compare the fractions on the same scale. Set each mass separately.') :
+      t('Drag the marker or use the arrow keys. You can also type directly in the answer box.');
+    panel(model, titles[mode], help);
+    const updates = [];
+    if (gas) { updates.push(volumeTrial(model, numbers[0], readings, data.unit, mode === 'tank')); }
+    const pair = ['density', 'fractions'].includes(mode) && add(model, 'div', 'sc-beams');
+    const masses = mode === 'fractions' && add(model, 'div', 'sc-beams');
+    numbers.forEach((field, i) => {
+      const mass = mode === 'mass' || (mode === 'fractions' && i % 2);
+      const density = mode === 'density' && i < 2;
+      const unit = mass ? 'g' : density ? 'g/mL' : mode === 'volume' ? data.unit : '';
+      const title = names[i] + (mass || !unit ? '' : ' · ' + unit);
+      const config = () => ({field, lo:0, hi:+limits[i], digits:+digits[i], title, unit});
+      if (mass) { updates.push(massBeam(masses || model, config)); return; }
+      const parent = density || mode === 'fractions' ? add(pair, 'div', 'sc-matter-row') : model;
+      if (density) {
+        add(parent, 'div', 'sc-given', readings[i] + ' g · ' + readings[2] + ' mL');
+      }
+      updates.push(atomScale(parent, config, null, mode === 'fractions' || mode === 'volume'));
+    });
+    return () => updates.forEach(update => update());
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'sample-sort':sampleSort, 'matter-measure':matterMeasure,
     'formula-sort':formulaSort, 'name-builder':nameBuilder,
     'formula-builder':formulaBuilder, 'ion-symbol':ionSymbol,
     'particle-counts':particleCounts, 'isotope-symbol':isotopeSymbol, 'isotope-mass':isotopeMass, 'periodic-table':periodicTable,

@@ -78,6 +78,55 @@ function chemistryMatching(DOMXPath $xp, DOMElement $g, ?array $names, ?string $
     return $names && count(array_unique($names)) === count($names) && count($found) === count($names) && !array_diff($names, $found);
 }
 
+// Match each observation to a printed sample in every sort. The engine
+// shuffles the rows and the option letters separately for each question part.
+function chemistrySamples(DOMXPath $xp, DOMElement $g, int $selects): bool {
+    $samples = plotList($g, 'data-samples');
+    $labels = plotList($g, 'data-labels');
+    $notes = plotList($g, 'data-observations');
+    $mode = $g->getAttribute('data-display');
+    $paired = $mode === 'paired';
+    $count = $paired ? 1 : count($labels);
+    if (!in_array($mode, ['sort', 'paired'], true) || count($samples) < 2 || count($samples) > 8
+            || count(array_unique($samples)) !== count($samples) || count($labels) < 1 || count($labels) > 2
+            || count(array_unique($labels)) !== count($labels) || $selects !== $count * count($samples)
+            || array_filter(array_merge($labels, $samples), fn($s) => $s === '' || mb_strlen($s) > 64)
+            || ($notes && count($notes) !== count($samples))
+            || array_filter($notes, fn($s) => $s === '' || mb_strlen($s) > 200)) {
+        return false;
+    }
+    $expected = null;
+    if ($paired) {
+        $pieces = plotList($g, 'data-pieces');
+        if (count($labels) !== 2 || count($pieces) !== 4 || $pieces[0] === $pieces[1] || $pieces[2] === $pieces[3]
+                || array_filter($pieces, fn($s) => $s === '' || mb_strlen($s) > 64)) {
+            return false;
+        }
+        $expected = plotList($g, 'data-pairs');
+        if (!$expected) {
+            foreach ([0, 1] as $a) {
+                foreach ([2, 3] as $b) {
+                    $expected[] = $pieces[$a] . ' · ' . $pieces[$b];
+                }
+            }
+        }
+        if (count($expected) !== 4 || count(array_unique($expected)) !== 4) {
+            return false;
+        }
+    } elseif ($g->hasAttribute('data-pieces') || $g->hasAttribute('data-pairs')) {
+        return false;
+    }
+    $blocks = $xp->query('./div[contains(concat(" ", normalize-space(@class), " "), " stem-work ")]', $g);
+    $groups = [];
+    foreach ($blocks as $block) {
+        if (!chemistryMatching($xp, $block, $samples, null, $expected)) {
+            return false;
+        }
+        $groups[] = explode('-', $block->getElementsByTagName('select')->item(0)->getAttribute('name'))[0];
+    }
+    return count($groups) === $count && count(array_unique($groups)) === $count;
+}
+
 // Each half of a name or formula has two choices. All four combinations
 // must map to distinct printed options in the same radio group.
 function chemistryNameParts(DOMXPath $xp, DOMElement $g, int $groups): bool {
@@ -263,6 +312,32 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             || array_filter(array_merge($names, $conditions, $units), fn($x) => $x === '' || mb_strlen($x) > 64)
             || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
         return null;
+    }
+    if ($kind === 'matter-measure') {
+        $mode = $g->getAttribute('data-display');
+        $limits = plotList($g, 'data-max');
+        $readings = plotList($g, 'data-readings');
+        $gas = in_array($mode, ['syringe', 'tank'], true);
+        $count = match ($mode) {
+            'syringe', 'tank', 'volume', 'mass' => 1,
+            'density' => 3, 'fractions' => 4, 'phases' => min(2, $numbers), default => 0
+        };
+        if ($size !== $numbers || $numbers !== $count
+                || ($gas || $mode === 'volume' ? !in_array($unit, ['mL', 'L'], true) : $g->hasAttribute('data-unit'))
+                || count($readings) !== ($gas ? 2 : ($mode === 'density' ? 3 : 0))
+                || array_filter($readings, fn($x) => !preg_match('/^\d+(?:\.\d{1,6})?$/D', $x) || $x <= 0 || $x > 1000000)
+                || ($gas && ($readings[0] == $readings[1] || ($mode === 'tank' && $readings[0] > $readings[1])))) {
+            return null;
+        }
+        if ($mode === 'phases') {
+            return !$limits && !$places ? array_fill(0, $numbers, [0, 20, 0]) : null;
+        }
+        if (count($limits) !== $numbers || count($places) !== $numbers
+                || array_filter($limits, fn($x) => !preg_match($decimal, $x))
+                || ($mode === 'fractions' && ($limits[0] != 1 || $limits[2] != 1))) {
+            return null;
+        }
+        return array_map(fn($limit, $digits) => [0, (float)$limit, (int)$digits], $limits, $places);
     }
     if ($kind === 'formula-sort') {
         return $numbers === $size ? array_fill(0, $numbers, [0, 200, 0]) : null;
@@ -705,10 +780,14 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                     && round($hi, (int)$precision) == $hi && abs(plotValue($axis, 'data-step') * 10 ** (int)$precision - 1) <= 1e-9;
             }
             break;
+        case 'sample-sort':
+            $valid = $selects === $fields->length && chemistrySamples($xp, $g, $selects);
+            break;
         case 'name-builder':
             $valid = $radios === $fields->length && $radios === 4 * count($groups)
                 && chemistryNameParts($xp, $g, count($groups));
             break;
+        case 'matter-measure':
         case 'formula-builder':
         case 'formula-sort':
         case 'ion-symbol':

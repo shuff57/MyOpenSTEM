@@ -301,7 +301,45 @@ def fixture():
         <div class="stem-chem" id="aqueous-acid" data-kind="name-builder" data-display="acid-formula" data-labels="Iodic acid">
           {choices(300, ['HIO₃(aq)', 'H₂IO₃(aq)', 'H₂IO₄(aq)', 'HIO₄(aq)'])}
         </div>
+        <div class="stem-chem" data-kind="sample-sort" id="specimens" data-display="sort"
+             data-samples="Film R|Film T" data-labels="Texture|Color" data-observations="Fine ridges|No ridges">
+          <div class="stem-work">{matching(310, ['Film T', 'Film R'], ['Even', 'Ribbed'])}</div>
+          <div class="stem-work">{matching(311, ['Film R', 'Film T'], ['Moss', 'Pearl'])}</div>
+        </div>
+        <div class="stem-chem" data-kind="sample-sort" id="labels" data-display="paired" data-labels="Color|Finish"
+             data-samples="Chip L|Chip J" data-pieces="Red|Blue|matte|shiny" data-pairs="RM|RS|BM|BS">
+          <div class="stem-work">{matching(312, ['Chip J', 'Chip L'], ['BM', 'RS', 'BS', 'RM'])}</div>
+        </div>
+        <div class="stem-chem" data-kind="matter-measure" id="syringe" data-display="syringe" data-readings="34.0|8.5"
+             data-labels="Multiplier" data-unit="mL" data-max="8" data-precision="2">{number(313)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="tank" data-display="tank" data-readings="4.6|11.5"
+             data-labels="Factor" data-unit="L" data-max="9" data-precision="1">{number(314)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="phases" data-display="phases"
+             data-labels="At noon|At dusk">{number(315)} {number(316)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="net-mass" data-display="mass"
+             data-labels="Net mass" data-max="40" data-precision="1">{number(317)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="space" data-display="volume"
+             data-labels="Volume used" data-max="600" data-precision="0" data-unit="mL">{number(318)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="density" data-display="density"
+             data-labels="D|F|Ratio" data-readings="9|18|3" data-max="10|10|10" data-precision="5|2|0">
+          {number(319)} {number(320)} {number(321)}
+        </div>
+        <div class="stem-chem" data-kind="matter-measure" id="mass-fractions" data-display="fractions"
+             data-labels="Share J|Mass J|Share K|Mass K" data-max="1|80|1|80" data-precision="3|1|3|1">
+          {number(322)} {number(323)} {number(324)} {number(325)}
+        </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="sample-sort" data-display="sort" data-samples="Cup J|Cup K" data-labels="Tint">
+            <div class="stem-work">{matching(326, ['Cup K', 'Cup K'], ['Gold', 'Rust'])}</div>
+          </div>
+          <div class="stem-chem" data-kind="sample-sort" data-display="paired" data-labels="Color|Finish"
+               data-samples="Chip L|Chip J" data-pieces="Red|Blue|matte|shiny" data-pairs="RM|RS|BM|BS">
+            <div class="stem-work">{matching(327, ['Chip L', 'Chip J'], ['RM', 'RS', 'BM'])}</div>
+          </div>
+          <div class="stem-chem" data-kind="matter-measure" data-display="tank" data-readings="7|6"
+               data-labels="Factor" data-unit="L" data-max="9" data-precision="1">{number(328)}</div>
+          <div class="stem-chem" data-kind="matter-measure" data-display="mass"
+               data-labels="Mass" data-max="40.12" data-precision="1">{number(329)}</div>
           <div class="stem-chem" data-kind="formula-builder" data-display="units" data-elements="Rb" data-copies="1">
             {number(301)} {number(302)}
           </div>
@@ -667,6 +705,89 @@ def moles(page):
     sliders.last.press('Delete')
     sliders.first.press('Delete')
     assert values(convert) == ['32.00', '', '20.00', '0.2500']
+
+
+def matter(page):
+    samples = page.locator('#specimens')
+    cards = samples.locator('.sc-sample-card')
+    groups = samples.locator('.sc-atom-options')
+    fields = samples.locator('select')
+    groups.first.locator('button').last.tap()
+    groups.last.locator('button').first.press('Space')
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['-', '1', '0', '-']
+    cards.last.tap()
+    expect(samples.locator('.sc-evidence')).to_have_text('Film T · No ridges')
+    groups.first.locator('button').last.tap()
+    groups.last.locator('button').last.tap()
+    groups.first.locator('button').last.tap()
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['-', '1', '0', '1']
+    fields.nth(2).select_option('1')
+    expect(cards.first).to_have_attribute('aria-pressed', 'true')
+    expect(cards.first).to_contain_text('Pearl')
+    fields.nth(2).evaluate('e => e.disabled = true')
+    expect(groups.last.locator('button:enabled')).to_have_count(0)
+    expect(groups.first.locator('button:enabled')).to_have_count(2)
+
+    pair = page.locator('#labels')
+    sides = pair.locator('.sc-pieces')
+    left, right = (side.locator('button') for side in sides.all())
+    cards = pair.locator('.sc-sample-card')
+    right.last.tap()
+    cards.last.tap()
+    left.last.tap()
+    expect(pair.locator('select').last).to_have_value('-')
+    expect(pair.locator('select').first).to_have_value('-')
+    cards.first.tap()
+    left.first.press('Enter')
+    expect(pair.locator('select').last).to_have_value('1')
+    left.last.tap()
+    expect(pair.locator('select').last).to_have_value('2')
+    right.last.tap()
+    expect(pair.locator('select').last).to_have_value('-')
+    pair.locator('select').first.evaluate("e => e.value = '3'")
+    page.evaluate('window.imathasAssess.init()')
+    expect(cards.last).to_contain_text('Red')
+    expect(cards.last).to_contain_text('matte')
+
+    for name, unit, initial, final, step in [('syringe', 'mL', '34.0', '8.5', '0.01'), ('tank', 'L', '4.6', '11.5', '0.1')]:
+        model = page.locator('#' + name)
+        trial = model.locator('.sc-trial')
+        trial.locator('button').last.tap()
+        expect(trial.locator('output')).to_have_text(f'{final} {unit}')
+        expect(trial.locator('circle')).to_have_count(0)
+        trial.get_by_role('slider').press('Delete')
+        expect(trial.locator('output')).to_have_text(f'{initial} {unit}')
+        assert values(model) == ['']
+        model.locator('.sc-beam .sc-surface').press('ArrowRight')
+        assert values(model) == [step]
+        trial.get_by_role('slider').press('End')
+        assert values(model) == [step]
+        model.locator('input').evaluate('e => e.readOnly = true')
+        expect(trial.locator('button:enabled')).to_have_count(0)
+        expect(model.locator('[aria-disabled=true][role=slider]')).to_have_count(2)
+
+    phases = page.locator('#phases')
+    phases.get_by_role('button', name='Set to zero · At noon').tap()
+    phases.get_by_role('button', name='Increase At dusk').tap()
+    assert values(phases) == ['0', '1']
+    expect(phases.locator('.sc-phase-marks span')).to_have_count(1)
+    phases.get_by_role('button', name='Clear At dusk').tap()
+    assert values(phases) == ['0', '']
+    for name, step in [('net-mass', '0.1'), ('space', '1')]:
+        model = page.locator('#' + name)
+        model.get_by_role('slider').press('ArrowRight')
+        assert values(model) == [step]
+    density = page.locator('#density')
+    density.locator('input').first.fill('0.00139')
+    density.get_by_role('slider').first.press('ArrowRight')
+    assert values(density) == ['0.00140', '', '']
+    density.locator('input').last.fill('111')
+    expect(density.locator('.sc-note').last).to_contain_text('Outside')
+    shares = page.locator('#mass-fractions')
+    shares.get_by_role('slider').nth(1).press('End')
+    shares.get_by_role('slider').nth(2).press('ArrowRight')
+    assert values(shares) == ['', '0.1', '1.000', '']
+    expect(shares.locator('.sc-fill').last).to_have_attribute('width', '284')
 
 
 def formulas(page):
@@ -1241,12 +1362,14 @@ def run(page, path, student):
         const form = document.querySelector('form');
         form.onsubmit = e => { e.preventDefault(); throw Error('Unexpected submit'); };
         form.innerHTML = html;
+        const ids = [...form.querySelectorAll('[id]')].map(el => el.id);
+        if (new Set(ids).size !== ids.length) throw Error('Duplicate fixture ID');
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(78)
+    expect(page.locator('.sc-model')).to_have_count(87)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(58)
-    expect(page.locator('#invalid select:visible')).to_have_count(6)
+    expect(page.locator('#invalid input:visible')).to_have_count(60)
+    expect(page.locator('#invalid select:visible')).to_have_count(10)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -1260,12 +1383,18 @@ def run(page, path, student):
     classification(page)
     atoms(page)
     formulas(page)
+    matter(page)
     bonding(page)
     reactions(page)
     aqueous(page)
     for width in (1280, 320):
         page.set_viewport_size({'width': width, 'height': 960})
         assert page.evaluate('document.documentElement.scrollWidth') <= width
+        # Each fraction and density must fit in its own grid cell, including
+        # when the two cells stack above the next measurement on a phone.
+        columns = page.locator('.sc-matter-row')
+        expect(columns).to_have_count(4)
+        assert columns.evaluate_all('els => els.every(e => e.scrollHeight <= e.clientHeight + 1)')
         clipped = page.locator('.sc-model button:visible, .sc-pair:visible').evaluate_all("""els =>
             els.filter(e => {
                 const b = e.getBoundingClientRect();

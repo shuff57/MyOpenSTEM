@@ -39,6 +39,7 @@ $chemistry = stemStudioGuideSections(stemStudioGuide('chemistry'), ['App fields'
 checkGuide($chemistry !== '' && !str_contains($chemistry, '$answerbox'), 'Expected plain chemistry drafting rules');
 foreach (['solubility', 'reagent', 'buret', 'indicator', 'stock', 'gas stoichiometry',
           'oxidation state', 'electronegativity difference', 'shared pairs', 'spectator ions', 'equilibrium arrow', 'electron counts',
+          'phase and composition', 'phase count', 'mass fraction', 'unrounded values',
           'empirical formula', 'whole ions', 'monatomic ion', 'waters of hydration', 'aqueous state',
           'isotope notation', 'mass number', 'atomic number', 'isotope abundance', 'periodic table',
           'molar mass', 'atom count', 'mass contribution', 'amount in mol', 'Avogadro constant',
@@ -49,6 +50,7 @@ foreach (['Lewis structures', 'VSEPR', 'ideal gas law', 'net ionic equation', 'm
           'solubility', 'stock solution', 'burette', 'indicator endpoint', 'reagent volume',
           'gas stoichiometry', 'gas collected over water', 'dry gas pressure', 'gas volume ratios',
           'oxidation numbers', 'ionic formulas', 'polar bonds', 'redox', 'precipitate', 'proton donor', 'classify reactions',
+          'states of matter', 'classifying matter', 'homogeneous mixture', 'gas density', 'mass fractions',
           'chemical formulas', 'naming ionic compounds', 'empirical formulas', 'acid naming', 'monatomic ion',
           'periodic groups', 'isotope notation', 'isotopic abundances', 'number of protons', 'atomic number',
           'molar masses', 'count atoms', 'Avogadro’s constant', 'moles to grams', 'formula mass',
