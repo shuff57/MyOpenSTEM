@@ -2442,10 +2442,16 @@ def check_save_without_every_score(browser):
                 return r.top >= 0 && r.bottom <= document.querySelector(".gb-savebar").getBoundingClientRect().top;
             }"""), (editor, note.bounding_box())
             if how == "button":
+                field = page.locator("#fb0")
+                assert field.evaluate("e => e.isContentEditable && e.getAttribute('aria-multiline') === 'true'")
+                page.evaluate("window.currentComment = tinymce.get('fb0')")
                 box.fill("8")
                 assert not note.count() and not page.locator("#fb0").get_attribute("aria-describedby")
                 box.fill("")
                 assert "graded at 0" in plain(note)
+                assert field.get_attribute("aria-describedby") == "fbnote0"
+                assert field.inner_text().strip() == "See me about this."
+                assert page.evaluate("tinymce.get('fb0') === window.currentComment"), "changing a score replaced the editor"
             assert main.inner_text() == "Save" and main.is_enabled(), "the last answer's comment cannot be saved"
             if how == "Enter":
                 box.press("Enter")

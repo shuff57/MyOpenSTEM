@@ -42,8 +42,13 @@ export default {
     this.$refs.inbox.innerHTML = this.value;
     this.initEditor();
   },
-  updated: function () {
-    this.initEditor();
+  beforeUnmount: function () {
+    // Removing TinyMCE restores the original attributes. Keep the editor alive
+    // when Vue updates the feedback hint, or the new description disappears.
+    const editor = window.tinymce.get(this.computedId);
+    if (editor && editor.getElement() === this.$refs.inbox) {
+      editor.remove();
+    }
   },
   methods: {
     guidGenerator: function () {
@@ -94,6 +99,7 @@ export default {
       // if v-model content change programmability
       if (newValue !== this.objTinymce.getContent()) {
         this.objTinymce.setContent(newValue);
+        this.lastEmitted = this.objTinymce.getContent();
       }
     }
   }

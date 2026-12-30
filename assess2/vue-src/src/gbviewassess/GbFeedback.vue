@@ -21,7 +21,9 @@
     ></textarea>
     <tinymce-input
       v-else-if="canedit"
+      :key="editorKey"
       class="gb-fbedit"
+      aria-multiline="true"
       aria-keyshortcuts="Control+Enter Meta+Enter"
       ref = "fbbox"
       :id="'fb' + qn"
@@ -101,6 +103,10 @@ export default {
     }
   },
   computed: {
+    // Start with fresh content and undo history when switching attempts.
+    editorKey () {
+      return [store.uid, store.curAver, store.ispractice, this.qn, store.curQver[this.qn]].join('-');
+    },
     undone () {
       return store.undone;
     }
