@@ -197,6 +197,26 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-element').last.press('Space')
         page.locator('.sc-group-grid button').nth(9).press('Space')
         assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '10'], case
+    if page.locator('.stem-chem[data-kind=formula-builder]').count():
+        page.locator('.sc-samples button').last.press('Space')
+        page.locator('.sc-counter').last.locator('button').nth(1).press('Space')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '', '', '', '1'], case
+        assert page.locator('.sc-constructed').inner_text() == 'B × □ · H × 1', case
+    if page.locator('.stem-chem[data-kind=ion-symbol]').count():
+        page.locator('.sc-atom-options button', has_text='Nb').press('Space')
+        page.locator('.sc-state .sc-surface').press('ArrowLeft')
+        assert page.locator('.sc-ion-symbol').inner_text() == 'Nb⁻', case
+        assert page.locator('input:checked').evaluate('e => e.labels[0].textContent.trim()') == 'Nb', case
+    if page.locator('.stem-chem[data-kind=formula-sort]').count():
+        page.locator('.sc-samples button', has_text='SrI₂').press('Space')
+        page.locator('.sc-sort-bins button').first.press('Space')
+        matched = fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent.trim())")
+        assert matched == ['SrI₂'], case
+    if page.locator('.stem-chem[data-kind=name-builder]').count():
+        page.locator('.sc-pieces').last.locator('button', has_text='tetrafluoride').press('Space')
+        assert not page.locator('input:checked').count(), case
+        page.locator('.sc-pieces').first.get_by_role('button', name='xenon', exact=True).press('Space')
+        assert page.locator('input:checked').evaluate('e => e.labels[0].textContent.trim()') == 'xenon tetrafluoride', case
     if 'reaction-match' in case:
         page.locator('.sc-tools button', has_text='B').first.click()
         assert page.locator('.sc-trace').inner_text().replace('\n', '').startswith('2HgO'), case

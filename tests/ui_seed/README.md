@@ -111,7 +111,8 @@ The chemistry check exercises lazy loading, atom and charge counts, shuffled opt
 gas and liquid measurements, independent gas cylinders, scientific notation, atom counts from fixed
 volumes, exchanged ions, proton moves, a chosen product, oxidation states, electron counts, matching beside an
 equation, ionic formulas, ion charges, shared pairs, electronegativity differences and ranks, subatomic
-particle counts, isotope notation, weighted masses and abundances, periodic groups, formula groups and mass
+particle counts, isotope notation, weighted masses and abundances, periodic groups, molecular and empirical formulas, particle models,
+ion symbols, compound names, hydrates, aqueous acid formulas, formula groups and mass
 contributions, condensed chains, conversions between grams and moles,
 dry gas pressure, mole ratios, reactant comparisons, role assignment, molecule pairing,
 percent yields above 100%, independent solubility and dilution entries, fixed buret readings,
