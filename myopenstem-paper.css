@@ -1308,10 +1308,9 @@ body.stem-guide {
     }
 
     .stem-course-page #centercontent .stem-work > .title > b > a {
-        display: inline-flex;
-        align-items: center;
-        min-block-size: var(--stem-control-height);
-        padding-block: 0;
+        /* Keep room around every line of a long title. The date stays below its last line. */
+        display: inline-block;
+        padding-block: .625rem;
         margin-block: -.625rem;
     }
 

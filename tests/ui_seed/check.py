@@ -3811,6 +3811,7 @@ def check_join_focus(browser):
         go(page, "/join.php?cid=2&ekey=maple57")
         assert page.locator(".stem-login-joining a").is_visible() and not page.locator("#username:focus").count()
         assert "sign-in card" in page.locator(".stem-login-joining").inner_text()
+        assert page.locator("#loginbox").inner_text().count("sign-in card") == 1
         context.close()
         context, page = open_page(browser, "laptop", "kmorgan")
         go(page, "/index.php")
@@ -4250,6 +4251,22 @@ def check_class_groups(browser):
         listed = page.locator("#qviewtree").inner_text()
         for name in ("Linear equations practice", "Graphing lines", "Extra practice"):
             assert name in listed, "Reorder lost " + name
+        context.close()
+
+        title = "Solving systems of equations by graphing, substitution and elimination"
+        database("UPDATE imas_assessments SET name='%s' WHERE id=3" % title)
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/course.php?cid=1")
+        for width in (320, 360, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            link = page.locator(".stem-work > .title > b > a", has_text=title)
+            lines, gap = link.evaluate("""a => {
+                const label = document.createRange(), date = document.createRange();
+                label.selectNodeContents(a);
+                date.selectNodeContents(a.closest('.title').querySelector('.stem-work-dates .stem-bit'));
+                return [label.getClientRects().length, date.getBoundingClientRect().top - label.getBoundingClientRect().bottom];
+            }""")
+            assert lines > 1 and gap >= 2 and overflow(page) <= 0, (width, lines, gap)
         context.close()
         context, page = open_page(browser, "phone", "jprice")
         go(page, "/course/course.php?cid=1&folder=0")
