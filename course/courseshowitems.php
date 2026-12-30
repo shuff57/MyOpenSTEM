@@ -190,18 +190,18 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     $groups = $stemGroups[$typeid] ?? null;
     $begun = $groups !== null && count($groups['finished']) + count($groups['started']) > 0;
     $state = stemWorkState($line, $now);
-    $due = $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), stemDateShort($line['enddate']));
+    $due = $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), stemDate($line['enddate']));
     if ($state === 'draft') {
         // work already in it means a teacher took it back, not that it was never given out
         $said = $begun ? [_('Hidden from students')] : [];
     } else if ($line['date_by_lti'] == 1) {
         $said = [_('Waiting for date to be set via LTI')];
     } else if ($state === 'later') {
-        $said = [$due, sprintf(_('Opens %s'), stemDateShort($line['startdate']))];
+        $said = [sprintf(_('Opens %s'), stemDate($line['startdate'])), $due];
     } else if ($state === 'past') {
-        $said = [sprintf(_('Was due %s'), stemDateShort($line['enddate']))];
+        $said = [sprintf(_('Was due %s'), stemDate($line['enddate']))];
         if ($line['reviewdate'] > $now && $line['reviewdate'] < 2000000000) { // open for good, or never, is no news
-            $said[] = sprintf($line['ver'] > 1 ? _('Practice until %s') : _('Open for review until %s'), stemDateShort($line['reviewdate']));
+            $said[] = sprintf($line['ver'] > 1 ? _('Practice until %s') : _('Open for review until %s'), stemDate($line['reviewdate']));
         }
     } else {
         $said = [$due];
@@ -212,7 +212,7 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     echo '<div class="itemhdr stem-work stem-work-' . $state . '"><div class="title">';
     echo '<b><a href="' . Sanitize::encodeStringForDisplay($url) . '">' . Sanitize::encodeStringForDisplay($line['name']) . '</a></b>';
     if ($line['ver'] > 1) { // on every row, so the lines read down the page
-        array_unshift($said, $line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework'));
+        array_unshift($said, stemWorkKind($line));
     }
     $said = array_map(fn($words) => Sanitize::encodeStringForDisplay($words), $said);
     if ($state === 'draft' && !$begun) {

@@ -385,6 +385,11 @@ def check_todo_list(browser):
         for path in ("/index.php", "/course/course.php?cid=1"):
             go(page, path)
             assert page.locator(".stem-todo-name").all_inner_texts() == names, "%s %s: wrong To do" % (user, path)
+            for card in page.locator(".stem-todo-work").all():
+                due = card.locator(".stem-due, .stem-due-today").inner_text().replace(chr(0xa0), " ")
+                assert "11:59 PM" in due, (path, due)
+                kind = "Quiz" if "quiz" in card.locator(".stem-todo-name").inner_text() else "Homework"
+                assert kind in card.locator(".stem-todo-title .stem-todo-meta").inner_text(), card.inner_text()
             # past due and never started is listed apart, so it is not mistaken for work that can be done
             missed = ["Explain your reasoning"] if user == "jprice" else []
             assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
@@ -1149,6 +1154,9 @@ def check_own_grades(browser):
                  row.locator(".stem-next > :is(a, button)").evaluate_all("all => all.map(a => a.firstChild.textContent)")]] for row in rows.all()]
         assert said == [["Slope and intercept quiz", "Start"], ["Inequalities homework", "Start"],
                         ["Explain your reasoning", "Ask for more time", "Practice"], ["Linear equations practice", "Read feedback"]], (size, said)
+        assert rows.nth(0).locator(".stem-gb-kind").inner_text() == "Quiz", size
+        assert rows.nth(1).locator(".stem-gb-kind").inner_text() == "Homework", size
+        assert rows.nth(2).locator(".stem-practice-rule").inner_text() == "Practice doesn’t change your grade.", size
         for button in rows.locator(".stem-practice").all():
             assert button.bounding_box()["height"] >= 44, "%s: %s is a small target" % (size, button.inner_text())
         box = page.locator(".stem-sofar-box")
@@ -3476,6 +3484,12 @@ def check_join_class(browser):
         done = page.locator(".stem-todo-progress")
         assert re.fullmatch(r"✓\s*You joined Algebra 1 - Period 3\.\s*0 of 2 done", done.inner_text().strip()), done.inner_text()
         due = page.locator(".stem-todo").first.bounding_box()["y"]
+        assert done.evaluate("""p => {
+            const range = document.createRange(), box = p.getBoundingClientRect();
+            range.selectNodeContents(p.querySelector('.stem-joined').nextSibling);
+            const words = range.getBoundingClientRect();
+            return words.width > 50 && words.bottom <= box.bottom + 1 && words.right <= box.right + 1;
+        }"""), "the welcome message hid the progress count"
         old = page.locator("details.stem-before")
         assert old.locator("summary").inner_text().strip() == "Due before you joined (2)" and old.get_attribute("open") is None
         assert page.locator("#stem-missed-heading").count() == 0, "a new student is told that work is missing"

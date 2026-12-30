@@ -997,12 +997,12 @@ function gbstudisp($stu) {
 	}
 	// a student's own past-due work that can still be opened for practice: assignment id => address;
 	// and what is still to do, with the button it has on the class page
-	$stemPractice = $stemOpen = [];
+	$stemPractice = $stemOpen = $stemKinds = [];
 	if ($stu>0 && !$isteacher && !$istutor) {
 		require_once '../includes/stemstatus.php';
 		$stemMissed = [];
 		$stemSkip = null;
-		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650), null, 'aid');
+		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650, $stemProgress, $stemKinds), null, 'aid');
 		foreach ($stemMissed as $m) {
 			if ($m['url'] !== '') {
 				$stemPractice[$m['aid']] = $m['url'];
@@ -1395,17 +1395,20 @@ function gbstudisp($stu) {
 					}
 				}
 				if ($includeduedate) {
+					$kind = $stemOwn && $gbt[0][1][$i][6] == 0 ? ($stemKinds[$gbt[0][1][$i][7]] ?? '') : '';
+					$typeLabel = $kind === '' ? '' : '<span class="stem-gb-kind">' . $kind . '</span> ';
 					if ($gbt[0][1][$i][6]!=1 &&  //skip offline
 						$gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-						echo '<td data-sort="'.Sanitize::onlyInt($gbt[0][1][$i][11]).'">'.($stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($gbt[0][1][$i][11] > $now ? _('Due') : _('Was due')) . ' </span>' : '').($stemOwn ? stemDateSoon($gbt[0][1][$i][11], null, true) : ($stemStaff ? stemDayTimed($gbt[0][1][$i][11]) : stemDate($gbt[0][1][$i][11])));
+						$when = $gbt[0][1][$i][11];
+						echo '<td data-sort="', Sanitize::onlyInt($when), '">', $typeLabel,
+							$stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($when > $now ? _('Due') : _('Was due')) . ' </span>' : '',
+							$stemOwn ? stemDateSoon($when) : stemDate($when);
 					} else {
-						echo '<td>', _('No due date');
+						echo '<td>', $typeLabel, _('No due date');
 					}
 					echo $exceptionnote;
 					echo '</td>';
 				}
-				// opening it now earns nothing, which is said once under the table
-				$stemPracticeSaid = !empty($stemPracticeSaid) || $stemPracticeUrl !== '';
 				$stemHasFeedback = !empty($gbt[1][1][$i][1]) && !(isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A');
 				if ($stemOwn) {
 					$stemSteps = []; // [address or a button's onclick, words], the likeliest first
@@ -1442,6 +1445,9 @@ function gbstudisp($stu) {
 							: '<a class="' . $look . '" href="' . Sanitize::encodeStringForDisplay($step[0]) . '"' . (empty($step[2]) ? '' : ' onclick="return confirm(\''
 								. Sanitize::encodeStringForJavascript(_('This assignment has a time limit. Choose OK to start or continue.')) . '\')"') . '>',
 							$step[1], '<span class="sr-only"> ', Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]), '</span>', $onclick ? '</button> ' : '</a> ';
+					}
+					if ($stemPracticeUrl !== '') {
+						echo '<span class="stem-practice-rule">', _('Practice doesn’t change your grade.'), '</span>';
 					}
 					echo '</td>';
 				} else if ((empty($gbt[1][1][$i][1])) || (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A')) { //no feedback
@@ -1489,7 +1495,7 @@ function gbstudisp($stu) {
 		}
 		echo str_replace('<!--done-->', !$stemStaff && $key[0] === 3 ? stemDoneMark() : '', $row);
 	}
-	echo '</tbody></table>', $stemStaff ? '' : (empty($stemPracticeSaid) ? '<br/>' : '<p class="stem-quiet">' . _('Practice doesn’t change your grade.') . '</p>');
+	echo '</tbody></table>', $stemStaff ? '' : '<br/>';
 	if ($isteacher && $stu>0) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save'), '</button> ';
 		echo '<div class="stem-gb-bulk" id="stem-gb-bulk" hidden><strong><span class="stem-ticked">0</span> ', _('selected'), '</strong> ';

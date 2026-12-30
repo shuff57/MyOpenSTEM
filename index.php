@@ -917,7 +917,7 @@ function stemPrintClassWork($cid, $now, $roster, $ungraded) {
 		$aid = $work['due']['id'];
 		$groups = stemGroups($cid, [$aid], $roster, $ungraded)[$aid];
 		$said[] = sprintf(_('Next due: %s'), $work['due']['name']);
-		$said[] = stemDateShort($work['due']['enddate']);
+		$said[] = stemDate($work['due']['enddate']);
 		if (stemGroupSize($groups) > 0) {
 			$said[] = stemFinishedWords($groups);
 		}

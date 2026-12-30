@@ -668,6 +668,16 @@ body.stem-guide {
     text-decoration: none;
 }
 
+.stem-todo-title { display: grid; min-inline-size: 0; }
+.stem-todo-title > .stem-todo-meta { font-size: .9375rem; }
+.stem-gb-kind { display: block; color: var(--stem-quiet); font-size: .9375rem; }
+/* Keep the due time next to the action, with its own line on a phone. */
+@media (min-width: 761px) {
+    .stem-todo li > a.stem-todo-work { grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem) 7rem; }
+    .stem-todo .stem-todo-work > .stem-todo-meta { grid-area: 1 / 2; }
+    .stem-todo .stem-todo-work > .stem-todo-go { grid-area: 1 / 3; justify-content: center; }
+}
+
 /* past due, done, or with feedback: the same card, with buttons of its own */
 .stem-todo .stem-card {
     position: relative;
@@ -782,16 +792,15 @@ body.stem-guide {
     font-size: .8rem;
 }
 
-/* a phone has no room beside it, so this once it has the line to itself; the name in full is the title above it */
+/* On the first visit keep the welcome and the count together. The heading still names the full class. */
 @media (max-width: 640px) {
-    .stem-todo-progress:has(> .stem-joined) {
-        block-size: 1.5rem;
-        overflow: hidden;
-    }
-
+    .stem-todo-progress:has(> .stem-joined) { column-gap: .5rem; }
+    .stem-todo-progress > .stem-joined ~ .stem-bar { display: none; }
     .stem-todo-progress > .stem-joined {
-        flex: 1 0 100%;
-        max-inline-size: 100%;
+        flex: 1 1 0;
+        min-inline-size: 0;
+        font-size: .9375rem;
+        line-height: 1.5rem;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1585,6 +1594,11 @@ body.stem-paper-shell .midwrapper :is(td, th) > input[type="checkbox"]:only-chil
     }
 }
 
+.stem-practice-rule { display: block; inline-size: 100%; margin-block-start: .375rem; font-size: .9375rem; white-space: normal; color: var(--stem-quiet); }
+@media (min-width: 641px) {
+    table.stem-own .stem-next .stem-practice-rule { max-inline-size: 11rem; }
+}
+
 .stem-paper-shell .midwrapper table#myTable.gbstu {
     inline-size: 100%;
 }
@@ -2024,6 +2038,8 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > th > a:only-child { display: inline; min-block-size: 0; margin: 0; font-weight: 600; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 3 / auto; text-align: end; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td[data-label="Due"] { grid-area: 2 / 1; color: var(--stem-quiet); font-size: .9375rem; }
+    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td[data-label="Score"] { grid-row-end: 2; }
+    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td[data-label="Due"] { grid-column-end: 3; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > .stem-row-act { grid-area: 1 / 3 / 3 / auto; }
     table.gbstu:is(.stem-stu, .stem-own) td[data-label]::before { content: none; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td:not([data-label], .stem-tick, .stem-row-act) { grid-area: 3 / 1 / auto / span 2; } /* its feedback */
@@ -2031,7 +2047,8 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     /* a student's own: what to do about a row stands under its score; Use LatePass is a finger's height from the link above it */
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-size: .9375rem; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small { display: block; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 3 / -1; align-self: start; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 2 / -1; align-self: start; }
+    .stem-paper-shell .midwrapper table#myTable.gbstu.stem-own tbody tr > td[data-label="Due"] { grid-column: 1 / -1; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > :is(th, td[data-label="Due"]) { align-self: start; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child:not(:empty) { grid-area: 3 / 1 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-start: .5rem; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr.stem-group { padding: .9rem .75rem .35rem; background: var(--stem-paper); }
@@ -2045,7 +2062,7 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > .stem-tick { grid-area: 1 / 1 / 3 / auto; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > th { grid-column: 2; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > td[data-label="Score"] { grid-column: 3; }
-    .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > td[data-label="Due"] { grid-column: 2; }
+    .stem-paper-shell .midwrapper .stem-selecting table#myTable.gbstu.stem-stu tbody tr > td[data-label="Due"] { grid-column: 2 / 4; }
     .stem-selecting table.stem-stu .stem-row-act { display: none; }
 }
 @media (max-width: 640px) {
