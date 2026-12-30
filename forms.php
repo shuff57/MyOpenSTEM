@@ -864,7 +864,7 @@ switch($_GET['action']) {
             $doselfenroll = empty($jsondata['under13']);
         }
         ?>
-        <?php if ($gb === '') { ?><div class="breadcrumb"><a href="index.php"><?= stemHomeName() ?></a></div><?php } ?>
+        <?php if ($gb === '' && empty($stemAtJoin)) { ?><div class="breadcrumb"><a href="index.php"><?= stemHomeName() ?></a></div><?php } ?>
         <div id="headerforms" class="pagetitle"><h1><?= _('Join your class') ?></h1></div>
         <?php
         $why = is_string($_GET['why'] ?? null) ? $_GET['why'] : '';

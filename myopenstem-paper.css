@@ -216,7 +216,7 @@ body.stem-workspace {
 }
 
 @media (max-width: 640px) {
-    /* 52 px over 44: every tab is in the row down to a 360 px screen, and a longer language takes a second one */
+    /* 52 px over 44. Longer translated labels may wrap to a second row. */
     .stem-workspace .stem-workspace-brand {
         gap: .25rem;
         min-block-size: 3.25rem;
@@ -255,6 +255,12 @@ body.stem-workspace {
         inset-block-start: 0;
         inset-inline-end: 0;
         margin: 0;
+    }
+}
+
+@media (max-width: 349px) {
+    .stem-workspace #navlist {
+        margin-inline: -.4rem;
     }
 }
 
@@ -1223,6 +1229,7 @@ body.stem-guide {
 .stem-work > .title > b > a::after {
     content: "";
     position: absolute;
+    z-index: 1; /* above the date separators, below the card's other controls */
     inset: 0;
     border-radius: var(--stem-panel-radius);
 }
@@ -1238,7 +1245,7 @@ body.stem-guide {
 
 .stem-work-dates a {
     position: relative;
-    z-index: 1;
+    z-index: 2;
 }
 
 .stem-paper-shell .midwrapper .stem-work .stem-work-dates {
@@ -1263,7 +1270,7 @@ body.stem-guide {
 /* as tall as a finger in a line of 24 px, so that row is no taller than the others */
 .stem-paper-shell .midwrapper .stem-work-grade {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     display: inline-flex;
     align-items: center;
     min-block-size: var(--stem-control-height);

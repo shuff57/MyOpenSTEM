@@ -358,7 +358,9 @@ if ($stemNavCid && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($no
 		$coursemsgset = $stemHomeClass['msgset'] % 5;
 		$coursetoolset = $stemHomeClass['toolset'];
 	}
-	$stemNavName = !empty($cid) ? ($coursename ?? '') : ($stemHomeClass['name'] ?? '');
+	// An unenrolled visitor can reach the shared header. Only name a class they can open.
+	$stemMayOpenClass = isset($teacherid) || isset($tutorid) || isset($studentid) || isset($instrPreviewId);
+	$stemNavName = empty($cid) ? ($stemHomeClass['name'] ?? '') : ($stemMayOpenClass ? ($coursename ?? '') : '');
 	$stemNavLabel = $stemNavName === '' ? _('Class pages') : sprintf(_('Class pages for %s'), $stemNavName);
 	echo '<div id="navlistcont" role="navigation" aria-label="'.Sanitize::encodeStringForDisplay($stemNavLabel).'">';
 	echo '<ul id="navlist">';

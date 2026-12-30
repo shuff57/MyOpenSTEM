@@ -964,7 +964,7 @@ if ($overwriteBody==1) {
 	<script type="text/javascript">
 		initSortTable('myTable',Array(false,<?= implode(',', array_column($columns, 1)) ?>,false),false);
 	</script>
-	<script type="text/javascript" src="<?= $staticroot ?>/javascript/stem-roster.js?v=5"></script>
+	<script type="text/javascript" src="<?= $staticroot ?>/javascript/stem-roster.js?v=6"></script>
 <?php
 		}
 ?>

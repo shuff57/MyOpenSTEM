@@ -1241,11 +1241,14 @@ body.stem-paper-shell .midwrapper details.stem-fold-group.stem-fold-group > summ
 
 /* Keep the text of table controls on the same line, with more room above and below for a click. */
 @media (min-width: 641px) {
-    .stem-paper-shell .midwrapper th button.tsortbtn:not(.sr-only),
-    .stem-paper-shell .midwrapper :is(.stem-change, .stem-qname, .stem-names-file .linkbutton, .gb-key .keybtn) {
-        display: inline-flex;
-        align-items: center;
+    .stem-paper-shell .midwrapper th button.tsortbtn:not(.sr-only) {
         min-block-size: 2rem;
+    }
+    .stem-paper-shell .midwrapper :is(.stem-change, .stem-qname, .stem-names-file .linkbutton, .gb-key .keybtn) {
+        box-sizing: border-box;
+        display: inline-block;
+        min-block-size: 2rem;
+        padding-block: .25rem;
         margin-block: -.25rem;
     }
 }
