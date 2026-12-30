@@ -6926,6 +6926,13 @@ def check_phone_results_have_both_buttons(browser):
     for width in (360, 390):
         page.set_viewport_size({"width": width, "height": 844})
         go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        for row in page.locator(".stem-who li:has(> a):has(> .stem-help-do)").all():
+            row.scroll_into_view_if_needed()
+            assert row.evaluate("""row => {
+                const r = row.getBoundingClientRect(), a = row.querySelector('a');
+                return [1, 22, 43].every(dy =>
+                    document.elementFromPoint(r.left + 30, r.top + dy)?.closest('a') === a);
+            }"""), (width, "the name has less than 44px above the actions")
         for name in ("Message", "Give more time"):
             ways = page.locator(".stem-help-do > *:visible", has_text=name)
             assert ways.count() == 2 and all(one.bounding_box()["height"] >= 44 for one in ways.all()), (width, name, ways.count())
