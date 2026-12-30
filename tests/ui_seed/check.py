@@ -3242,6 +3242,37 @@ def check_create_assignment(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_new_assignment_copy_settings(browser):
+    """A copied quiz inherits the original rules, even when the new assignment began as homework."""
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addassessment2.php?cid=1&block=0")
+            page.get_by_label("Assignment name").fill("Another quiz")
+            page.locator(".stem-types label", has_text="Homework").click()
+            more = page.locator(".stem-assessment-advanced > summary")
+            more.click()
+            source = page.locator("#copyfrom")
+            source.select_option(value="3")
+            notice = page.locator("#addform .stem-field-note", has_text="Type and grading settings")
+            assert "Slope and intercept quiz" in notice.inner_text()
+            assert page.locator(".stem-types, .stem-type-facts").count() == 0
+            source.select_option(value="0")
+            assert not notice.is_visible() and page.locator(".stem-types label", has_text="Homework").locator("input").is_checked()
+            source.select_option(value="3")
+            more.click()
+            assert notice.is_visible() and overflow(page) <= 0
+            page.get_by_role("button", name="Next: pick questions").first.click()
+            page.locator("#potential-questions").wait_for()
+            aid = int(parse_qs(urlsplit(page.url).query)["aid"][0])
+            settings = "SELECT submitby,keepscore,defregens,defattempts FROM imas_assessments WHERE courseid=1 AND id="
+            original = database(ask=settings + "3")
+            assert aid != 3 and original[0][0] == "by_assessment" and database(ask=settings + str(aid)) == original
+            context.close()
+    finally:
+        restore()
+
+
 def check_question_picker(browser):
     """The first question to tick is on the first screen; a click on its row ticks it; every way in still works."""
     try:
