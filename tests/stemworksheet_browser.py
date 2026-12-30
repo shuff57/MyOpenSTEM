@@ -1813,11 +1813,19 @@ def assert_intro_answer_space(page):
             '<br>Find the value.<br>__________<br><span class="afterquestion"></span>').join('');
         const table = '<table>' + '<tr><th>Item</th><td>Value</td></tr>'.repeat(8) +
             '<tr><th>Write here</th><td></td></tr><tr><th>Enter</th><td><p>__________</p></td></tr></table>';
+        const span = '<table><tr><th>Item</th><td>Value</td><td rowspan="9"></td></tr>' +
+            '<tr><th>Item</th><td>Value</td></tr>'.repeat(8) + '</table>';
+        const mixed = '<table>' + '<tr><td>Item</td><td>Value</td></tr>'.repeat(8) +
+            '<tr><td><p>Explain</p><p>&nbsp;</p></td><td>Result <u>&nbsp;&nbsp;&nbsp;&nbsp;</u></td></tr></table>';
         const cases = [
             ['<div class="question">' + parts + '</div>', '.sheet-part', Array(8).fill(1)],
             ['<p>__________</p>'.repeat(8), '.sheet-prompt p', []],
             [table, 'tr:nth-last-child(-n+2) td', []],
             [table + '<ol><li>__________</li><li>__________</li></ol>', 'li', []],
+            [span, 'td[rowspan]', []],
+            [span.replace('rowspan="9">', 'rowspan="9">Work: __________'), 'td[rowspan]', []],
+            [mixed, 'tr:last-child td', []],
+            [mixed.replace('<p>&nbsp;</p>', ''), 'tr:last-child td', []],
         ];
         const results = [];
         for (const [body, selector, scores] of cases) {
@@ -1840,8 +1848,8 @@ def assert_intro_answer_space(page):
     }""", project(data)['print'])
     for i, (regular, near) in enumerate(result):
         assert regular['first'] and not regular['compact']
-        assert len(regular['sizes']) == (8 if i < 2 else 2)
-        if i >= 2:
+        assert len(regular['sizes']) == [8, 8, 2, 2, 1, 1, 2, 2][i]
+        if i in (2, 3, 6, 7):
             assert near['first'] and near['compact']
         assert near['sizes'] == regular['sizes'], (i, regular, near)
 
