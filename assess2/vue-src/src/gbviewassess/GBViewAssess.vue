@@ -2700,6 +2700,49 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   gap: 8px 12px;
   margin-top: 8px;
 }
+.gb-after > a:not(.abutton) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+}
+@media (max-width: 640px) {
+  .gb-after > a:not(.abutton) {
+    min-block-size: 2.75rem;
+  }
+  .stem-paper-shell .midwrapper .gb-head > .stem-title-actions {
+    margin-block: 0;
+  }
+  .gbmainview .gb-left {
+    min-block-size: 0;
+  }
+  .gb-top > .gb-facts {
+    padding-block-end: 0;
+  }
+  /* The quick scores already say what credit each one gives. */
+  .gbmainview .gb-scorerow:has(> .gb-quick) > strong:first-child {
+    display: none;
+  }
+  .gb-teacher .scrollpane .questionwrap {
+    margin: .75rem;
+  }
+  .gb-teacher .question .toppad > div.gb-answername {
+    margin-block-start: .5rem;
+  }
+  .gb-teacher .question .toppad > .introtext {
+    padding: .5rem .75rem;
+  }
+}
+@media (max-width: 359px) {
+  .gb-teacher .scrollpane .questionwrap {
+    margin: .5rem;
+  }
+  .gb-teacher .question .toppad > div.gb-answername {
+    margin-block-start: .25rem;
+  }
+  .gb-teacher .question .toppad > .introtext {
+    padding: .375rem .5rem;
+  }
+}
 .gb-tick::before {
   content: "\2713";
 }

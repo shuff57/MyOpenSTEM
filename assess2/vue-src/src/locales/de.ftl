@@ -589,7 +589,14 @@ gradebook-seed = Initialwert
 gradebook-msg_owner = Den Eigentümer über Probleme informieren
 gradebook-had_help = Hilfe verfügbar
 gradebook-save = Speichern
-gradebook-enter_saves = Die Eingabetaste im Punktefeld speichert
+gradebook-place_of = Schüler {$n} von {$total}
+gradebook-with_work = mit Eintrag
+gradebook-enter_number = Gib eine Zahl ein. Für 8 von 10 Punkten gib 8 ein.
+gradebook-above_maximum = Mehr als die volle Punktzahl. Prüfe den Wert vor dem Speichern.
+gradebook-give_score = Vergib zuerst Punkte
+gradebook-enter_saves = Mit Eingabetaste speichern
+gradebook-save_comment = Strg oder ⌘ + Eingabetaste speichert ohne Wechsel
+gradebook-retry_in = Neuer Versuch in { $n } s
 #checkme
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln
 gradebook-return = Zurück zur Notenübersicht

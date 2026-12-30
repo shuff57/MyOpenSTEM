@@ -1685,6 +1685,34 @@ def check_grading_run(browser):
         restore()
 
 
+def check_grading_reach(browser):
+    """On the first written response, every quick score is above the fixed grading controls."""
+    context, page = open_page(browser, "phone", "rrivera")
+    try:
+        for width in (320, 360, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7")
+            group = page.locator(".gb-quick").first
+            group.wait_for()
+            page.evaluate("document.fonts.ready")
+            assert group.get_attribute("role") == "group" and "Score" in group.get_attribute("aria-label")
+            buttons = group.locator("button").all()
+            assert len(buttons) == 3 and overflow(page) <= 0, width
+            limit = page.locator(".gb-savebar").bounding_box()["y"]
+            targets = buttons + ([page.locator("#scorebox0")] if width >= 360 else [])
+            for target in targets:
+                box = target.bounding_box()
+                assert min(box["height"], box["width"]) >= 44, (width, box)
+                assert 0 <= box["y"] and box["y"] + box["height"] <= limit, (width, box, limit)
+                assert target.evaluate("""el => {
+                    const r = el.getBoundingClientRect();
+                    return [r.top + 3, r.bottom - 3].every(y =>
+                        el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+                }"""), (width, target.inner_text())
+    finally:
+        context.close()
+
+
 def check_grading_stands_still(browser):
     """What a grader presses stays where it was: the note about the last save, and a slow save, take room that was there.
     From the first moment of a save the bar names whose score it is.
