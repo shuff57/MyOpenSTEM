@@ -2319,6 +2319,25 @@ def assert_paper_groups(page):
                 }
             }
         }
+        for (const empty of ['<p></p>', '<p><br></p>', '<p>&nbsp;</p>']) {
+            main.innerHTML = '<div style="height:110px">EARLIER</div><section>' + empty +
+                '<p>ASK</p><div role="radiogroup">' + hint + '<ol>' + '<li>VALUE</li>'.repeat(5) +
+                '</ol></div>' + '<p>REST</p>'.repeat(15) + '</section>';
+            const question = main.lastChild;
+            if (splitPageSection(question, main) !== question || question.querySelectorAll('li').length !== 5) {
+                throw Error('Split group after an empty paragraph');
+            }
+        }
+        // A plain div can carry the lead-in in authored HTML.
+        for (const widget of [small, '<div role="radiogroup">' + hint + choices + '</div>']) {
+            main.innerHTML = '<section><div style="height:200px">PRIOR</div>' +
+                '<div>LEAD</div>' + widget + '</section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent !== 'PRIOR' || !next.textContent.includes('LEAD')) {
+                throw Error('Stranded div lead-in: ' + first.textContent);
+            }
+        }
         // A break before the group's first element need not be a cut
         // inside this question. The preceding question can occupy the page.
         for (const block of [

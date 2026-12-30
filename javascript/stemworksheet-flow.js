@@ -29,7 +29,8 @@ function compactGroups(body, height) {
         // Reopened choice lists instead follow a written instruction.
         while (start.parentNode !== body && !previous(start)) start = start.parentNode;
         const prompt = previous(start);
-        if (prompt?.nodeName === 'P' && !prompt.querySelector('img,.afterquestion') && !/_{3}/.test(prompt.textContent)) {
+        if (prompt?.matches?.('p, div:not(.sheet-context, .sheet-heading, .sheet-part-points, .sheet-work)') &&
+            !prompt.querySelector('img,.afterquestion,ol,ul,div,p,pre,table') && !/_{3}/.test(prompt.textContent)) {
             start = prompt;
         } else {
             for (let node = prompt; node && !blocks.test(node.nodeName); node = previous(node)) {
@@ -167,6 +168,11 @@ export function splitPageSection(section, main) {
     let cut = cuts[preferred < 0 ? low : preferred];
     showPrefix(cut);
     if (preferred >= 0 && preferred < low && (overflows(main) || (!body.textContent.trim() && !body.querySelector('img')))) {
+        // An empty paragraph is not a useful first fragment.
+        if (main.childElementCount > 1) {
+            body.replaceChildren(source);
+            return section;
+        }
         cut = cuts[low];
         showPrefix(cut);
     }
