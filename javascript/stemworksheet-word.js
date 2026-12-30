@@ -1,5 +1,5 @@
 import {partCount} from './stemworksheet-parts.js?v=7';
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=9';
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=10';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -150,7 +150,8 @@ export async function studentWord(sheet, root) {
         const start = item.pageBreak && i > 0 ? '<w:pageBreakBefore/>' : '';
         const row = together => '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>' +
             '<w:tr><w:trPr>' + (together ? '<w:cantSplit/>' : '') + '</w:trPr><w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>';
-        const endRow = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="10" w:lineRule="exact"/></w:pPr></w:p></w:tc></w:tr></w:tbl>';
+        const separator = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="10" w:lineRule="exact"/></w:pPr></w:p>';
+        const endRow = separator + '</w:tc></w:tr></w:tbl>';
         const work = workLines(item);
         if (work.length && flow[i]) {
             // A response area that starts on the following page must still
@@ -160,12 +161,20 @@ export async function studentWord(sheet, root) {
             work.push(raw(endRow));
         } else if (work.length && partCount(item) > 1) add(block, 'p', 'Work for all parts');
         else if (work.length && block.querySelector('img[data-answer-spaces]')) add(block, 'p', 'Work');
-        // Keep compact questions together and let very tall prompts reflow.
+        // Writer can move a long wrapper containing nested tables a page
+        // away from its heading. Let those prompts flow directly. A long
+        // code listing needs its splittable row to start under the heading.
+        const tables = block.querySelector('table');
+        const direct = flow[i] && tables && !block.querySelector('pre');
+        const contents = read(block.innerHTML).blocks;
+        if (!direct) contents.unshift(raw(row(!flow[i])));
+        // Word joins adjacent tables, including one inside a prompt div.
+        if (flow[i] && tables && work.length) contents.push(raw(separator));
         ast.blocks.push(raw('<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/><w:keepLines/>' + start +
             '<w:spacing w:before="200" w:after="70"/><w:outlineLvl w:val="1"/></w:pPr>' +
             '<w:r><w:rPr><w:b/><w:color w:val="1B374B"/><w:sz w:val="24"/></w:rPr><w:t>' +
-            xml(heading) + '</w:t></w:r></w:p>' + row(!flow[i])),
-            ...read(block.innerHTML).blocks, ...work, raw(endRow));
+            xml(heading) + '</w:t></w:r></w:p>'), ...contents, ...work);
+        if (!direct) ast.blocks.push(raw(endRow));
     });
     if (ending) ast.blocks.push(...read(ending.innerHTML).blocks);
     const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});

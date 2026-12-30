@@ -1738,6 +1738,174 @@ def assert_intro_spacing(page):
     assert 'INTRO_MARK' not in result['text'] and 'FIRST_ANSWER' in result['text'] and 'NEXT_ANSWER' in result['text']
 
 
+def assert_intro_data_rows(page):
+    data = worksheet({'html': '<p>FIRST_MARK</p>', 'lines': 3, 'key': PRIVATE},
+                     {'html': 'LAST_MARK', 'key': PRIVATE, 'pageBreak': True})
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    result = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        function prompt(count, wrap) {
+            const rows = Array.from({length: count}, (_, i) =>
+                '<tr><th>' + wrap('Row ' + i) + '</th><td>' + wrap('V' + i) + '</td></tr>');
+            return '<p>FIRST_MARK</p><table>' + rows.join('') + '</table>' +
+                '<ul><li>Apples</li><li>Pears</li></ul>';
+        }
+        let base = prompt(10, text => text);
+        async function measure(extra, popup = false) {
+            sheet.questions[0].html = base + (extra ? '<div style="height:' + extra + 'px">END_MARK</div>' : '');
+            const count = await renderPages(document, [sheet], location.origin, {popup});
+            const mains = [...document.querySelectorAll('main')];
+            const [first] = mains;
+            const area = first.querySelector('.sheet-question');
+            const table = document.querySelector('table');
+            const box = e => [e.offsetWidth, e.offsetHeight];
+            return {count, first: first.contains(table), last: mains.at(-1).innerText.includes('LAST_MARK'),
+                room:area && first.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom,
+                valid:mains.every(m=>m.scrollHeight<=m.clientHeight+1 && m.scrollWidth<=m.clientWidth+1),
+                rows:[...document.querySelectorAll('td')].map(n => n.textContent),
+                fields:box(document.querySelector('.sheet-id')), type:getComputedStyle(table).font,
+                work:[...document.querySelectorAll('.sheet-question')].filter(q=>q.querySelector('.sheet-number').textContent==='1.')
+                    .flatMap(q=>[...q.querySelectorAll('.sheet-space')].map(box)),
+                compact:first.classList.contains('sheet-intro-dense')};
+        }
+        const regular = await measure(0);
+        const tall = await measure(regular.room+210);
+        const dense = await measure(regular.room+66);
+        const popup = await measure(regular.room+66, true);
+        // A single nonbreaking space attaches a unit to its value.
+        // Longer runs in the editor can be intentional handwriting gaps.
+        base = prompt(10, text => text.startsWith('V') ? text + '&nbsp;cm' : text);
+        const units = await measure(regular.room+90);
+        // Reopened worksheets also put paragraphs in the cells of short
+        // tables. This prompt has five rows/list entries, with 7 paragraphs.
+        base = prompt(3, text => '<p>' + text + '</p>');
+        const short = await measure(0);
+        return [regular, tall, dense, popup, units, short, await measure(short.room+36)];
+    }""", project(data)['print'])
+    regular, tall, dense, popup, units, short, reopened = result
+    assert units['compact'] and units['first'] and units['count'] == 2
+    assert short['first'] and not short['compact']
+    assert reopened['compact'] and reopened['first'] and reopened['count'] == 2
+    assert reopened['work'] == short['work']
+    assert regular['first'] and not regular['compact'] and not tall['compact']
+    assert dense == popup and dense['compact'] and dense['first'] and dense['count'] == 2
+    assert len(regular['work']) == 3
+    for item in result:
+        length = 3 if item is short or item is reopened else 10
+        suffix = '\u00a0cm' if item is units else ''
+        assert item['valid'] and item['last'] and item['rows'] == [f'V{i}{suffix}' for i in range(length)]
+        assert item['fields'] == regular['fields'] and item['type'] == regular['type']
+        assert len(item['work']) == 3
+        # A continuation without the points label can have wider rules.
+        for (width, height), (w, h) in zip(item['work'], regular['work']):
+            assert height == h and width >= w
+    assert dense['work'] == regular['work']
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf).decode()
+    assert printed.count('\f') == 2 and PRIVATE not in printed
+    for marker in ['INTRO_MARK', 'FIRST_MARK', 'END_MARK', 'Apples', 'Pears', 'LAST_MARK']:
+        assert printed.count(marker) == 1
+
+
+def assert_intro_answer_space(page):
+    # Compact data rows can share the page with handwritten responses.
+    # Compare the space between baselines as well as each cell's height.
+    data = worksheet({'html': 'FIRST_MARK', 'key': PRIVATE, 'lines': 1})
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    result = page.evaluate(r"""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const item = sheet.questions[0];
+        const parts = Array.from({length: 8}, (_, i) => '<strong>Part ' + (i + 1) + '</strong>' +
+            '<br>Find the value.<br>__________<br><span class="afterquestion"></span>').join('');
+        const table = '<table>' + '<tr><th>Item</th><td>Value</td></tr>'.repeat(8) +
+            '<tr><th>Write here</th><td></td></tr><tr><th>Enter</th><td><p>__________</p></td></tr></table>';
+        const span = '<table><tr><th>Item</th><td>Value</td><td rowspan="9"></td></tr>' +
+            '<tr><th>Item</th><td>Value</td></tr>'.repeat(8) + '</table>';
+        const mixed = '<table>' + '<tr><td>Item</td><td>Value</td></tr>'.repeat(8) +
+            '<tr><td><p>Explain</p><p>&nbsp;</p></td><td>Result <u>&nbsp;&nbsp;&nbsp;&nbsp;</u></td></tr></table>';
+        // A browser editor can alternate nonbreaking and ordinary spaces
+        // within a run. Check the row with a label as well as the blank.
+        const spaces = 'Result:&nbsp; &nbsp; &nbsp; &nbsp;&nbsp;';
+        const entry = value => '<table>' + '<tr><td>Item</td><td>Value</td></tr>'.repeat(8) +
+            '<tr><td>Explain</td><td>' + value + '</td></tr></table>';
+        const cases = [
+            ['<div class="question">' + parts + '</div>', '.sheet-part', Array(8).fill(1)],
+            ['<p>__________</p>'.repeat(8), '.sheet-prompt p', []],
+            [table, 'tr:nth-last-child(-n+2) td', []],
+            [table + '<ol><li>__________</li><li>__________</li></ol>', 'li', []],
+            [span, 'td[rowspan]', []],
+            [span.replace('rowspan="9">', 'rowspan="9">Work: __________'), 'td[rowspan]', []],
+            [mixed.replace(/<u>.*?<[/]u>/, 'total'), 'tr:last-child td', []],
+            [mixed.replace('<p>&nbsp;</p>', ''), 'tr:last-child td', []],
+            [entry(spaces + ' cm'), 'tr:last-child td', []],
+            [entry('Result<hr>'), 'tr:last-child td', []],
+            [entry(String.raw`Result \(\underline{\hspace{3cm}}\)`), 'tr:last-child td', []],
+            [table + '<ol><li>' + spaces + '</li><li>' + spaces + '</li></ol>', 'li', []],
+        ];
+        const results = [];
+        for (const [body, selector, scores] of cases) {
+            item.parts = scores;
+            item.points = scores.length || 1;
+            const render = async extra => {
+                item.html = body + '<div style="height:' + extra + 'px">END_MARK</div>';
+                await renderPages(document, [sheet], location.origin);
+                const main = document.querySelector('main');
+                const q = document.querySelector('.sheet-question');
+                const boxes = [...q.querySelectorAll(selector)].map(el => el.getBoundingClientRect());
+                return {first:main.contains(q), compact: main.classList.contains('sheet-intro-dense'),
+                    gap:main.getBoundingClientRect().bottom - q.getBoundingClientRect().bottom,
+                    sizes:boxes.map(r => [r.height, r.top - boxes[0].top])};
+            };
+            const regular = await render(0);
+            results.push([regular, await render(regular.gap + 40)]);
+        }
+        return results;
+    }""", project(data)['print'])
+    for i, (regular, near) in enumerate(result):
+        assert regular['first'] and not regular['compact']
+        expected = 8 if i < 2 else 1 if i in (4, 5) else 2
+        assert len(regular['sizes']) == expected
+        if i not in (0, 1, 4, 5):
+            assert near['first'] and near['compact']
+        assert near['sizes'] == regular['sizes'], (i, regular, near)
+
+
+def assert_word_flowing_body(page):
+    prompt = '<p>START_MARK</p>' + ''.join(f'<p>Paragraph {i}</p>' for i in range(45))
+    prompt += '<table><tr><td>FINAL_CELL</td></tr></table>'
+    data = worksheet({'html': 'COMPACT', 'lines': 2, 'key': PRIVATE},
+                     {'html': prompt, 'lines': 3, 'key': PRIVATE, 'pageBreak': True})
+    with word_archive(page, project(data)['docx']) as archive:
+        doc = archive.read('word/document.xml')
+    assert PRIVATE.encode() not in doc
+    w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    body = ElementTree.fromstring(doc).find(w + 'body')
+    headings = [i for i, block in enumerate(body) if block.find(f'{w}pPr/{w}pStyle[@{w}val="Heading2"]') is not None]
+    a, b = headings
+    assert body[a+1].tag == w + 'tbl' and body[a+1].find(f'{w}tr/{w}trPr/{w}cantSplit') is not None
+    assert body[b].find(f'{w}pPr/{w}pageBreakBefore') is not None
+    assert body[b].find(f'{w}pPr/{w}keepNext') is not None
+    assert body[b+1].tag == w + 'p' and 'START_MARK' in ''.join(body[b+1].itertext())
+    tables = [e for e in body[b+1:] if e.tag == w + 'tbl']
+    assert len(tables) == 2 and 'FINAL_CELL' in ''.join(tables[0].itertext())
+    assert body[list(body).index(tables[0]) + 1].tag == w + 'p', 'Keep the work area separate from data tables'
+    assert tables[1].find(f'{w}tr/{w}trPr/{w}cantSplit') is not None
+    assert 'Work for question 2' in ''.join(tables[1].itertext())
+    assert len(tables[1].findall(f'.//{w}pBdr')) == 3
+    # Writer sends a page-length preformatted paragraph to a fresh page
+    # unless it can break inside a flowing row. Keep its heading with it.
+    code = '\n'.join(f'CODE{i:02}' for i in range(60))
+    for extra in ('', '<table><tr><td>After the listing</td></tr></table>'):
+        data['questions'][1]['html'] = '<pre>' + code + '</pre>' + extra
+        with word_archive(page, project(data)['docx']) as archive:
+            body = ElementTree.fromstring(archive.read('word/document.xml')).find(w + 'body')
+        heading = next(i for i, node in enumerate(body) if node.find(f'{w}pPr/{w}pageBreakBefore') is not None)
+        listing = body[heading + 1]
+        assert listing.tag == w + 'tbl' and listing.find(f'{w}tr/{w}trPr/{w}cantSplit') is None
+        assert re.findall(r'CODE\d\d', ''.join(listing.itertext())) == code.splitlines()
+        assert listing.find(f'{w}tr/{w}tc/{w}tbl/{w}tr/{w}trPr/{w}cantSplit') is not None
+
+
 def assert_reopened_intro_choices(page):
     # A written choice reopens with its existing instruction and answer
     # line. Only plain short options should use the two-column print style.
@@ -1898,6 +2066,9 @@ def main():
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
         assert_intro_spacing(page)
+        assert_intro_data_rows(page)
+        assert_intro_answer_space(page)
+        assert_word_flowing_body(page)
         assert_reopened_intro_choices(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')

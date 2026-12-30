@@ -290,6 +290,27 @@ function fitIntroduction(main, section) {
         });
     for (const list of lists) list.classList.add('sheet-short-choices');
     if (lists.length && !overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+    // Keep response lines, handwritten entries and empty table cells at
+    // their regular spacing. Reopened tables also contain paragraphs.
+    const blocks = [...section.querySelectorAll('.sheet-prompt :is(tr, li, p)')];
+    if (blocks.length >= 8 && blocks.some(el => el.matches('tr, li'))) {
+        // Only tighten simple data. A label can precede a writing blank
+        // and a spanning cell can inherit height from other rows.
+        const filled = node => node.textContent.trim() &&
+            !/_{2,}|\u00a0\s*\u00a0|[\u2000-\u200b\u3000]|\\[(\[]/.test(node.textContent);
+        const data = blocks.filter(el => {
+            if (el.closest('.sheet-part, td, th, table:has([rowspan])') ||
+                (el.tagName === 'P' && el.closest('li')) ||
+                el.querySelector('.sheet-part, .afterquestion, .katex, ' +
+                    ':not(td, th, p, b, strong, i, em, small, label, span, sub, sup, mark)')) return false;
+            return [...(el.cells || [el]), ...el.querySelectorAll('p')].every(filled);
+        });
+        for (const el of data) el.classList.add('sheet-data-row');
+        main.classList.add('sheet-intro-dense');
+        if (!overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+        main.classList.remove('sheet-intro-dense');
+        for (const el of data) el.classList.remove('sheet-data-row');
+    }
     for (const list of lists) list.classList.remove('sheet-short-choices');
     main.classList.remove('sheet-intro-fit');
     return false;
@@ -345,7 +366,7 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
     doc.title = sheets[0].title + (key ? ' - TEACHER KEY' : ' - Student worksheet') +
         (sheets.length === 1 && sheets[0].label ? ' - ' + sheets[0].label : '');
     if (popup) add(doc.body, 'div', 'sheet-toolbar', 'Preparing pages…');
-    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=4'), styles(doc, root + '/katex/katex.min.css')]);
+    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=5'), styles(doc, root + '/katex/katex.min.css')]);
     let count = 0;
     for (const sheet of sheets) {
         const stage = add(doc.body, 'div', 'sheet-page');

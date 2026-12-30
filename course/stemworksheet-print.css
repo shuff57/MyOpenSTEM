@@ -34,7 +34,7 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-intro-fit > .sheet-directions:first-child { padding: 0 0 4pt; }
 .sheet-intro-fit > .sheet-directions:first-child > p:last-child { margin-bottom: 0; }
 .sheet-intro-fit > .sheet-question:nth-child(2) { padding-block: 4pt 2pt; }
-.sheet-intro-fit .sheet-prompt:has(> .sheet-short-choices) > p:not(:first-child) { margin-block: 2.5pt; }
+.sheet-intro-fit .sheet-prompt:has(> .sheet-short-choices) > p:not(:first-child, .sheet-part) { margin-block: 2.5pt; }
 .sheet-question + .sheet-question { border-top: .45pt solid #c6cdd1; }
 .sheet-number { flex: 0 0 20pt; color: #1b374b; font-size: 12pt; font-weight: bold; line-height: 1.45; }
 .sheet-body { flex: 1; min-width: 0; }
@@ -49,6 +49,13 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-page li { padding-left: 2pt; margin: 3pt 0; }
 .sheet-page .sheet-short-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24pt; }
 .sheet-page .sheet-short-choices li { margin: 2pt 0; }
+.sheet-page:has(> .sheet-intro-dense) header { margin-bottom: 6pt; padding-bottom: 4pt; }
+.sheet-page:has(> .sheet-intro-dense) .sheet-id { margin-top: 7pt; }
+.sheet-page:has(> .sheet-intro-dense) footer { margin-top: 6pt; padding-top: 4pt; }
+.sheet-intro-dense tr.sheet-data-row > :is(td, th) { padding-block: 1.5pt; }
+.sheet-intro-dense tr.sheet-data-row > :is(td, th) > p { margin-block: 0; }
+.sheet-intro-dense > .sheet-question:nth-child(2) .sheet-prompt :is(ul, ol, table, p.sheet-data-row) { margin-block: 2pt; }
+.sheet-intro-dense li.sheet-data-row { margin-block: 1pt; }
 .sheet-page .matchans { list-style: none; padding-left: 0; }
 .sheet-page pre, .sheet-page code { white-space: pre-wrap; font: 10.8pt/1.43 "Liberation Mono", Consolas, monospace; }
 .sheet-page pre { border-left: 2pt solid #687986; padding: 4pt 9pt; tab-size: 4; }
