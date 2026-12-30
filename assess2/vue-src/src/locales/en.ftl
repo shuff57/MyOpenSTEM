@@ -770,7 +770,7 @@ gradebook-right_group = Right ({$n})
 gradebook-teacher_said = From your teacher
 gradebook-details = Dates and time spent
 gradebook-enter_number = Enter a number. For 8 out of 10, type 8.
-gradebook-above_maximum = Above full credit. Check the score before saving.
+gradebook-above_maximum = Above full credit.
 gradebook-not_graded = Not graded yet
 gradebook-to_grade = To grade
 gradebook-more_for = More for question { $n }
@@ -806,7 +806,7 @@ gradebook-undo_ask = { $n ->
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
 gradebook-waited = { $n } seconds so far.
-gradebook-retry_in = Retry in { $n } s
+gradebook-retry_in = Retry in { $n } s if needed
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->
    [one] Saving { $name }’s score

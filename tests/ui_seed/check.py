@@ -1700,6 +1700,15 @@ def check_grading_reach(browser):
             assert len(buttons) == 3 and overflow(page) <= 0, width
             limit = page.locator(".gb-savebar").bounding_box()["y"]
             targets = buttons + ([page.locator("#scorebox0")] if width >= 360 else [])
+            menu = page.locator("#qmore0")
+            assert menu.evaluate("""el => {
+                const s = getComputedStyle(el);
+                return parseFloat(s.borderTopWidth) >= 1 && s.borderTopStyle === "solid" &&
+                    s.borderTopColor !== "rgba(0, 0, 0, 0)";
+            }"""), (width, "invisible question menu outline")
+            targets.append(menu)
+            if width >= 360:
+                targets.append(page.get_by_role("button", name="Add feedback").first)
             for target in targets:
                 box = target.bounding_box()
                 assert min(box["height"], box["width"]) >= 44, (width, box)
@@ -1709,6 +1718,22 @@ def check_grading_reach(browser):
                     return [r.top + 3, r.bottom - 3].every(y =>
                         el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
                 }"""), (width, target.inner_text())
+            if width >= 360:
+                box = page.locator("#scorebox0")
+                for value, message in (("10,5", "Above full credit"), ("8/10", "Enter a number")):
+                    box.fill(value)
+                    help_text = page.locator("#scorehelp0")
+                    assert message in help_text.inner_text()
+                    assert help_text.evaluate("""e => {
+                        const r = e.getBoundingClientRect();
+                        return r.top >= 0 && r.bottom <= document.querySelector(".gb-savebar").getBoundingClientRect().top;
+                    }"""), (width, message, help_text.bounding_box())
+                    assert box.evaluate("e => e.checkValidity()") == (value == "10,5")
+                box.fill("")
+        for width, height in ((320, 568), (360, 640), (390, 720)):
+            page.set_viewport_size({"width": width, "height": height})
+            tab_through(page, "quick scores %d" % width, {"No credit", "Half credit", "Full credit", "scorebox0", "Add feedback"})
+            assert overflow(page) <= 0, (width, height)
     finally:
         context.close()
 
@@ -1775,6 +1800,7 @@ def check_grading_stands_still(browser):
                 page.clock.run_for(5000)
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
+                assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)
                 assert page.get_by_role("button", name="Try again").count() == 0
                 page.clock.run_for(5000)
                 assert page.get_by_role("button", name="Try again").is_enabled() and places(page) == stood, (size, width)
@@ -2378,13 +2404,23 @@ def check_save_without_every_score(browser):
     Changes scores, so it restores the seed data when it's done."""
     def comment(page, qn, words):
         page.locator("#qwrap%d" % (qn + 1)).get_by_role("button", name="Add feedback").click()
+        page.wait_for_function("""id => {
+            const field = document.getElementById(id), r = field.getBoundingClientRect();
+            return document.activeElement === field && r.top >= 0 &&
+                r.bottom <= document.querySelector('.gb-savebar').getBoundingClientRect().top &&
+                field.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }""", arg="fb%d" % qn)
         page.locator("#fb%d" % qn).click()
         page.keyboard.type(words)
 
     try:
-        for how in ("button", "Enter", "Control+Enter", "Meta+Enter"):
+        for how, editor in (("button", None), ("Enter", None), ("Control+Enter", 1), ("Meta+Enter", 1),
+                            ("Control+Enter", 0), ("Meta+Enter", 0)):
             restore()
             database("DELETE FROM imas_assessment_records WHERE assessmentid=2 AND userid<>7")
+            if editor is not None:
+                database("DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                         "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',%d,id FROM imas_users WHERE SID='rrivera'" % editor)
             context, page = open_page(browser, "phone", "rrivera")
             sent = []
             page.on("request", lambda request: "gbsave.php" in request.url and sent.append(request.post_data))
@@ -2398,6 +2434,13 @@ def check_save_without_every_score(browser):
             if how == "Enter":
                 box.press("Enter")
             elif how.endswith("+Enter"):
+                field = page.locator("#fb0")
+                assert field.evaluate("e => e.isContentEditable ? 'rich' : e.tagName") == ("rich" if editor else "TEXTAREA")
+                assert how in field.get_attribute("aria-keyshortcuts").split()
+                assert overflow(page) <= 0 and field.evaluate("""e => {
+                    const r = e.getBoundingClientRect();
+                    return r.left >= 0 && r.right <= document.documentElement.clientWidth;
+                }"""), (how, editor, field.bounding_box())
                 page.keyboard.press("Enter")
                 page.keyboard.type("Second line.")
                 assert not sent, "a line break sent the comment"
@@ -4447,6 +4490,47 @@ def tries(aid=4, uid=4, data=None):
 
 TWO_PARTS = "UPDATE imas_questionset SET qtype='multipart', control='$anstypes = array(\"number\",\"number\");\n" \
     "$answer[0] = 4;\n$answer[1] = 7;', qtext='First $answerbox[0] and second $answerbox[1]' WHERE id=11"
+
+
+def check_rounded_score_warning(browser):
+    """A teacher can enter the displayed maximum for a weighted part without a warning.
+
+    Extra credit still saves as entered. Restore the question and the student's record afterwards."""
+    try:
+        restore()
+        database(TWO_PARTS.replace("$answer[0]", "$answeights = array(2,1);\n$answer[0]"))
+        context, page = open_page(browser, "laptop", "jprice")
+        start(page, 4)
+        page.locator("#qn1000").fill("3")
+        page.locator("#qn1001").fill("6")
+        answer_button(page).click()
+        page.locator(".scoreresult:visible").first.wait_for()
+        context.close()
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=4&uid=4")
+            box, hint = page.locator("#scorebox0-0"), page.locator("#scorehelp0")
+            box.wait_for()
+            assert "6.667" in box.locator("..").inner_text()
+            for score in ("6.667", "6,667", "N/A"):
+                box.fill(score)
+                assert box.evaluate("e => e.scrollWidth <= e.clientWidth"), (size, "the first digit is clipped", score)
+                assert not hint.count() and not box.get_attribute("aria-describedby"), (size, score)
+            box.fill("oops")
+            assert "Enter a number" in hint.inner_text() and box.get_attribute("aria-invalid") == "true"
+            for score in ("6.668", "7"):
+                box.fill(score)
+                assert "Above full credit" in hint.inner_text() and box.get_attribute("aria-describedby") == "scorehelp0"
+                assert box.input_value() == score and overflow(page) <= 0
+            save = page.locator(".gb-savebar button.primary")
+            assert save.is_enabled()
+            if size == "laptop":
+                save.click()
+                page.locator(".gb-saved", has_text=SAVED).wait_for()
+                assert abs(record(4, 4)[0] - 7) < .001, record(4, 4)[0]
+            context.close()
+    finally:
+        restore()
 
 
 def check_send_once(browser):

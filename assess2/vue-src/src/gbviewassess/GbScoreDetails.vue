@@ -1,5 +1,5 @@
 <template>
-  <div class="scoredetails" v-show="!emptyForStudent">
+  <div class="scoredetails" v-show="!emptyForStudent" :class="{ 'gb-inline-feedback': showQuickScores && showfeedback === false }">
     <!-- a teacher reviewing scored work has the score in the question's heading; one grading an answer, right under it -->
     <Teleport defer :disabled="!inHeading" :to="'#qscore' + qn">
     <!-- the question's heading already gives a student this score -->
@@ -11,7 +11,7 @@
       <template v-if="!canedit">{{ $t('gradebook-score') }}:</template>
       <strong v-else :class="{ 'gb-scorename': inHeading }">{{ $t('gradebook-score') }}</strong>
       <!-- an answer that waited for a grade keeps its quick scores; for one already scored they are in the menu -->
-      <span v-if="canedit && !isPractice && waited" class="gb-quick" role="group" :aria-label="$t('gradebook-score')">
+      <span v-if="showQuickScores" class="gb-quick" role="group" :aria-label="$t('gradebook-score')">
         <button
           v-for="pick in quickScores"
           :key="pick.share"
@@ -21,7 +21,7 @@
           @keydown.enter="pickAgain(pick.share, $event)"
         >{{ $t(pick.words) }}</button>
       </span>
-      <span v-if="canedit && !isPractice && waited">{{ $t('gradebook-or_type') }}</span>
+      <span v-if="showQuickScores" class="gb-or-type">{{ $t('gradebook-or_type') }}</span>
       <span v-if="!canedit && ungraded">
         {{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}
       </span>
@@ -39,7 +39,7 @@
             type="text"
             size="4"
             :id="'scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
-            pattern="N\/A|\d*\.?\d*"
+            pattern="N\/A|\d*[.,]?\d*"
             inputmode="decimal"
             autocomplete="off"
             v-model="curScores[i]"
@@ -69,9 +69,9 @@
         </span>
         <span v-if="!canedit">)</span>
       </span>
-      <span v-if="canedit && !isPractice && waited" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
+      <span v-if="showQuickScores" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
       <strong v-if="hasBadScore" :id="'scorehelp' + qn" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
-      <span v-else-if="canedit && partPoss.some((_, i) => aboveMaximum(i))" :id="'scorehelp' + qn" role="status">{{ $t('gradebook-above_maximum') }}</span>
+      <span v-else-if="canedit && partPoss.some((_, i) => aboveMaximum(i))" :id="'scorehelp' + qn" class="gb-high-score" role="status">{{ $t('gradebook-above_maximum') }}</span>
     </div>
     </Teleport>
     <Teleport v-if="canedit" defer :to="'#qmenu' + qn">
@@ -269,6 +269,9 @@ export default {
     // score boxes that float along the foot of the window stay in one piece
     inHeading () {
       return Boolean(this.canedit) && !this.waited && !this.floating;
+    },
+    showQuickScores () {
+      return this.canedit && !this.isPractice && this.waited;
     },
     quickScores () {
       return [
@@ -529,8 +532,10 @@ export default {
     },
     // Extra credit is allowed. Flag an unusually high edit without changing what the teacher entered.
     aboveMaximum (pn) {
-      const key = [store.curAver, this.qn, store.curQver[this.qn], pn].join('-');
-      return !this.hasBadScore && this.partPoss[pn] > 0 && store.scoreOverrides[key] > 1;
+      // Compare with the displayed maximum. The saved fraction uses different rounding.
+      const entered = Number(String(this.curScores[pn]).replace(',', '.'));
+      return !this.hasBadScore && this.partPoss[pn] > 0 && entered > this.partPoss[pn] &&
+        entered !== Number(this.savedScore(pn));
     },
     updateScore (pn, evt) {
       const typed = this.curScores[pn].trim();

@@ -3,7 +3,7 @@
     <div v-if="!assessInfoLoaded">
       {{ $t('loading') }}
     </div>
-    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" @keydown.enter="saveFromFeedback">
+    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" @keydown.enter.capture="saveFromFeedback">
       <template v-if="!ownWork">
         <div class="pagetitle stem-title-row gb-head">
           <h1 tabindex="-1"><span class="pii-full-name">{{ aData.userfullname }}</span></h1>
@@ -1503,7 +1503,9 @@ export default {
           event.defaultPrevented || !event.target.matches('.gb-comment-field textarea.fbbox, .gb-comment-field .fbbox[contenteditable="true"]')) {
         return;
       }
+      // Handle just the shortcut before the rich editor can turn it into a paragraph.
       event.preventDefault();
+      event.stopPropagation();
       if (!event.repeat && this.canEdit && this.dirty && this.canSave && !this.isSaving && !this.isFailed) {
         this.submitChanges(false);
       }
@@ -2331,6 +2333,15 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview .gb-scorerow button {
   margin: 0;
 }
+.gbmainview .gb-high-score {
+  box-sizing: border-box;
+  border-inline-start: 3px solid var(--stem-care-edge, #dcbd77);
+  background: var(--stem-care-fill, #fcf4e2);
+  padding: .125rem .375rem;
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
 /* three scores, joined, of which one is picked */
 .gbmainview .gb-quick {
   display: inline-flex;
@@ -2388,7 +2399,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-block-size: 2.75rem;
   margin: 0;
 }
-.gbmainview .gb-headmenu .menubutton > button {
+#app .gb-headmenu .menubutton button[aria-haspopup] {
   border: 1px solid var(--stem-control-border, #8a857a);
   border-radius: var(--stem-radius, 6px);
   background: var(--stem-surface, #fffcf7);
@@ -2424,7 +2435,10 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gbmainview .gb-scorerow input[type=text] {
     inline-size: 3.75rem;
     margin-inline-end: .3rem;
-    padding-inline: .5rem;
+  }
+  /* Keep all three decimal places in view on a weighted part. */
+  #app .gb-scorerow input[type=text] {
+    padding-inline: .25rem;
   }
   /* how it went stands under the question's name, so the score keeps its whole label beside them */
   .gb-teacher .bigquestionwrap > .headerpane:first-child:has(> .gb-verdict) {
@@ -2466,10 +2480,42 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     gap: .3rem;
   }
   .gbmainview .gb-headbox .gb-scorerow input[type=text] {
-    inline-size: 3.25rem;
+    inline-size: 3.5rem;
   }
   .gbmainview .gb-quick {
     flex: 1 1 100%;
+    order: -1;
+  }
+  /* Label the number box with Score. Keep Add feedback beside it where both fit. */
+  .gbmainview .gb-or-type {
+    display: none;
+  }
+  /* Keep a warning beside the number, clear of the sticky Save bar. */
+  .gbmainview .gb-quick ~ :is(.gb-high-score, [role="alert"]) {
+    flex: 1 1 6rem;
+    max-inline-size: max-content;
+    font-size: .9375rem;
+    line-height: 1.2;
+  }
+  .gbmainview .gb-inline-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+  }
+  .gbmainview .gb-inline-feedback > .gb-scorerow {
+    display: contents;
+  }
+  .gbmainview .gb-inline-feedback > .gb-fbadd {
+    margin-inline-start: auto;
+  }
+  .gbmainview .gb-inline-feedback > :not(.gb-scorerow, .gb-fbadd) {
+    flex-basis: 100%;
+  }
+  .gbmainview .gb-inline-feedback > .gb-scorerow[inert] > *,
+  .gbmainview .gb-inline-feedback > .gb-fbadd[inert] {
+    opacity: .6;
+    transition: opacity .2s .4s;
   }
   #app .gbmainview .gb-quick button {
     flex: 1;
@@ -2532,6 +2578,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview :is(textarea.fbbox, .gb-fbedit) {
   min-height: 5.5rem;
 }
+.gbmainview .gb-comment-field textarea.fbbox {
+  inline-size: 100%;
+}
 .gbmainview .scoredetails .fbbox {
   margin-inline: 0;
   border-color: #767b85;
@@ -2553,6 +2602,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   border-radius: var(--stem-panel-radius, 12px);
   background: var(--stem-info-fill, #edf2f7);
   padding: 1rem;
+}
+.gbmainview .gb-note-top:empty {
+  display: none;
 }
 .gbmainview .gb-note-top:not(:has(> .gb-teachersaid)) {
   display: none;
@@ -2577,13 +2629,13 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   color: var(--stem-quiet, inherit);
 }
 /* beside the box it is about, with its room kept while it does not hold */
-.gb-enter {
+.gb-enter, .gb-comment-key {
   color: var(--stem-quiet, inherit);
   font-size: .9375rem;
 }
 .gb-enter.gb-not-now,
-.gb-comment-field:not(:focus-within) > .gb-enter,
-.gbmainview:has(.gb-comment-field .fbbox:focus) .gb-enter:not(.gb-comment-key) {
+.gb-comment-field:not(:focus-within) > .gb-comment-key,
+.gbmainview:has(.gb-comment-field .fbbox:focus) .gb-enter {
   visibility: hidden;
 }
 .gb-comment-key {
@@ -2598,7 +2650,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
 }
 @media (max-width: 640px), (hover: none) {
-  .gb-enter {
+  .gb-enter, .gb-comment-key {
     display: none;
   }
 }
@@ -2625,7 +2677,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-inline-size: 9rem;
 }
 #app .gb-savebar > .primary:has(small) {
-  padding: .125rem .5rem;
+  padding: 0 .5rem;
   line-height: 1.25;
 }
 .gb-savebar > .primary small {
@@ -2635,6 +2687,10 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
+  /* Reserve enough width for both the save action and its optional retry hint. */
+  .gb-savebar > .primary {
+    min-inline-size: 10rem;
+  }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(> .gb-change) {
     flex: 1 1 0;
     min-inline-size: 0;
@@ -2717,10 +2773,6 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-top > .gb-facts {
     padding-block-end: 0;
-  }
-  /* The quick scores already say what credit each one gives. */
-  .gbmainview .gb-scorerow:has(> .gb-quick) > strong:first-child {
-    display: none;
   }
   .gb-teacher .scrollpane .questionwrap {
     margin: .75rem;

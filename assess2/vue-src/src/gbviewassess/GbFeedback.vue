@@ -4,7 +4,7 @@
       $t('gradebook-feedback') :
       $t('gradebook-feedback_for', {name: username}))
     }}</span><span v-if="!canedit">:</span>
-    <span v-else class="gb-enter gb-comment-key">{{ $t('gradebook-save_comment') }}</span><br/>
+    <span v-else class="gb-comment-key">{{ $t('gradebook-save_comment') }}</span><br/>
     <textarea
       v-if="canedit && !useeditor"
       class="fbbox"
@@ -72,7 +72,16 @@ export default {
       window.rendermathnode(this.$refs.fbbox);
     },
     focus () {
-      this.$refs.fbbox.focus();
+      const box = this.$refs.fbbox;
+      box.focus();
+      // The rich editor handles its toolbar. A newly revealed plain field can be
+      // technically on screen while the sticky Save bar covers the whole box.
+      if (!this.useeditor) {
+        const bar = this.$el.closest('.gbmainview')?.querySelector('.gb-savebar');
+        if (bar && box.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) {
+          box.scrollIntoView({ block: 'center' });
+        }
+      }
     },
     // show the saved comment again, in place of what was typed
     reset () {
