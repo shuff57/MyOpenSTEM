@@ -40,9 +40,15 @@ function stemWorksheetHidden(DOMElement $node): bool {
     $styles = stemWorksheetStyleRules($node);
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
         $node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'hidden' ||
-        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
-        preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
+        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden)/', $styles) ||
+        preg_match('/(?:^|\s)(?:hidden|d-none|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
             $node->getAttribute('class'));
+}
+
+function stemWorksheetVisuallyHidden(DOMElement $node): bool {
+    return preg_match('/(?:^|\s)(?:sr-only|visually-hidden|screenreader)(?:\s|$)/i', $node->getAttribute('class')) ||
+        preg_match('/(?:^|;)(?:opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/',
+            stemWorksheetStyleRules($node));
 }
 
 // Only discard inline formatting we understand. Unknown visibility effects,
@@ -180,15 +186,22 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         }
     }
     foreach ($xp->query('//body//*') as $node) {
+        if ($node->tagName === 'input' && strtolower($node->getAttribute('type')) === 'file') continue;
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
-    // Transparent uploads may sit over a clickable custom label. Remove
-    // truly hidden fields first, then check transparent fields and wrappers.
+    // A label can open a file picker even if the field is off screen,
+    // clipped or transparent. Inspect uploads before removing visual helpers.
     $needsPaper = false;
-    foreach ($xp->query('//body//*[@style]') as $node) {
-        if (!preg_match('/(?:^|;)opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)/', stemWorksheetStyleRules($node))) continue;
-        if ($xp->query('descendant-or-self::input[translate(@type,"FILE","file")="file"]', $node)->length) $needsPaper = true;
-        $node->parentNode->removeChild($node);
+    $labels = [];
+    foreach ($xp->query('//body//label[@for]') as $label) $labels[$label->getAttribute('for')] = true;
+    foreach ($xp->query('//body//input[translate(@type,"FILE","file")="file"]') as $upload) {
+        $id = $upload->getAttribute('id');
+        if (!stemWorksheetHidden($upload) || ($id !== '' && isset($labels[$id])) ||
+            $xp->query('ancestor::label', $upload)->length) $needsPaper = true;
+        $upload->parentNode->removeChild($upload);
+    }
+    foreach ($xp->query('//body//*[@style or @class]') as $node) {
+        if (stemWorksheetVisuallyHidden($node)) $node->parentNode->removeChild($node);
     }
     // A student can open a disclosure after making a prediction. Neither
     // dropping the observation nor printing it early preserves the task.
@@ -263,7 +276,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     }
     // Check the DOM after invisible content and comments are gone. Keep a
     // durable marker so reopening the sanitized project stays blocked.
-    foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")] | //input[translate(@type,"FILE","file")="file"]') as $node) {
+    foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")]') as $node) {
         $needsPaper = true;
         $node->parentNode->removeChild($node);
     }
