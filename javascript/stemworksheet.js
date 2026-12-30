@@ -59,11 +59,12 @@ function trackChoices(data, partLabel) {
 // A pictured choice can have an empty caption, and two choices can even
 // use identical pixels. Follow a complete permutation by editor occurrence.
 // Never infer a new selection from similar captions or a partial move.
-function trackPictureKey(editor, data) {
+function trackPictureKey(editor, data, confirmed = false) {
     if (data.pictureKeyReview || !data.key || data.key === 'Teacher review') return;
     const lists = () => [...editor.querySelectorAll(':is([role="group"], [role="radiogroup"]) > :is(ol, ul)')];
     const initial = lists();
-    if (!initial.some(list => list.querySelector('img'))) return;
+    const pictured = initial.some(list => list.querySelector('img'));
+    if (!pictured && !confirmed) return;
     // Match the printed choice label, including the picture's position.
     // Never use descriptions or infer a selection from free-form key text.
     function plain(node) {
@@ -76,9 +77,11 @@ function trackPictureKey(editor, data) {
         const images = Array.from(option.querySelectorAll('img'), img => img.dataset.worksheetOccurrence);
         const label = plain(option).replace(/\s+/gu, ' ').trim();
         const caption = option.textContent.replace(/\s+/gu, ' ').trim();
-        return {option, label, caption, images: JSON.stringify(images), id: JSON.stringify([images, label])};
+        return {option, label, caption, pictured: !!images.length,
+            images: JSON.stringify(images), id: JSON.stringify([images, label])};
     });
-    if (partCount(data) > 1 || initial.length !== 1 || initial[0].children.length > 26) {
+    if (partCount(data) > 1 || initial.length !== 1 ||
+        initial[0].children.length < 2 || initial[0].children.length > 26) {
         // Never remap just one letter in a multipart or written answer.
         const snapshot = () => JSON.stringify(lists().filter(list => list.querySelector('img'))
             .map(list => options(list).map(item => item.id)));
@@ -90,11 +93,18 @@ function trackPictureKey(editor, data) {
     }
     const multiple = initial[0].parentElement.getAttribute('role') === 'group';
     const before = options(initial[0]);
-    const key = data.key, sets = data.choiceSets;
-    const rows = key.split('\n').map(row => /^([A-Z]): (.+)$/.exec(row));
+    // Keep the original captions through intermediate typing, saves and
+    // reopens. Only complete moves change their order. Confirmation resets them.
+    const original = data.pictureKeyCaptions ?? before.map(item => item.caption);
+    const rows = data.key.split('\n').map(row => /^([A-Z]): (.+)$/.exec(row));
     const index = letter => letter.charCodeAt(0) - 65;
-    const keyed = rows.every(row => row && row[2] === before[index(row[1])]?.label) &&
-        (multiple ? sets?.[0]?.length === 1 && sets[0][0] === rows.map(row => row[1]).join('') : rows.length === 1);
+    const exact = rows.every(row => row && row[2] === before[index(row[1])]?.label);
+    const letters = exact ? rows.map(row => row[1]).join('') : '';
+    if (confirmed && multiple && exact && new Set(letters).size === rows.length) data.choiceSets = [[letters]];
+    if (!pictured) return;
+    const sets = data.choiceSets;
+    const keyed = exact && original.length === before.length &&
+        (multiple ? sets?.[0]?.length === 1 && sets[0][0] === letters : rows.length === 1);
     return () => {
         const current = lists();
         const after = options(current.length === 1 ? current[0] : null);
@@ -105,7 +115,10 @@ function trackPictureKey(editor, data) {
             return;
         }
         const order = before.map(item => after.findIndex(candidate => candidate.id === item.id));
-        const permutation = same && !order.includes(-1) && new Set(order).size === before.length;
+        // Text-only choices must move with their list items. Exchanging
+        // their text in place does not establish which answer was intended.
+        const permutation = same && !order.includes(-1) && new Set(order).size === before.length &&
+            order.every((to, i) => before[i].pictured || before[i].option === after[to].option);
         // A single caption edit can update the generated key. Treat a
         // caption exchanged with another choice as an ambiguous picture edit.
         function sameChoice(i) {
@@ -118,14 +131,24 @@ function trackPictureKey(editor, data) {
                 return !item.caption || (item.caption !== old.caption && item.caption !== next.caption);
             });
         }
-        if (keyed && (permutation || rows.every(([, letter]) => sameChoice(index(letter))))) {
+        if (keyed && same && (permutation || rows.every(([, letter]) => sameChoice(index(letter))))) {
             const selected = rows.map(([, letter]) => permutation ? order[index(letter)] : index(letter));
             if (permutation) selected.sort((a, b) => a - b);
-            const letters = selected.map(i => String.fromCharCode(65 + i));
-            const updated = selected.map((i, j) => letters[j] + ': ' + after[i].label).join('\n');
-            if (updated.length <= 10000) {
+            const baseline = permutation ? after.map((_, i) => original[order.indexOf(i)]) : original;
+            // Either half of a swap can pass through a blank or temporary
+            // value. Check both directions against the original captions.
+            const exchanged = selected.some(i => {
+                const from = baseline[i], to = after[i].caption;
+                return from !== to && after.some((item, j) =>
+                    i !== j && ((from && from === item.caption) || (to && to === baseline[j])));
+            });
+            const moved = selected.map(i => String.fromCharCode(65 + i));
+            const updated = selected.map((i, j) => moved[j] + ': ' + after[i].label).join('\n');
+            if (!exchanged && updated.length <= 10000) {
                 data.key = updated;
-                if (multiple) data.choiceSets = [[letters.join('')]];
+                if (multiple) data.choiceSets = [[moved.join('')]];
+                if (baseline.some((text, i) => text !== after[i].caption)) data.pictureKeyCaptions = baseline;
+                else delete data.pictureKeyCaptions;
                 delete data.pictureKeyReview;
                 return true;
             }
@@ -524,6 +547,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 data.key = '';
                 delete data.choiceSets;
                 delete data.pictureKeyReview;
+                delete data.pictureKeyCaptions;
                 delete data.wholeScoreParts;
                 data.issue = '';
                 delete data.diagram;
@@ -535,16 +559,16 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             let checkChoices, checkPictureKey;
             const editor = editPrompt(parent, data, 'html', 'Question text', () => {
                 checkChoices();
-                // After a complete move, compare further edits to the new order.
+                // Refresh the current order without replacing the original captions.
                 if (checkPictureKey?.()) trackOrder();
                 if (answerText.value !== data.key) answerText.value = data.key;
                 showReview();
                 label.textContent = shortText(data);
                 change();
             });
-            function trackOrder() {
+            function trackOrder(confirmed = false) {
+                checkPictureKey = trackPictureKey(editor, data, confirmed);
                 checkChoices = trackChoices(data, root.dataset.worksheetPartLabel);
-                checkPictureKey = trackPictureKey(editor, data);
             }
             trackOrder();
             figureActions({root, tools: figureTools, node, field, button, run, parent, data, figures: sheet.figures,
@@ -569,7 +593,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                     node('p', 'Picture choices changed. Check the answer letters against the current choices.', review).className = 'ws-warning';
                     button('Confirm answer for these choices', review, () => {
                         delete data.pictureKeyReview;
-                        trackOrder();
+                        delete data.pictureKeyCaptions;
+                        trackOrder(true);
                         showReview();
                         change();
                     });

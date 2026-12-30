@@ -49,7 +49,9 @@ Keep pictures in their own paragraphs, with at most one in the main prompt and o
 
 Studio includes **Circle one** or **Circle all that apply** in the package so students can tell which rule to follow on paper, even when only one checkbox is correct.
 
-When the key matches a single list of pictured choices, Studio follows complete choices as you reorder them and updates the key after a simple caption edit. Swapping captions separately from their pictures, changing pictured choices in a multipart question or editing a list with a handwritten key can require review. Open **Teacher key**, correct the answer and choose **Confirm answer for these choices**. Until then, you can save and print the worksheet. The printed key marks the question for review and the verSHion download waits for confirmation. For pictures inside a part’s choices, keep the editable worksheet and print from Studio.
+When the key matches a single list of pictured choices, Studio follows complete choices as you reorder them and updates the key after a simple caption edit. The private worksheet keeps the original captions during editing so saving halfway through a swap still lets Studio detect the change.
+
+Swapping captions separately from their pictures, changing pictured choices in a multipart question or editing a list with a handwritten key can require review. Open **Teacher key**, correct the answer and choose **Confirm answer for these choices**. For select-all questions, use one letter and its matching choice text per line so Studio can restore the selections. Until you confirm, you can save and print the worksheet. The printed key marks the question for review and the verSHion download waits for confirmation. For pictures inside a part’s choices, keep the editable worksheet and print from Studio.
 
 Editing the wording above a select-all list keeps its selected letters. Check the key again after editing the choices or the key itself. Studio tracks separate parts independently when it can identify their boundaries. It keeps the selections private when reopening a structured verSHion question, including one with the word “or” as a choice.
 

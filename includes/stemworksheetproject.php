@@ -160,6 +160,20 @@ function stemWorksheetContent(array $item): array {
     if ($pictures) $clean['studentPictures'] = $pictures;
     if ($contextPictures) $clean['contextPictures'] = $contextPictures;
     if (($item['pictureKeyReview'] ?? false) === true) $clean['pictureKeyReview'] = true;
+    // Private comparison text only. A save midway through editing choices
+    // must not turn temporary captions into the teacher's confirmed set.
+    if (isset($item['pictureKeyCaptions'])) {
+        $captions = $item['pictureKeyCaptions'];
+        if (!is_array($captions) || !array_is_list($captions) || count($captions) < 2 || count($captions) > 26) {
+            throw new InvalidArgumentException(_('Check the original worksheet choice captions.'));
+        }
+        $remaining = 60000;
+        foreach ($captions as $caption) {
+            $text = stemStudioText($caption, $remaining);
+            $remaining -= mb_strlen($text);
+            $clean['pictureKeyCaptions'][] = $text;
+        }
+    }
     // A teacher-only list of accepted letter sets for each select-all part.
     // Keep the printed key editable. The exporter checks both against the
     // current choices before transferring any machine-readable selection.

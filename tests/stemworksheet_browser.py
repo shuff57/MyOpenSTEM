@@ -916,6 +916,7 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
                 : root.querySelector('[aria-label="' + index + '"]');
             const [first, second] = el.querySelectorAll('img');
             const [a, b, c, d] = el.querySelectorAll('li');
+            if (Array.isArray(action)) el.querySelectorAll('li')[action[0]].querySelector('p').textContent = action[1];
             if (action === 'remove' || action === 'exclude') first.remove();
             if (action === 'removeLast') second.remove();
             if (action === 'swap') {
@@ -1244,6 +1245,84 @@ def assert_picture_caption_edits(page):
                 assert 'part’s choices' in result['error']
 
 
+def assert_interrupted_picture_edits(page):
+    picture = '<img src="/img/studio/box-plot.png">'
+
+    def group(role, *options):
+        entries = ''.join('<li>' + option + '</li>' for option in options)
+        return '<div role="' + role + '"><ol type="A">' + entries + '</ol></div>'
+
+    original = worksheet(
+        {'html': 'PAIR' + group('radiogroup', picture + '<p>AA</p>', picture + '<p>BB</p>'), 'key': 'A: [Figure] AA'},
+        {'html': 'TEXT' + group('radiogroup', picture + '<p>PIC</p>', 'BB', 'CC'), 'key': 'B: BB'},
+        {'html': 'MULTI' + group('group', picture, 'BB', 'CC', picture + '<p>DD</p>'),
+         'key': 'B: BB\nC: CC\nD: [Figure] DD', 'choiceSets': [['BCD']]})
+    saved = project(exchange(page, project(original)['vershion'])['file'])['json']
+    # Clearing or temporarily renaming either option must not make an
+    # exchange look like independent caption edits, even across a save.
+    for i, labels in enumerate((['AA', 'BB'], ['PIC', 'BB', 'CC'])):
+        for a, b in ((i, i + 1), (i + 1, i)):
+            for temporary, split in (('TMP', 0), ('TMP', 1), ('', 2)):
+                edits = [[a, temporary], [b, labels[a]], [a, labels[b]]]
+                source = saved
+                if split:
+                    intermediate = project(edit_pictures(page, saved, i, edits[:split])['sheet'])
+                    source = intermediate['json']
+                    if temporary:
+                        assert source['questions'][i]['pictureKeyCaptions'] == labels
+                        for output in ('print', 'docx', 'key', 'vershion'):
+                            assert 'pictureKeyCaptions' not in json.dumps(intermediate[output])
+                edited = edit_pictures(page, source, i, edits[split:])
+                pending = project(project(edited['sheet'])['json'])
+                assert pending['json']['questions'][i]['pictureKeyReview']
+                assert pending['key']['questions'][i]['key'] == 'Teacher review'
+                assert 'confirm the answer' in exchange(page, pending['vershion'])['error']
+
+    # The original captions move with a genuine reorder. Keep comparing
+    # against them until the teacher confirms the new arrangement.
+    moved = project(edit_pictures(page, saved, 0, ('caption', 'move'))['sheet'])['json']
+    assert moved['questions'][0]['pictureKeyCaptions'] == ['BB', 'AA']
+    assert moved['questions'][0]['key'] == 'B: [Figure] ZZ'
+    pending = project(edit_pictures(page, moved, 0, [[0, 'AA']])['sheet'])['json']
+    assert pending['questions'][0]['pictureKeyReview']
+    confirmed = edit_pictures(page, pending, 0, 'confirm', 'B: [Figure] ZZ')['sheet']
+    assert 'pictureKeyCaptions' not in confirmed['questions'][0]
+    assert project(confirmed)['key']['questions'][0]['key'] == 'B: [Figure] ZZ'
+
+    # A deleted picture leaves the text of choice D. The newly confirmed
+    # three-letter set must survive the private project and both exports.
+    removed = edit_pictures(page, saved, 2, 'removeLast')
+    pending = project(removed['sheet'])['json']
+    assert pending['questions'][2]['pictureKeyReview']
+    key = 'B: BB\nC: CC\nD: DD'
+    for invalid in (key + ' or A: [Figure]', key.replace('C: CC', 'B: BB'), key.replace('DD', 'OLD')):
+        changed = edit_pictures(page, pending, 2, 'confirm', invalid)
+        assert 'choiceSets' not in changed['sheet']['questions'][2]
+    checked = edit_pictures(page, pending, 2, 'confirm', key)
+    data = project(project(checked['sheet'])['json'])
+    for _ in range(2):
+        current = data['json']['questions'][2]
+        assert current['choiceSets'] == [['BCD']] and 'pictureKeyReview' not in current
+        assert 'pictureKeyCaptions' not in current and data['key']['questions'][2]['key'] == key
+        package = exchange(page, data['vershion'])['file']
+        q = package['questionBanks'][0]['record']['bank']['questions'][2]
+        assert q['type'] == 'multiple-choice' and q['allowMultiple']
+        assert [c['correct'] for c in q['choices']] == [False, True, True, True]
+        data = project(package)
+        assert data['json']['questions'][2]['choiceSets'] == [['BCD']]
+        assert data['key']['questions'][2]['key'] == key
+
+    # Original captions never supply answer keys or reach a student file.
+    saved['questions'][0]['pictureKeyCaptions'] = [PRIVATE, 'BB']
+    data = project(saved)
+    for output in ('print', 'docx', 'key', 'vershion'):
+        assert PRIVATE not in json.dumps(data[output])
+    assert PRIVATE not in json.dumps(exchange(page, data['vershion'])['file'])
+    for invalid in ([], ['A'], ['A', 2], ['X'] * 27, ['Y' * 60000, 'Z']):
+        saved['questions'][0]['pictureKeyCaptions'] = invalid
+        assert 'error' in project(saved)
+
+
 def assert_hidden_pictures(page):
     # A rejected key image must never supply a description or answer spaces
     # for a visible picture, even when the same media bytes are reused.
@@ -1550,6 +1629,7 @@ def main():
         assert_composite_pictures(page)
         assert_pictured_choice_keys(page)
         assert_picture_caption_edits(page)
+        assert_interrupted_picture_edits(page)
         assert_hidden_pictures(page)
         print('Passed repeated pictures, separate choice labels and rejected hidden images')
         assert_scoring(page)
