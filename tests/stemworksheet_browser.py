@@ -2484,6 +2484,26 @@ def assert_illustrated_breaks(page):
         if (!inline.querySelector('img') || !inline.textContent.includes('LEAD') || !inline.querySelector('tr')) {
             throw Error('Stranded a graph at the beginning of a prompt');
         }
+        // Moving both planes cannot keep them together. The first one
+        // still fits under the directions or a short preceding problem.
+        const plane = '<img class="worksheet-plane" alt="Coordinates" src="/img/stem-worksheet-coordinates.svg">';
+        for (const captions of [false, true]) {
+            for (const prior of [false, true]) {
+                const pair = {...question, lines: 4, context: plane + (captions ? '<p>Graph A</p>' : ''),
+                    html: plane + (captions ? '<p>Graph B</p>' : '') + '<p>Compare the graphs.</p>'};
+                const short = {...question, context: '', html: '<p>Previous question.</p>', lines: 1};
+                const questions = prior ? [short, pair] : [pair];
+                const count = await renderPages(document, [{...sheet, questions}], location.origin);
+                const pages = [...document.querySelectorAll('main')];
+                if (count !== 2 || pages.some(main => main.querySelectorAll('img').length !== 1) ||
+                    !pages[0].textContent.includes('Directions') || !pages[1].textContent.includes('Compare the graphs.') ||
+                    (prior && !pages[0].textContent.includes('Previous question.')) ||
+                    (captions && (!pages[0].textContent.includes('Graph A') || !pages[1].textContent.includes('Graph B'))) ||
+                    document.querySelectorAll('.sheet-space').length !== (prior ? 5 : 4)) {
+                    throw Error('Unnecessary break before two planes, captions=' + captions + ', prior=' + prior);
+                }
+            }
+        }
         question.context = chart + ('<p>' + 'Passage '.repeat(80) + '</p>').repeat(6);
         question.html = '<p>ASK</p>';
         await renderPages(document, [sheet], location.origin);

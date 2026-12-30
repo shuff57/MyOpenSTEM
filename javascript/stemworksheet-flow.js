@@ -177,13 +177,17 @@ export function splitPageSection(section, main) {
         else range.setEndBefore(node);
         body.replaceChildren(range.cloneContents());
     }
-    let low = -1, high = cuts.length;
-    while (high - low > 1) {
-        const mid = Math.floor((high + low) / 2);
-        showPrefix(cuts[mid]);
-        if (overflows(main)) high = mid;
-        else low = mid;
+    function lastFittingCut(low = -1) {
+        let high = cuts.length;
+        while (high - low > 1) {
+            const mid = Math.floor((high + low) / 2);
+            showPrefix(cuts[mid]);
+            if (overflows(main)) high = mid;
+            else low = mid;
+        }
+        return low;
     }
+    const low = lastFittingCut();
     if (low < 0) {
         // An indivisible first block may fit below the next page's header.
         if (main.childElementCount === 1) throw fail();
@@ -237,8 +241,28 @@ export function splitPageSection(section, main) {
             showPrefix(cut);
         }
         if (main.childElementCount > 1 && figureIntroduction(body, original)) {
-            body.replaceChildren(source);
-            return section;
+            // With two large graphs, a fresh page may still hold just
+            // the first one. Move only if we can reach the prompt.
+            const before = doc.createRange();
+            before.setStart(main, 0);
+            before.setEndBefore(section);
+            const earlier = before.extractContents();
+            try {
+                body.replaceChildren(source.cloneNode(true));
+                let together = !overflows(main);
+                if (!together) {
+                    const fresh = lastFittingCut(low);
+                    showPrefix(cuts[fresh]);
+                    together = !figureIntroduction(body, original);
+                }
+                if (together) {
+                    body.replaceChildren(source);
+                    return section;
+                }
+            } finally {
+                main.prepend(earlier);
+            }
+            showPrefix(cut);
         }
     }
     range.selectNodeContents(source);
