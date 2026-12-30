@@ -21,7 +21,7 @@ Ask follow-up questions or request changes before using **Add to draft** or **Us
 - [DAD question parser](../includes/vendor/dad/momformat.php) comes from `engine/momformat.php` in D.A.D at `5a210ebf3b2030af1dc926609abde461ac4e9063`. The parser uses the engine’s GPL-2.0-only license. MyOpenSTEM adapts its parsed fields for the question editor in [dadquestionimport.php](../includes/dadquestionimport.php).
 - [OGRE point rubric parser](../includes/vendor/ogre/rubric-text.php) adapts the point-based format from `ogre-desktop/src/lib/rubric-utils.ts` at `6a8c0853cee827c9aba66f34432ce6ffb6c1dd99`. MyOpenSTEM converts those points to its own rubric weights before saving.
 - [verSHion worksheet package reader](../includes/vendor/vershion/worksheet-package.php) adapts the package, document, and media handling in `src/formats.rs` at `62265c89be5876162f9a3f2b6428035ca9e2375a` under the [MIT license](../includes/vendor/vershion/LICENSE).
-- The [editable figure renderer](studio-figures.md) uses the MIT-licensed verSHion figures crate at [aa2c97e3](https://github.com/LeftHandDev57/verSHion/tree/aa2c97e3187cd13e8f5ec10f6b03ff1ab8185a2b/crates/figures) with separate Studio adaptations. Its package includes the source revision, build information, licenses and font notices.
+- The [editable figure renderer](studio-figures.md) uses the MIT-licensed verSHion figures crate at [c03f86cf](https://github.com/LeftHandDev57/verSHion/tree/c03f86cfa41dc8dc62e41ed9062ecb75f8cd5b49/crates/figures) with separate Studio adaptations. Its package includes the source revision, build information, licenses and font notices.
 
 Run `php tests/stemstudio_tests.php` against a configured install to check the import mappings and the existing Studio workflows.
 
