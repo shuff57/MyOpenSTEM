@@ -8078,6 +8078,19 @@ def check_score_label_whole(browser):
                 assert box["y"] >= heading["y"] + heading["height"]
             at = label.bounding_box()
             assert at["x"] + at["width"] <= box["x"] and label.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 15, (width, at, box)
+        # The correction belongs under the field, without taking space from the question name.
+        card = page.locator("#qwrap1 .bigquestionwrap")
+        field = card.locator("#scorebox0")
+        start, saved = field.bounding_box(), field.input_value()
+        for value in ("x", "11"):
+            field.fill(value)
+            help_text = card.locator("#scorehelp0")
+            help_text.wait_for()
+            question_heading(card, width)
+            assert overflow(page) <= 0
+            assert abs(field.bounding_box()["x"] - start["x"]) <= 1, (width, value)
+            assert help_text.evaluate("el => el.scrollWidth <= el.clientWidth")
+        field.fill(saved)
     context.close()
 
 

@@ -2596,6 +2596,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gbmainview .gb-headbox .gb-scorerow {
     gap: .3rem;
   }
+  /* Size a single score by its label and box. A warning wraps underneath
+     without moving the box or splitting the question heading. */
+  .gbmainview .gb-headbox .gb-scorerow:has(> .gb-boxes > span:only-child) {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .gbmainview .gb-headbox .gb-scorerow:has(> .gb-boxes > span:only-child) > :is(.gb-high-score, [role="alert"]) {
+    grid-column: 1 / -1;
+    contain: inline-size;
+    font-size: .9375rem;
+    line-height: 1.2;
+  }
   .gbmainview .gb-headbox .gb-scorerow input[type=text] {
     inline-size: 3.5rem;
   }
