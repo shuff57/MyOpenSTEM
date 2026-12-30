@@ -38,6 +38,41 @@ foreach (['print', 'docx', 'key', 'vershion'] as $format) {
         str_contains($form['key'], '77232')), 'Preserve responses and separate teacher keys in ' . $format);
 }
 
+// The question editor can wrap a single response to fit a narrow screen.
+// Regenerate the blank from the native field, never from its value or label.
+$entryStyle = 'display:inline-flex;align-items:center;max-width:100%;flex-wrap:wrap;gap:6px';
+$entryBox = '<span class="stem-entry"><span style="' . $entryStyle . '">$answerbox</span></span>';
+foreach (['string' => 'ZEPHYR', 'number' => '98173'] as $kind => $secret) {
+    $source = ['type' => $kind, 'description' => 'PRIVATE_FIXTURE_MARKER',
+        'control' => '$answer = "' . $secret . '"', 'text' => '<p>ENTRY ' . $entryBox . ' END</p>'];
+    $entry = stemWorksheetRenderItem($DBH, $source, 7, 0, true, 3);
+    checkPaper($entry['issue'] === '' && str_contains($entry['key'], $secret), 'Printable wrapped ' . $kind);
+    $copy = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [
+        $entry + stemWorksheetItem(0, $source['description'], 3, 0, 7)]]);
+    foreach (['print', 'docx', 'key', 'vershion'] as $format) {
+        $form = stemWorksheetOutput(stemStudioValidateWorksheet($copy), $format, 0)['questions'][0];
+        checkPaper(preg_match('/ENTRY\s+_{10}\s+END/', strip_tags($form['html'])) &&
+            !str_contains($form['html'], $secret) && !str_contains($form['html'], 'style=') &&
+            (in_array($format, ['print', 'docx'], true) ? !isset($form['key']) : str_contains($form['key'], $secret)),
+            'Wrapped entry and separate key in ' . $format);
+    }
+}
+$plainEntry = str_replace('$answerbox', '<input type="text" id="qn1" value="PRIVATE_FIXTURE_MARKER">', $entryBox);
+foreach (['file', 'directions', 'preview'] as $origin) {
+    checkPaper(str_contains(stemStudioWorksheetHtml($plainEntry, origin: $origin), 'worksheet-unsupported'),
+        'Do not infer a native field in ' . $origin);
+}
+foreach ([str_replace('gap:6px', 'gap:var(--spacing)', $plainEntry),
+    str_replace('gap:6px', 'gap:6px;opacity:0.01', $plainEntry),
+    str_replace('<input', 'Other <input', $plainEntry),
+    str_replace('</span></span>', '<span id="p2"></span></span></span>', $plainEntry),
+    str_replace('</span></span>', '<span id="p1">PRIVATE_FIXTURE_MARKER</span></span></span>', $plainEntry),
+    str_replace('type="text"', 'type="range"', $plainEntry)] as $other) {
+    $result = stemStudioWorksheetHtml($other, origin: 'native');
+    checkPaper(str_contains($result, 'worksheet-unsupported') && !str_contains($result, 'PRIVATE_FIXTURE_MARKER'),
+        'Unknown formatting, mixed content and non-text fields keep their paper hold');
+}
+
 // Only the engine knows which preview button and output belong to a
 // response field. An authored button can have the exact same label and ID.
 $input = '<input id="qn1000" type="text">';

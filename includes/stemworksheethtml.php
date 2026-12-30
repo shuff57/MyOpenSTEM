@@ -51,10 +51,25 @@ function stemWorksheetVisuallyHidden(DOMElement $node): bool {
             stemWorksheetStyleRules($node));
 }
 
+// Native response fields sometimes include an empty equation preview.
+// Accept only the matching placeholder, never a second field or caption.
+function stemWorksheetTextEntry(DOMElement $node): bool {
+    $field = $node->firstChild;
+    if ($node->tagName !== 'span' || !($field instanceof DOMElement) ||
+        $field->tagName !== 'input' || $field->getAttribute('type') !== 'text') return false;
+    $preview = $field->nextSibling;
+    if (!$preview) return true;
+    return $preview instanceof DOMElement && $preview->tagName === 'span' &&
+        !$preview->nextSibling && !$preview->hasChildNodes() && $preview->attributes->length === 1 &&
+        preg_match('/^qn([0-9]+)$/D', $field->getAttribute('id'), $id) &&
+        $preview->getAttribute('id') === 'p' . $id[1];
+}
+
 // Only discard inline formatting we understand. Unknown visibility effects,
 // including custom properties and escaped declarations, require a paper copy.
-function stemWorksheetSafeFormatting(DOMElement $node): bool {
+function stemWorksheetSafeFormatting(DOMElement $node, bool $native): bool {
     $style = stemWorksheetStyleRules($node);
+    $entry = $native && stemWorksheetTextEntry($node);
     $pin = preg_match('/\bstudio-answer-pin\b/', $node->getAttribute('class'));
     $canvas = preg_match('/\b(?:canvasbg|drawcanvasholder)\b/', $node->getAttribute('class'));
     foreach (explode(';', $style) as $rule) {
@@ -62,6 +77,9 @@ function stemWorksheetSafeFormatting(DOMElement $node): bool {
         if (!str_contains($rule, ':')) return false;
         [$name, $value] = explode(':', str_replace('!important', '', $rule), 2);
         $safe = match ($name) {
+            'align-items' => $entry && $value === 'center',
+            'flex-wrap' => $entry && $value === 'wrap',
+            'gap' => $entry && preg_match('/^[0-9]{1,2}px$/D', $value),
             'display' => in_array($value, ['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'table', 'table-cell'], true),
             'position' => in_array($value, ['static', 'relative'], true) || (($pin || $canvas) && $value === 'absolute'),
             'left', 'top' => ($pin && preg_match('/^\d{1,3}(?:\.\d+)?%$/D', $value)) ||
@@ -235,7 +253,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         }
     }
     foreach ($xp->query('//body//*[@style]') as $node) {
-        if (!stemWorksheetSafeFormatting($node)) return stemWorksheetUnavailable();
+        if (!stemWorksheetSafeFormatting($node, $native)) return stemWorksheetUnavailable();
     }
     if ($origin !== 'preview') {
         $pies = $xp->query('//*[@data-pie]');
