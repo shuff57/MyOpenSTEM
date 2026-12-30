@@ -6357,7 +6357,8 @@ def check_cards_printed_said(browser):
             controls = page.locator(".stem-added-actions").bounding_box()
             assert 0 <= cards["y"] - controls["y"] - controls["height"] <= 18, (cards, controls)
             assert page.locator(".stem-signins-next").bounding_box()["y"] > cards["y"] + cards["height"]
-            shown = page.locator(".stem-added-actions :is(button, a)").all()
+            shown = page.locator(".stem-added-actions :is(button, a), .stem-signins-next").all()
+            assert len(shown) == 3, "check print, copy and the next step together"
             assert "primary" in page.locator(".stem-signins-print").get_attribute("class"), size
             assert len([one for one in shown if "primary" in (one.get_attribute("class") or "")]) == 1, size + ": more than one filled button"
             for button, words in ((page.locator(".stem-signins-print"), "Print again"), (page.get_by_role("button", name="Copy this list"), "Copied")):
