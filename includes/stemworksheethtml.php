@@ -186,12 +186,13 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
-    // aria-hidden excludes content from screen readers, but a graph or
-    // control may still be visible. Never reveal the subtree or silently
-    // omit a required visual. Truly hidden descendants were removed above.
+    // aria-hidden excludes content from screen readers. It can still be a
+    // visible given, graph or control. Withhold it and flag the loss. Truly
+    // hidden descendants are gone, and blank spacer rows need no warning.
     foreach ($xp->query('//body//*[@aria-hidden]') as $node) {
         if (strtolower(trim($node->getAttribute('aria-hidden'))) !== 'true') continue;
-        if ($xp->query('descendant-or-self::*[self::svg or self::img or self::embed or self::canvas or ' .
+        if (preg_match('/\S/u', $node->textContent) ||
+            $xp->query('descendant-or-self::*[@role="img" or self::svg or self::img or self::embed or self::canvas or ' .
             'self::math or self::iframe or self::object or self::applet or self::audio or self::video or ' .
             'self::button or self::input or self::select or self::textarea]', $node)->length) {
             stemWorksheetFlagMedia($node);
@@ -250,11 +251,14 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         }
         $element->parentNode->replaceChild($image, $element);
     }
-    // Never substitute a blank grid for a movie, foreign embed or other media.
-    // Keep a durable marker so reopening the sanitized project stays blocked.
+    // Check the DOM after invisible content and comments are gone. Keep a
+    // durable marker so reopening the sanitized project stays blocked.
     foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")] | //input[translate(@type,"FILE","file")="file"]') as $node) {
         stemWorksheetFlagMedia($node);
     }
+    // Flattening controls into text must not erase a nested warning.
+    if ($xp->query('//*[' . sprintf($class, ' worksheet-unsupported ') .
+        '][ancestor::button or ancestor::select or ancestor::textarea]')->length) return stemWorksheetUnavailable();
     $bank = null;
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {
         if ((!$native && $origin !== 'preview') || !$xp->query('ancestor::*[' . sprintf($class, ' studio-diagram ') . ']', $label)->length) {

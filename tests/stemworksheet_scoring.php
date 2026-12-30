@@ -98,7 +98,17 @@ foreach (['<svg><circle/></svg>', '<img src="/img/studio/box-plot.png">', '<butt
             stemStudioWorksheetHtml($held, origin: 'file') === $held, 'Signal an omitted visual without exposing it');
     }
 }
-foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>',
+foreach (['<span aria-hidden="true">5 ft</span><span class="sr-only">five feet</span>',
+    '<pre role="img" aria-hidden="true">A | ***</pre>',
+    '<table aria-hidden="true"><tr><td>12</td></tr></table>'] as $given) {
+    $graph['text'] = 'Use this ' . $given . ' to calculate. $answerbox';
+    $missing = stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4);
+    checkPaper($missing['issue'] === 'interactive' && $missing['key'] === '' &&
+        !preg_match('/5 ft|five feet|12|\*\*\*/', $missing['html']), 'Withhold the task when a given could be lost');
+}
+foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>', '<!-- <video></video> -->',
+    '<canvas style="display:none"></canvas>', '<input type="file" hidden>',
+    '<table><tr aria-hidden="true"><td>&nbsp;</td></tr></table>',
     '<div hidden><svg aria-hidden="true"></svg></div>', '<div aria-hidden="true"><svg hidden></svg></div>'] as $invisible) {
     $graph['text'] = $invisible . '<p>Calculate. $answerbox</p>';
     checkPaper(stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4)['issue'] === '',

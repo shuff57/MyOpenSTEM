@@ -98,7 +98,7 @@ $project['questions'][0]['pageBreak'] = true;
 $project['questions'][0]['space'] = 'grid';
 $project['questions'][1]['include'] = false;
 $project['questions'][1]['html'] = $private;
-$project['questions'][2]['html'] .= '<!--' . $private . '--><span aria-hidden="true">' . $private .
+$project['questions'][2]['html'] .= '<!--' . $private . '--><span aria-hidden="true" class="private">' . $private .
     '</span><p hidden>' . $private . '</p><span style="display: none;">' . $private . '</span>' .
     '<input type="hidden" value="' . $private . '"><details><summary>Test</summary>' . $private . '</details>' .
     '<dialog>' . $private . '</dialog><span popover>' . $private . '</span><img src="/img/quickscience/waves.png" alt="' . $private . '">' .
@@ -211,6 +211,10 @@ $blocked = static function (array $input, string $format): bool {
 };
 foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . '</b>',
     '<svg aria-hidden="true"><text>' . $private . '</text></svg>',
+    '<span aria-hidden="true">' . $private . '</span>',
+    '<pre role="img" aria-hidden="true">' . $private . '</pre>',
+    '<select><option>One <span aria-hidden="true">' . $private . '</span></option></select>',
+    '<select><option>Two <canvas></canvas></option></select>',
     '<div aria-hidden="true"><img src="/img/studio/box-plot.png" alt="' . $private . '"></div>',
     '<button aria-hidden="true">' . $private . '</button>',
     '<script>' . $private . '</script>', '<embed src="activity">', '<iframe></iframe>', '<canvas></canvas>',
