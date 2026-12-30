@@ -133,7 +133,7 @@ def check_long_name_keeps_one_row(browser):
         for user in ("rrivera", "jprice"):
             context, page = open_page(browser, "phone", user)
             for path in ("/index.php", "/course/course.php?cid=1"):
-                for width in (360, 390, 768, 1280):
+                for width in (320, 360, 390, 768, 1280):
                     page.set_viewport_size({"width": width, "height": 800})
                     go(page, path)
                     where = "%s %s %d" % (user, path, width)
@@ -143,6 +143,12 @@ def check_long_name_keeps_one_row(browser):
                     assert button["x"] >= logo["x"] + logo["width"] and button["width"] >= 44, where + ": %s" % button
                     assert page.locator(".stem-workspace-bar").bounding_box()["height"] <= 100, where + ": the header is taller"
                     assert name in account.inner_text(), where + ": the name is not read out whole"
+                    home = page.locator(".stem-brand-word").bounding_box()
+                    assert home["width"] >= 44 and home["height"] >= 44 and home["x"] + home["width"] <= button["x"] + 1, (where, home)
+                    tabs = page.locator("#navlist a").all()
+                    for before, after in zip(tabs, tabs[1:]):
+                        a, b = before.bounding_box(), after.bounding_box()
+                        assert a["height"] >= 44 and b["height"] >= 44 and b["x"] - a["x"] - a["width"] >= 3.9, (where, a, b)
                     assert overflow(page) <= 0, where
             context.close()
     finally:
@@ -2895,6 +2901,7 @@ def check_add_students(browser):
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         assert page.locator(".stem-card-help > summary").is_visible()
         assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
+        assert "Reset password or edit details" in page.locator(".stem-card-help").text_content()
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
@@ -3803,10 +3810,18 @@ def check_join_focus(browser):
         assert page.locator("#username:focus").count() == 1
         go(page, "/join.php?cid=2&ekey=maple57")
         assert page.locator(".stem-login-joining a").is_visible() and not page.locator("#username:focus").count()
+        assert "sign-in card" in page.locator(".stem-login-joining").inner_text()
+        assert page.locator("#loginbox").inner_text().count("sign-in card") == 1
         context.close()
         context, page = open_page(browser, "laptop", "kmorgan")
         go(page, "/index.php")
         assert page.locator("#cid:focus").count() == 1
+        go(page, "/forms.php?action=enroll")
+        assert page.locator(".stem-workspace-brand[aria-current=location]").is_visible()
+        assert page.locator(".breadcrumb a[href='index.php']").count() == 0
+        assert "12-sunny or just 12" in page.locator("#cid-note").inner_text()
+        if page.locator("select#courseselect").count() == 0:
+            assert page.locator("#cid:focus").count() == 1
         database("INSERT INTO imas_tutors (userid,courseid,section,hidefromcourselist) SELECT id,2,'',1 FROM imas_users WHERE SID='kmorgan'")
         go(page, "/index.php")
         assert page.locator("#unhidelinktutor a").is_visible() and not page.locator("#cid:focus").count()
@@ -4042,6 +4057,12 @@ def check_roster(browser):
         context, page = open_page(browser, "phone", "rrivera")
         go(page, "/course/listusers.php?cid=1")
         assert not page.locator("#myTable tbody input").first.is_visible(), "tick boxes show before anyone wants them"
+        headings = "#myTable thead :is(input, button.tsortbtn)"
+        assert page.locator(headings).count() > 1
+        for width, index in ((390, -1), (1280, 0), (360, -1)):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.wait_for_function("([sel, index]) => [...document.querySelectorAll(sel)].every(el => el.tabIndex === index)",
+                                   arg=[headings, index])
         page.get_by_label("Sort").select_option(label="Longest away")
         assert "Whitfield" in page.locator("#myTable tbody tr").first.inner_text(), "sorting on a phone"
         choose_students(page)
@@ -4206,6 +4227,14 @@ def check_class_groups(browser):
         go(page, "/course/course.php?cid=1&folder=0")
         heads = lambda: [text.split(" (")[0].split("\n")[0].strip() for text in page.locator(".stem-work-group h2").all_inner_texts()]
         assert heads() == ["Open now", "Coming up", "Past due"], heads()
+        for width in (360, 390, 1280):
+            page.set_viewport_size({"width": width, "height": 800})
+            for link in page.locator(".stem-work > .title > b > a").all():
+                assert link.evaluate("""a => {
+                    a.scrollIntoView({block:'center', behavior:'instant'});
+                    const r = a.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+                    return [-21.5, 0, 21.5].every(d => document.elementFromPoint(x, y + d)?.closest('a') === a);
+                }"""), (width, link.inner_text())
         page.locator(".stem-class-tools > summary").click()
         page.locator(".stem-class-tools").get_by_role("link", name="Folder", exact=True).click()
         page.locator("input#title").fill("Extra practice")
@@ -4222,6 +4251,22 @@ def check_class_groups(browser):
         listed = page.locator("#qviewtree").inner_text()
         for name in ("Linear equations practice", "Graphing lines", "Extra practice"):
             assert name in listed, "Reorder lost " + name
+        context.close()
+
+        title = "Solving systems of equations by graphing, substitution and elimination"
+        database("UPDATE imas_assessments SET name='%s' WHERE id=3" % title)
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/course.php?cid=1")
+        for width in (320, 360, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            link = page.locator(".stem-work > .title > b > a", has_text=title)
+            lines, gap = link.evaluate("""a => {
+                const label = document.createRange(), date = document.createRange();
+                label.selectNodeContents(a);
+                date.selectNodeContents(a.closest('.title').querySelector('.stem-work-dates .stem-bit'));
+                return [label.getClientRects().length, date.getBoundingClientRect().top - label.getBoundingClientRect().bottom];
+            }""")
+            assert lines > 1 and gap >= 2 and overflow(page) <= 0, (width, lines, gap)
         context.close()
         context, page = open_page(browser, "phone", "jprice")
         go(page, "/course/course.php?cid=1&folder=0")
@@ -7182,8 +7227,15 @@ def check_home_has_the_class_tabs(browser):
             go(page, "/index.php")
             nav = page.locator("nav a:visible, #navlistcont a:visible")
             assert {"Assignments", "Grades", "Messages"} <= {word.strip() for word in nav.all_inner_texts()}, nav.all_inner_texts()
+            label = "Class pages for Algebra 1 - Period 3"
+            assert page.locator("#navlistcont").get_attribute("aria-label") == label
             page.get_by_role("link", name="Grades", exact=True).first.click()
             page.wait_for_url("**/course/gradebook.php?cid=1*")
+            assert page.locator("#navlistcont").get_attribute("aria-label") == label
+            go(page, "/course/course.php?cid=2")
+            assert "not enrolled" in page.locator("body").inner_text()
+            assert page.locator("#navlistcont").get_attribute("aria-label") == "Class pages"
+            assert "Algebra 1 - Period 5" not in page.locator(".stem-workspace-bar").inner_html()
             context.close()
         database("INSERT INTO imas_students (userid,courseid,section) VALUES (4,2,'')")
         context, page = open_page(browser, "laptop", "jprice")
