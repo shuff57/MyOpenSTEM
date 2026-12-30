@@ -290,6 +290,14 @@ function fitIntroduction(main, section) {
         });
     for (const list of lists) list.classList.add('sheet-short-choices');
     if (lists.length && !overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+    // A table or a long list can spend more than a line on row padding
+    // alone. Try smaller gaps on this page only. Keep type, images,
+    // column widths, the name line and every response row at full size.
+    if (section.querySelectorAll('.sheet-prompt tr, .sheet-prompt li').length >= 8) {
+        main.classList.add('sheet-intro-dense');
+        if (!overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+        main.classList.remove('sheet-intro-dense');
+    }
     for (const list of lists) list.classList.remove('sheet-short-choices');
     main.classList.remove('sheet-intro-fit');
     return false;
@@ -345,7 +353,7 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
     doc.title = sheets[0].title + (key ? ' - TEACHER KEY' : ' - Student worksheet') +
         (sheets.length === 1 && sheets[0].label ? ' - ' + sheets[0].label : '');
     if (popup) add(doc.body, 'div', 'sheet-toolbar', 'Preparing pages…');
-    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=4'), styles(doc, root + '/katex/katex.min.css')]);
+    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=5'), styles(doc, root + '/katex/katex.min.css')]);
     let count = 0;
     for (const sheet of sheets) {
         const stage = add(doc.body, 'div', 'sheet-page');

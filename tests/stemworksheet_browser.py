@@ -1738,6 +1738,79 @@ def assert_intro_spacing(page):
     assert 'INTRO_MARK' not in result['text'] and 'FIRST_ANSWER' in result['text'] and 'NEXT_ANSWER' in result['text']
 
 
+def assert_intro_data_rows(page):
+    data = worksheet({'html': '<p>FIRST_MARK</p>', 'lines': 3, 'key': PRIVATE},
+                     {'html': 'LAST_MARK', 'key': PRIVATE, 'pageBreak': True})
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    result = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const rows = Array.from({length:10}, (_, i) => '<tr><th>Row ' + i + '</th><td>V' + i + '</td></tr>');
+        const base = '<p>FIRST_MARK</p><table>' + rows.join('') + '</table>' +
+            '<ul><li>Apples</li><li>Pears</li></ul>';
+        async function measure(extra, popup = false) {
+            sheet.questions[0].html = base + (extra ? '<div style="height:' + extra + 'px">END_MARK</div>' : '');
+            const count = await renderPages(document, [sheet], location.origin, {popup});
+            const mains = [...document.querySelectorAll('main')];
+            const [first] = mains;
+            const area = first.querySelector('.sheet-question');
+            const table = document.querySelector('table');
+            const box = e => [e.offsetWidth, e.offsetHeight];
+            return {count, first: first.contains(table), last: mains.at(-1).innerText.includes('LAST_MARK'),
+                room:area && first.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom,
+                valid:mains.every(m=>m.scrollHeight<=m.clientHeight+1 && m.scrollWidth<=m.clientWidth+1),
+                rows:[...document.querySelectorAll('td')].map(n => n.textContent),
+                fields:box(document.querySelector('.sheet-id')), type:getComputedStyle(table).font,
+                work:[...document.querySelectorAll('.sheet-question')].filter(q=>q.querySelector('.sheet-number').textContent==='1.')
+                    .flatMap(q=>[...q.querySelectorAll('.sheet-space')].map(box)),
+                compact:first.classList.contains('sheet-intro-dense')};
+        }
+        const regular = await measure(0);
+        return [regular, await measure(regular.room+210), await measure(regular.room+66),
+            await measure(regular.room+66, true)];
+    }""", project(data)['print'])
+    regular, tall, dense, popup = result
+    assert regular['first'] and not regular['compact'] and not tall['compact']
+    assert dense == popup and dense['compact'] and dense['first'] and dense['count'] == 2
+    assert len(regular['work']) == 3
+    for item in result:
+        assert item['valid'] and item['last'] and item['rows'] == [f'V{i}' for i in range(10)]
+        assert item['fields'] == regular['fields'] and item['type'] == regular['type']
+        assert len(item['work']) == 3
+        # A continuation without the points label can have wider rules.
+        for (width, height), (w, h) in zip(item['work'], regular['work']):
+            assert height == h and width >= w
+    assert dense['work'] == regular['work']
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf).decode()
+    assert printed.count('\f') == 2 and PRIVATE not in printed
+    for marker in ['INTRO_MARK', 'FIRST_MARK', 'END_MARK', 'Apples', 'Pears', 'LAST_MARK']:
+        assert printed.count(marker) == 1
+
+
+def assert_word_flowing_body(page):
+    prompt = '<p>START_MARK</p>' + ''.join(f'<p>Paragraph {i}</p>' for i in range(45))
+    prompt += '<table><tr><td>FINAL_CELL</td></tr></table>'
+    data = worksheet({'html': 'COMPACT', 'lines': 2, 'key': PRIVATE},
+                     {'html': prompt, 'lines': 3, 'key': PRIVATE, 'pageBreak': True})
+    with word_archive(page, project(data)['docx']) as archive:
+        doc = archive.read('word/document.xml')
+    assert PRIVATE.encode() not in doc
+    w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    body = ElementTree.fromstring(doc).find(w + 'body')
+    headings = [i for i, block in enumerate(body) if block.find(f'{w}pPr/{w}pStyle[@{w}val="Heading2"]') is not None]
+    a, b = headings
+    assert body[a+1].tag == w + 'tbl' and body[a+1].find(f'{w}tr/{w}trPr/{w}cantSplit') is not None
+    assert body[b].find(f'{w}pPr/{w}pageBreakBefore') is not None
+    assert body[b].find(f'{w}pPr/{w}keepNext') is not None
+    assert body[b+1].tag == w + 'p' and 'START_MARK' in ''.join(body[b+1].itertext())
+    tables = [e for e in body[b+1:] if e.tag == w + 'tbl']
+    assert len(tables) == 2 and 'FINAL_CELL' in ''.join(tables[0].itertext())
+    assert body[list(body).index(tables[0]) + 1].tag == w + 'p', 'Keep the work area separate from data tables'
+    assert tables[1].find(f'{w}tr/{w}trPr/{w}cantSplit') is not None
+    assert 'Work for question 2' in ''.join(tables[1].itertext())
+    assert len(tables[1].findall(f'.//{w}pBdr')) == 3
+
+
 def assert_reopened_intro_choices(page):
     # A written choice reopens with its existing instruction and answer
     # line. Only plain short options should use the two-column print style.
@@ -1898,6 +1971,8 @@ def main():
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
         assert_intro_spacing(page)
+        assert_intro_data_rows(page)
+        assert_word_flowing_body(page)
         assert_reopened_intro_choices(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
