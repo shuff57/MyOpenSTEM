@@ -214,7 +214,7 @@ html.stemui .question div.choice > input {
   appearance: none;
   box-sizing: border-box;
   border-radius: inherit;
-  inset: -1px;
+  inset: -1px !important;
   width: calc(100% + 2px) !important;
   height: calc(100% + 2px) !important;
   margin: 0 !important;

@@ -5940,11 +5940,13 @@ def check_player_for_a_finger(browser):
                     # must select the same choice, even on a long radio label.
                     for side in ("left", "right", "top", "bottom", "corner"):
                         tiles.evaluate_all("tiles => tiles.forEach(t => { t.querySelector('input').checked = false; })")
+                        tile.scroll_into_view_if_needed()
                         box = tile.bounding_box()
                         w, h = box["width"], box["height"]
                         x, y = {"left": (1, h / 2), "right": (w - 1, h / 2), "top": (w / 2, 1),
                                 "bottom": (w / 2, h - 1), "corner": (4, 4)}[side]
-                        tile.click(position={"x": x, "y": y})
+                        # Use the measured outer border as the origin on all four sides.
+                        page.mouse.click(box["x"] + x, box["y"] + y)
                         picked = page.locator("#questionwrap1 .choice input:checked")
                         assert picked.count() == 1 and tile.locator("input").is_checked(), "%d px: missed %s of choice" % (width, side)
             context.close()
