@@ -230,12 +230,18 @@ function unsupportedKeyMath(tex) {
         /\\begin\s*\{(?:align(?:ed)?(?:at)?|flalign|split)\*?\}/.test(tex)) return true;
     // Writer prints error glyphs for a bare relation at either end
     // of a row, cell or group, and placeholders for baseless scripts.
-    const layout = tex.replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
-        .replace(/\\(?:quad|qquad|enspace|thinspace)(?![a-zA-Z])|\\[,;:! ]|\s+/g, '')
+    // A literal phrase such as \text{>5} stays together. A relation
+    // by itself in the same command still needs operands in Writer.
+    const layout = tex.replace(/\\(?:text[a-z]*|mbox|hbox)\s*\{([^{}]*)\}/g,
+        (all, phrase) => phrase.trim().length > 1 ? 'T' : all)
+        .replace(/\\\\\*?\s*(?:\[[^\]]*\])?/g, '&')
+        .replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
+        .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
+        .replace(/\\[,;:! ]|\\hspace\*?\{[^{}]*\}|[\s~]+/g, '')
         .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
-        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}').replace(/\\\\/g, '&')
+        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}')
         .replace(/\{\}/g, '');
-    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&{])[=<>^_]|[=<>](?:[&}]|$)/.test(layout);
+    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(layout);
 }
 
 // Use the server's key projection for one version. Never include the

@@ -1581,7 +1581,7 @@ def assert_teacher_word(page):
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
     large['questions'][2]['key'] = 'W' * 9997 + 'END'
     large['questions'][3]['key'] = r'\(5−3\), \(60°\), \(−5°\text{C}\), \(\text{60°}\)'
-    large['questions'][4]['key'] = r'\(A=\begin{pmatrix}1&2\\3&4\end{pmatrix}\)'
+    large['questions'][4]['key'] = r'\(A=\begin{pmatrix}1&2\\3&4\end{pmatrix}\) and \(\text{>5}\)'
     with word_archive(page, large, teacher=True) as archive:
         rows = ElementTree.fromstring(archive.read('word/document.xml')).findall('.//{*}tr')
         assert rows[1].find('.//{*}cantSplit') is None and 'P38' in ''.join(rows[1].itertext())
@@ -1589,7 +1589,7 @@ def assert_teacher_word(page):
         assert rows[3].find('.//{*}cantSplit') is None and 'END' in ''.join(rows[3].itertext())
         assert len(rows[4].findall('.//{*}oMath')) == 4
         assert ''.join(rows[4].itertext()).count('°') == 3
-        assert len(rows[5].findall('.//{*}mr')) == 2
+        assert len(rows[5].findall('.//{*}mr')) == 2 and '>5' in ''.join(rows[5].itertext())
     with word_archive(page, shown['docx']) as archive:
         assert b'FORM_B' in archive.read('word/document.xml')
         for name in archive.namelist():
@@ -1605,7 +1605,8 @@ def assert_teacher_word(page):
             '\\begin{aligned}x&=2\\\\y&=4\\end{aligned}', '\\begin{array}{cr}x&=2\\end{array}',
             '\\begin{array}{c:c}x&y\\end{array}', '\\begin{matrix}x&\\lt3\\end{matrix}',
             '\\begin{array}{c@{=}c}x&y\\end{array}', '\\begin{array}{cc}1&2\\\\\\hline3&4\\end{array}',
-            '\\begin{gathered}x+1\\\\=3\\end{gathered}', '>5', 'x=', '90{}^{\\circ}', '^{14}C']) {
+            '\\begin{gathered}x+1\\\\=3\\end{gathered}', '\\begin{gathered}x+1\\\\ =3\\end{gathered}',
+            '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }
