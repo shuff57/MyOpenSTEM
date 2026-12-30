@@ -69,9 +69,9 @@ export function unverifiedPictures(sheet, library) {
             const src = img.getAttribute('src') || '';
             const stock = stockImage(src, sheet.figures);
             const description = descriptions?.[index]?.alt ?? (images.length === 1 ? diagram?.alt : undefined);
-            if (!description && !stock && (nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid'))) continue;
+            if (!stock && (nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid'))) continue;
             const source = stock || (images.length === 1 ? diagram?.source : undefined);
-            if (!description && source && (known.has(source) || Object.hasOwn(nativeSettings, source))) continue;
+            if (source && (known.has(source) || Object.hasOwn(nativeSettings, source))) continue;
             pictures.push({where, src, version, source, description});
         }
     }

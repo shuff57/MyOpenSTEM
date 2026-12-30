@@ -118,7 +118,14 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         $sets = null;
         $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom, $params, $sets) : null;
         if ($sets) $choiceSets[$i] = $sets;
-        if ($choiceKey !== null || preg_match('~<(?:img|svg)\b~i', $text)) {
+        // The key can have a written answer beside an illustration.
+        // Preserve the text without flattening labels from inside the SVG.
+        if (stripos($text, '<svg') !== false) {
+            $doc = stemWorksheetDom($text);
+            foreach ((new DOMXPath($doc))->query('//svg') as $svg) $svg->parentNode->removeChild($svg);
+            $text = stemWorksheetBody($doc);
+        }
+        if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
             $parts[] = $prefix . ($choiceKey ?? _('Teacher review'));
             continue;
         }

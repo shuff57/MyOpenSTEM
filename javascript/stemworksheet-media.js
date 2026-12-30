@@ -37,9 +37,19 @@ export function editedHtml(element) {
     return copy.innerHTML;
 }
 
+// A drawing can decode successfully even when all the ink is covered.
+// Check the final composite on white paper, including degenerate paths.
+function hasMarks(ctx, width, height) {
+    const {data} = ctx.getImageData(0, 0, width, height);
+    for (let i = 4; i < data.length; i += 4) {
+        if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) return true;
+    }
+    return false;
+}
+
 // Draw only the visible pixels. Do not copy EXIF, original URLs, SVG markup,
 // embedded text or other ancillary chunks into student files.
-export async function picture(blob) {
+export async function picture(blob, {requireMarks = false} = {}) {
     const url = URL.createObjectURL(blob);
     try {
         const img = new Image();
@@ -53,6 +63,7 @@ export async function picture(blob) {
         ctx.fillStyle = 'white';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        if (requireMarks && !hasMarks(ctx, canvas.width, canvas.height)) throw new Error('Blank drawing');
         const data = canvas.toDataURL('image/png').split(',')[1];
         if (!data) throw new Error();
         return {mimeType: 'image/png', data};
@@ -85,7 +96,7 @@ export async function paintWorksheetDrawings(worksheet, drawings) {
         if (!id) {
             let png;
             try {
-                png = await picture(new Blob([svg], {type: 'image/svg+xml'}));
+                png = await picture(new Blob([svg], {type: 'image/svg+xml'}), {requireMarks: true});
                 id = await mediaId(png);
             } catch {
                 continue;

@@ -164,6 +164,19 @@ $plainKey = stemWorksheetRenderItem($DBH, array_replace($longKey, ['text' => '<p
 $tooLarge = stemWorksheetRenderItem($DBH, $longKey, 7, 0, true, 4, collectDrawing: true);
 checkPaper(mb_strlen($plainKey['key']) > 10000 && !isset($tooLarge['pendingDrawing']) &&
     $tooLarge['issue'] === 'interactive' && !$tooLarge['key'], 'Hold oversized paper key');
+$emptySvg = '<svg role="img" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="none" stroke="none"/></svg>';
+foreach ([$emptySvg, str_replace('fill="none"', 'fill="#FFF"', $emptySvg),
+    '<svg role="img" viewBox="0 0 100 100"><g fill="none"><circle cx="30" cy="30" r="9"/></g></svg>',
+    '<svg role="img" viewBox="0 0 100 100"><line x1="3" y1="4" x2="13" y2="14"/></svg>'] as $blank) {
+    checkPaper(!isset($probe($blank)['pendingDrawing']), 'No painting instructions for a blank picture');
+}
+checkPaper(isset($probe(str_replace('stroke="none"', 'stroke="#123"', $emptySvg))['pendingDrawing']),
+    'A dark outline on white paper remains printable');
+$answerSvg = '<svg viewBox="0 0 40 40"><g><text x="1" y="8">PRIVATE_FIXTURE_MARKER</text></g></svg>';
+checkPaper(stemWorksheetAnswer(['Correct value: 4 ' . $answerSvg], '') === 'Part 1. Correct value: 4' &&
+    stemWorksheetAnswer([$answerSvg . '<p>x &lt; 3</p>' . $answerSvg . 'Second line'], '') === "Part 1. x < 3\nSecond line" &&
+    stemWorksheetAnswer([$answerSvg], '') === 'Part 1. ' . _('Teacher review'),
+    'Keep the written answer around key drawings but never use text from inside a graphic');
 // Exercise the assignment path, including the separate response and two
 // forms, without a site or a student's data.
 require_once 'assess2/AssessInfo.php';

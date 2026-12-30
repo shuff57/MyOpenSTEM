@@ -13,6 +13,7 @@ final class StemWorksheetDrawing {
     private DOMDocument $output;
     private int $count = 0;
     private array $labelBands = [];
+    private bool $ink = false;
 
     private function __construct(private int $width, private int $height) {
         $this->output = new DOMDocument('1.0', 'UTF-8');
@@ -63,7 +64,7 @@ final class StemWorksheetDrawing {
         }
         $builder = new self($w, $h);
         $clean = $builder->copy($root, 0, '#000');
-        if (!$clean || !$clean->hasChildNodes()) return null;
+        if (!$clean || !$builder->ink) return null;
         $clean->setAttribute('xmlns', 'http://www.w3.org/2000/svg');
         $clean->setAttribute('viewBox', $size[0]);
         $clean->setAttribute('width', (string)$w);
@@ -105,7 +106,8 @@ final class StemWorksheetDrawing {
         return $segments >= 2;
     }
 
-    private function copy(DOMElement $node, int $depth, string $fill, float $fontSize = 0, float $strokeWidth = 1): ?DOMElement {
+    private function copy(DOMElement $node, int $depth, string $fill, float $fontSize = 0,
+        float $strokeWidth = 1, string $stroke = 'none'): ?DOMElement {
         $tag = $node->tagName;
         if ($depth > 8 || ++$this->count > 256 || !isset(self::GEOMETRY[$tag]) ||
             ($depth > 0 && $tag === 'svg')) return null;
@@ -148,6 +150,7 @@ final class StemWorksheetDrawing {
             if (!$ok) return null;
             $out->setAttribute($k, $v);
             if ($k === 'fill') $fill = $v;
+            if ($k === 'stroke') $stroke = $v;
             if ($k === 'font-size') $fontSize = (float)$v;
             if ($k === 'stroke-width') $strokeWidth = (float)$v;
         }
@@ -164,6 +167,13 @@ final class StemWorksheetDrawing {
         }
         if ($tag === 'rect' && ((float)$out->getAttribute('x') + (float)$out->getAttribute('width') > $this->width ||
             (float)$out->getAttribute('y') + (float)$out->getAttribute('height') > $this->height)) return null;
+        // Check inherited paint here. The browser also checks the final
+        // pixels because later shapes can completely cover earlier ones.
+        if ($geometry && !$this->ink) {
+            $blank = ['none', 'white', '#fff', '#ffffff'];
+            $this->ink = !in_array(strtolower($stroke), $blank, true) ||
+                ($tag !== 'line' && !in_array(strtolower($fill), $blank, true));
+        }
         if ($this->labelBands && !in_array($tag, ['g', 'text'], true)) {
             // No opaque paint over earlier labels. Allow thin grid lines,
             // unfilled outlines and point markers clear of every text row.
@@ -194,7 +204,7 @@ final class StemWorksheetDrawing {
             foreach ($node->childNodes as $child) {
                 if ($child->nodeType === XML_TEXT_NODE && trim($child->nodeValue) === '') continue;
                 if (!in_array($tag, ['g', 'svg'], true) || !($child instanceof DOMElement)) return null;
-                $element = $this->copy($child, $depth + 1, $fill, $fontSize, $strokeWidth);
+                $element = $this->copy($child, $depth + 1, $fill, $fontSize, $strokeWidth, $stroke);
                 if (!$element) return null;
                 $out->appendChild($element);
             }

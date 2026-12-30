@@ -541,6 +541,11 @@ def assert_artwork(page):
             questions:[{include:true, html:upload('a'), diagram:{alt:'MARK'}, versions:[{html:upload('b')}]},
                 {include:false, html:upload('c')}]});
         const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}}, catalog);
+        for (const source of ['periodic-table', 'native-wave']) {
+            const named = {include:true, html, diagram:{source, alt:'Catalog title'}};
+            if (unverifiedPictures({questions:[named]}, catalog).length)
+                throw new Error('A trusted figure with a default title needs no extra confirmation');
+        }
         const superseded = 'vs-' + 'd'.repeat(64);
         const retained = unverifiedPictures({versionCount:2, questions:[{include:true,
             html:stock.replace(alias,superseded), diagram:{source:superseded}, versions:[{html}]}],
@@ -1007,6 +1012,10 @@ def assert_native_drawing(page):
             [{...drawings[0], svg: 'unreadable'}, drawings[1]]);
         if (failed.questions[0].issue !== 'interactive' || failed.questions[0].versions[0].issue)
             throw new Error('A failed picture must hold only the affected version');
+        const blank = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">' +
+            '<rect width="100" height="80"/><rect width="200" height="80" fill="white"/></svg>';
+        const empty = await paintWorksheetDrawings(worksheet, [{...drawings[0], svg: blank}]);
+        if (empty !== worksheet) throw new Error('Invisible or covered drawing must keep its warning');
         if (JSON.stringify(worksheet) !== before) throw new Error('Held form was mutated');
         return result;
     }""", response)
