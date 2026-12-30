@@ -3,6 +3,8 @@
     --ws-paper: var(--stem-surface, #fffcf4);
     --ws-subtle: var(--stem-muted, #584f44);
     --ws-action: var(--stem-action, #294d6a);
+    --ws-bar: 4rem;
+    --ws-tint: color-mix(in srgb, var(--ws-action) 8%, var(--ws-paper));
     min-width: 0;
 }
 #studio-worksheet :is(h2,h3,p,label,button) { margin: 0; }
@@ -35,7 +37,39 @@
     border: 1px solid var(--ws-rule);
     border-radius: var(--stem-radius, 6px);
 }
-#studio-worksheet-tools { border-block: 1px solid var(--ws-rule); padding-block: .75rem; }
+#studio-sheet-start { margin-top: .6rem; }
+#studio-worksheet-tools:not(:has(> :not([hidden]))) { display: none; }
+#studio-worksheet-tools { padding-block: .75rem; }
+#studio-sheet-exports { scroll-margin-top: calc(var(--ws-bar) + .7rem); }
+#studio-sheet-bar #studio-sheet-files[aria-expanded=true] { background: var(--ws-tint); border-color: var(--ws-action); }
+#studio-desk :is(input, select, textarea, [contenteditable], button, summary, #studio-sheet-preview),
+#studio-worksheet-tools :is(input, select, button, summary) {
+    scroll-margin-block-start: calc(var(--ws-bar) + .9rem);
+}
+#studio-sheet-bar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .75rem;
+    padding-block: .5rem;
+    border-block: 1px solid var(--ws-rule);
+    background: var(--ws-paper);
+}
+#studio-sheet-bar .ws-switch { display: none; }
+#studio-sheet-bar .ws-history { display: flex; gap: .35rem; }
+#studio-sheet-bar #studio-sheet-status { margin-left: auto; }
+#studio-sheet-bar #studio-save-sheet { color: var(--ws-paper); background: var(--ws-action); border-color: var(--ws-action); }
+#studio-worksheet .ws-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+}
 #studio-worksheet #studio-sheet-private[open] {
     flex-basis: 100%;
     padding: .15rem 1rem 1rem;
@@ -50,7 +84,7 @@
 #studio-worksheet .ws-desk { display: grid; grid-template-columns: minmax(19rem, 36%) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-top: 1rem; }
 #studio-worksheet .ws-edit { min-width: 0; }
 #studio-worksheet .ws-edit > label { margin-bottom: .65rem; }
-#studio-worksheet .ws-edit > .ws-heading { margin-top: 1rem; }
+#studio-worksheet .ws-edit > h3 { margin-top: 1rem; }
 #studio-worksheet .ws-selection { margin-block: .55rem .1rem; }
 #studio-worksheet input[type=checkbox] { width: 1.08rem; height: 1.08rem; flex: none; margin: 0; accent-color: var(--ws-action); }
 #studio-worksheet .ws-bulk { font-size: .88rem; }
@@ -66,6 +100,14 @@
     margin: 0;
 }
 #studio-worksheet .ws-item.ws-drop { box-shadow: 0 -3px var(--ws-action); }
+#studio-worksheet .ws-item.ws-drop.ws-after { box-shadow: 0 3px var(--ws-action); }
+#studio-worksheet .ws-item:has(.ws-item-name[aria-expanded=true]) {
+    background: var(--ws-tint);
+    padding-inline: .5rem;
+}
+#studio-worksheet .ws-number { font-weight: 650; color: var(--ws-action); }
+#studio-worksheet .ws-include { min-height: 2.75rem; display: grid; place-items: center; cursor: pointer; padding: .25rem; }
+#studio-worksheet .ws-item-head input[type=checkbox] { width: 1.35rem; height: 1.35rem; }
 #studio-worksheet .ws-item-head { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .4rem; }
 #studio-worksheet .ws-item-head > div { min-width: 0; }
 #studio-worksheet .ws-item-name {
@@ -86,9 +128,22 @@
     cursor: pointer;
 }
 #studio-worksheet .ws-item-name:hover, #studio-worksheet .ws-item-name[aria-expanded=true] { color: var(--ws-action); text-decoration: underline; }
+#studio-worksheet .ws-item-name::before {
+    content: '';
+    display: inline-block;
+    width: .4rem;
+    height: .4rem;
+    margin-inline: .05rem .5rem;
+    vertical-align: .12rem;
+    border: solid var(--ws-action);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+#studio-worksheet .ws-item-name[aria-expanded=true]::before { transform: rotate(45deg); }
 #studio-worksheet .ws-item-head small { display: block; padding: .12rem .3rem; font-size: .8rem; }
 #studio-worksheet .ws-item-head:has(input:not(:checked)) .ws-item-name { font-weight: 400; color: var(--ws-subtle); }
-#studio-worksheet .ws-move { padding: .2rem; min-height: 2.1rem; min-block-size: 2.1rem; width: 2rem; font-size: 1.1rem; }
+#studio-worksheet .ws-move { padding: .2rem; min-height: 2.75rem; min-block-size: 2.75rem; width: 2.75rem; font-size: 1.1rem; }
+#studio-worksheet .ws-see { margin-bottom: .7rem; }
 #studio-worksheet .ws-options { margin-top: .6rem; padding: .7rem; background: var(--ws-paper); border: 1px solid var(--ws-rule); border-radius: var(--stem-radius, 6px); }
 #studio-worksheet .ws-options > :is(label,.ws-actions,.ws-field-label,small) { display: block; margin-top: .75rem; }
 #studio-worksheet .ws-options > .studio-inline, #studio-worksheet .ws-options > .ws-actions { display: flex; }
@@ -96,12 +151,12 @@
 #studio-worksheet .studio-editable { background: white; color: #18212a; max-height: 22rem; overflow: auto; max-width: 100%; }
 #studio-worksheet .studio-editable :is(td,th) { padding: .25rem; border: 1px solid #7e868b; }
 #studio-worksheet :is(.ws-warning,#studio-sheet-issues) { color: var(--stem-danger, #913311); font-weight: 650; }
-#studio-sheet-preview { min-width: 0; position: sticky; top: .7rem; }
+#studio-sheet-preview { min-width: 0; position: sticky; top: calc(var(--ws-bar) + .7rem); }
 #studio-sheet-preview .ws-heading { margin-bottom: .6rem; }
 #studio-preview-state:not(:empty) { padding: .65rem; }
 #studio-sheet-viewport {
     overflow: auto;
-    max-height: calc(100dvh - 9rem);
+    max-height: max(14rem, calc(100dvh - var(--ws-bar) - 12.5rem));
     background: #e5e6e5;
     border: 1px solid var(--ws-rule);
     position: relative;
@@ -111,7 +166,17 @@
 #studio-sheet-viewport .ws-stage { position: absolute; top: 0; left: 0; visibility: hidden; }
 #studio-sheet-viewport .ws-paper { position: relative; overflow: hidden; margin: auto; }
 #studio-sheet-viewport iframe { display: block; width: 816px; height: 1056px; max-width: none; border: 0; transform-origin: 0 0; }
-#studio-worksheet .ws-pages { justify-content: center; margin-top: .6rem; font-size: .9rem; }
+#studio-worksheet .ws-pages { justify-content: space-between; margin-bottom: .6rem; font-size: .9rem; gap: .4rem; }
+#studio-worksheet :is(#studio-page-position, #studio-zoom-sheet) {
+    width: auto; max-width: 100%; margin: 0; min-height: 2.75rem;
+    font: inherit; font-weight: 600; padding-inline: .4rem;
+    border: 1px solid var(--ws-rule); border-radius: var(--stem-radius, 6px);
+    background: var(--ws-paper); color: inherit;
+}
+#studio-sheet-viewport[aria-busy=true] .ws-paper { opacity: .55; }
+#studio-worksheet #studio-edit-on-page { margin-top: .6rem; gap: .4rem; font-size: .9rem; }
+#studio-edit-on-page button { min-width: 2.75rem; }
+#studio-edit-on-page [aria-current=true] { background: var(--ws-tint); border-color: var(--ws-action); color: var(--ws-action); }
 /* The editor can contain an expanded teacher key. A browser print shortcut
    here must not produce an accidental handout of the private workspace. */
 @media print {
@@ -125,9 +190,33 @@
     }
 }
 @media (max-width: 810px) {
-    #studio-worksheet .ws-desk { grid-template-columns: minmax(0, 1fr); }
-    #studio-sheet-preview { position: static; grid-row: 1; }
-    #studio-sheet-viewport { max-height: 70dvh; }
+    #studio-worksheet .ws-desk { position: relative; grid-template-columns: minmax(0, 1fr); }
+    #studio-sheet-bar { display: grid; grid-template-columns: 1fr auto auto; gap: .4rem; }
+    #studio-sheet-bar .ws-switch { display: flex; grid-column: 1 / 3; }
+    #studio-sheet-bar .ws-switch button { flex: 1; border-radius: 0; }
+    #studio-sheet-bar .ws-switch button:first-child { border-radius: .4rem 0 0 .4rem; }
+    #studio-sheet-bar .ws-switch button:last-child { border-radius: 0 .4rem .4rem 0; }
+    #studio-sheet-bar .ws-switch [aria-pressed=true] { background: var(--ws-tint); border-color: var(--ws-action); color: var(--ws-action); box-shadow: inset 0 -3px var(--ws-action); }
+    #studio-sheet-bar #studio-sheet-status { margin: 0; }
+    #studio-sheet-bar button { padding-inline: .45rem; font-size: .89rem; }
+    #studio-sheet-bar .ws-history { justify-self: end; }
+    #studio-sheet-preview { position: static; }
+    #studio-desk[data-view=preview] #studio-sheet-editor { display: none; }
+    /* Paginate at full paper size even while the editor is showing. */
+    #studio-desk[data-view=edit] #studio-sheet-preview {
+        position: absolute; inset: 0 0 auto; height: 0; visibility: hidden; overflow: hidden;
+    }
     #studio-worksheet .ws-source label:first-child { min-width: 0; flex: 1 1 10rem; }
-    #studio-worksheet .ws-pages { gap: .45rem; }
+    #studio-worksheet .ws-pages button { padding-inline: .55rem; }
+}
+@media (max-width: 380px) {
+    #studio-sheet-bar { grid-template-columns: minmax(0,1fr) auto; }
+    #studio-sheet-bar .ws-switch { grid-column: 1; }
+    #studio-sheet-bar #studio-sheet-status { grid-column: 1 / -1; }
+    #studio-sheet-bar #studio-sheet-status:empty { display: none; }
+    #studio-worksheet .ws-item-head { gap: .25rem; }
+}
+@media (max-height: 530px) {
+    #studio-sheet-bar, #studio-sheet-preview { position: static; }
+    #studio-worksheet { --ws-bar: 0px !important; }
 }

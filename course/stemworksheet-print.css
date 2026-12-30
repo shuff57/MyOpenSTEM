@@ -61,7 +61,7 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-page .katex-display { margin: 6pt 0; }
 .sheet-space { height: .32in; }
 .sheet-space.lines { border-bottom: .55pt solid #87939b; }
-.sheet-space.grid { display: flex; height: .25in; border-bottom: .45pt solid #9ca8b0; }
+.sheet-space.grid { display: flex; width: 6.25in; max-width: 100%; height: .25in; border-bottom: .45pt solid #9ca8b0; }
 .sheet-space.grid:first-child { border-top: .45pt solid #9ca8b0; }
 .sheet-space.grid span { width: .25in; border-left: .45pt solid #9ca8b0; }
 .sheet-space.grid span:last-child { border-right: .45pt solid #9ca8b0; }

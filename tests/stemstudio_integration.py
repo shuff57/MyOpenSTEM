@@ -79,13 +79,15 @@ def enter(page, origin):
     for asset in ('stemstudio.js', 'stemstudio-builder.js', 'stemstudio-session.js', 'stemstudio-recovery.js',
                   'stemstudio-navigation.js', 'stemstudio-figure-controls.js', 'stemstudio-figure-preview.js',
                   'stemworksheet.js', 'stemworksheet-media.js', 'stemworksheet-pages.js', 'stemworksheet-figures.js',
-                  'stemworksheet-parts.js',
+                  'stemworksheet-parts.js', 'stemworksheet-navigation.js',
                   'stemstudio.css', 'stemstudio-draft.css', 'stemworksheet.css'):
         assert asset in loaded, asset
 
 
 def worksheet(page, source):
     page.locator('[data-tab=worksheet]').click()
+    if not page.locator('#studio-sheet-start').evaluate('el => el.open'):
+        page.locator('#studio-sheet-start summary').click()
     page.locator('#studio-sheet-source').select_option(source)
     page.locator('#studio-version-count').select_option('2')
     project = request(page, 'worksheetSource', page.locator('#studio-load-sheet').click)['worksheet']
@@ -527,6 +529,140 @@ def check_picture_key(page, out):
     assert item['choiceSets'] == [['ABC']] and item['html'].count('<img') == 2
 
 
+def navigation_sheet():
+    def form(i, letter):
+        return {'title': 'PRIVATE TITLE', 'points': 1, 'html': f'<p>Prompt {letter}{i}</p>',
+                'key': 'PRIVATE KEY', 'pictureKeyReview': i == 5 and letter == 'B'}
+
+    rows = [dict(form(i, 'A'), id=f'{i:016x}', versions=[form(i, 'B')], lines=2,
+                 pageBreak=i in (4, 7, 10), space='grid' if i == 5 else 'lines')
+            for i in range(1, 13)]
+    return {'title': 'Navigation check', 'questions': rows, 'versionCount': 2}
+
+
+def check_navigation(page):
+    p = page.locator
+    rows = p('#studio-sheet-items > li')
+    frame = page.frame_locator('#studio-sheet-viewport .ws-paper iframe')
+    paper = frame.locator('.sheet-page:visible')
+    position = p('#studio-page-position')
+
+    def ready():
+        expect(p('#studio-preview-state')).to_have_text('')
+        expect(p('#studio-sheet-viewport .ws-paper')).to_have_count(1)
+
+    def fit():
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+    ready()
+    expect(rows).to_have_count(12)
+    expect(position.locator('option')).to_have_count(4)
+    ninth = rows.nth(8)
+    ninth.locator('.ws-item-name').press('Enter')
+    expect(position).to_have_value('2')
+    expect(paper.locator('[data-current]')).to_contain_text('Prompt A9')
+    zoom = p('#studio-zoom-sheet')
+    viewport = p('#studio-sheet-viewport')
+    zoom.select_option('width')
+    assert viewport.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    zoom.select_option('actual')
+    assert viewport.evaluate('el => el.scrollWidth >= 816')
+    viewport.evaluate('el => el.scrollTo(100, 190)')
+    ninth.get_by_label('Lines', exact=True).fill('3')
+    ready()
+    assert viewport.evaluate('el => [el.scrollLeft, el.scrollTop]') == [100, 190]
+    zoom.select_option('page')
+    ninth.get_by_label('Start on a new page').check()
+    ready()
+    expect(position).to_have_value('3')
+    expect(ninth.locator('.ws-location')).to_contain_text('Page 4')
+    rows.first.get_by_role('checkbox').first.uncheck()
+    ready()
+    expect(rows.first.locator('.ws-number')).to_have_text('Not printed')
+    expect(ninth.locator('.ws-number')).to_have_text('Question 8')
+    expect(paper.locator('[data-current] .sheet-number')).to_have_text('8.')
+    position.select_option('1')
+    grid = paper.locator('.sheet-space.grid').first
+    assert grid.evaluate('row => Math.abs(row.getBoundingClientRect().right - row.lastChild.getBoundingClientRect().right) < 1')
+    p('#studio-edit-on-page').get_by_role('button', name='Edit question 4', exact=True).click()
+    fifth = rows.nth(4)
+    expect(fifth.locator('.ws-item-name')).to_be_focused()
+    expect(fifth.locator('.ws-item-name')).to_contain_text('Prompt A5')
+
+    for width, height in [(768, 1024), (390, 844), (320, 680)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        fit()
+        expect(p('#studio-sheet-preview')).to_be_hidden()
+        heading = fifth.get_by_label('Printed heading')
+        heading.evaluate('el => el.scrollIntoView({block:"center"})')
+        heading.fill(f'Heading {width}')
+        ready()
+        top = heading.bounding_box()['y']
+        p('#studio-show-preview').click()
+        expect(p('#studio-sheet-editor')).to_be_hidden()
+        expect(paper.locator('[data-current]')).to_contain_text(f'Heading {width}')
+        assert 'PRIVATE' not in frame.locator('body').inner_text()
+        assert p('#studio-sheet-viewport').evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1')
+        fit()
+        p('#studio-show-editor').click()
+        expect(heading).to_be_focused()
+        assert abs(heading.bounding_box()['y'] - top) < 3
+        expect(heading).to_have_value(f'Heading {width}')
+
+    p('#studio-undo').click()
+    expect(fifth.get_by_label('Printed heading')).to_have_value('Heading 390')
+    p('#studio-redo').click()
+    expect(fifth.get_by_label('Printed heading')).to_have_value('Heading 320')
+    fifth.locator('.ws-see').click()
+    expect(position).to_have_value('1')
+    p('#studio-next-page').click()
+    expect(position).to_have_value('2')
+    p('#studio-edit-on-page button').first.click()
+    expect(rows.nth(6).locator('.ws-item-name')).to_be_focused()
+    rows.nth(6).locator('.ws-move').last.press('Enter')
+    expect(rows.nth(7).locator('.ws-move').last).to_be_focused()
+    rows.nth(7).get_by_role('button', name='Duplicate').click()
+    expect(ninth.locator('.ws-item-name')).to_be_focused()
+    ninth.locator('.ws-item-name').press('Enter')
+    ninth.get_by_role('button', name='Remove', exact=True).click()
+    expect(ninth.locator('.ws-item-name')).to_be_focused()
+    expect(rows).to_have_count(12)
+    # Undo removal, then make a different edit. Redo cannot replay an
+    # earlier deletion against the new order.
+    p('#studio-undo').click()
+    expect(rows).to_have_count(13)
+    ninth.locator('.ws-move').last.press('Enter')
+    expect(p('#studio-redo')).to_be_disabled()
+    p('#studio-sheet-title').fill('')
+    expect(p('#studio-sheet-pages')).to_be_hidden()
+    expect(p('#studio-edit-on-page')).to_be_hidden()
+    expect(p('#studio-sheet-viewport iframe')).to_have_count(0)
+    expect(p('#studio-print')).to_be_disabled()
+    p('#studio-undo').click()
+    ready()
+    p('#studio-sheet-version').select_option('1')
+    ready()
+    expect(fifth.locator('.ws-key-flag')).to_be_visible()
+    p('#studio-sheet-files').click()
+    p('#studio-sheet-private summary').click()
+    expect(p('#studio-vershion')).to_contain_text('· B')
+    p('#studio-review-key').click()
+    expect(fifth.get_by_label('Answer for this version')).to_be_focused()
+    p('#studio-show-preview').click()
+    expect(paper.locator('[data-current]')).to_contain_text('Prompt B5')
+    assert 'PRIVATE' not in frame.locator('body').inner_text()
+    p('#studio-sheet-version').select_option('0')
+    ready()
+    expect(p('#studio-sheet-editor')).to_be_hidden()
+    expect(p('#studio-review-key')).to_be_hidden()
+    expect(paper).to_contain_text('Prompt A2')
+    expect(paper).not_to_contain_text('Prompt B')
+    page.set_viewport_size({'width': 1280, 'height': 850})
+    expect(p('#studio-sheet-editor')).to_be_visible()
+    expect(p('#studio-sheet-preview')).to_be_visible()
+    fit()
+
+
 def exercise(page, origin, out):
     enter(page, origin)
     worksheet(page, 'assessment')
@@ -537,7 +673,7 @@ def exercise(page, origin, out):
     assert project['questions'][1]['html'] != project['questions'][1]['versions'][0]['html']
     rows = page.locator('#studio-sheet-items > li')
     rows.last.get_by_role('checkbox').first.uncheck()
-    rows.nth(1).get_by_role('button', name='Move question 2 up').press('Enter')
+    rows.nth(1).get_by_role('button', name='Move item 2 up').press('Enter')
     rows.first.locator('.ws-item-name').press('Enter')
     rows.first.get_by_label('Lines', exact=True).fill('4')
     page.locator('#studio-sheet-directions').fill('Show your work.')
@@ -546,6 +682,8 @@ def exercise(page, origin, out):
     assert loaded['worksheet'] == saved
     page.locator('[data-tab=worksheet]').press('Enter')
     expect(page.locator('#studio-sheet-count')).to_contain_text('2 of 3')
+    page.locator('#studio-sheet-files').click()
+    expect(page.locator('#studio-sheet-exports')).to_be_visible()
     expect(page.locator('#studio-print')).to_be_enabled()
     print_view(page, out, False, changed, description)
     download(page, 'docx', out / 'student.docx')
@@ -603,6 +741,13 @@ def exercise(page, origin, out):
     other = page.context.new_page()
     unchanged = request(other, 'load', lambda: other.goto(page.url))
     assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))
+    other.locator('[data-tab=worksheet]').click()
+    other.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    document = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': navigation_sheet()}
+    request(other, 'openWorksheet', lambda: other.locator('#studio-import').set_input_files({
+        'name': 'navigation.json', 'mimeType': 'application/json', 'buffer': json.dumps(document).encode()}))
+    check_navigation(other)
+    print('Question links, page changes, compact editing, keyboard moves, undo, redo and private key review passed')
     other.close()
     print('Worksheet-only preview, cancel, apply, description, undo and saved version isolation passed')
 
