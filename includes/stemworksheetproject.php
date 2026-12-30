@@ -4,11 +4,20 @@
 // teacher key, so a reopened file does not depend on a live question bank.
 function stemWorksheetDiagram($diagram): ?array {
     if (!is_array($diagram)) return null;
+    $source = $diagram['source'] ?? $diagram['id'] ?? null;
+    // A flattened worksheet image has no generator or movable covers.
+    // Its generated description can list up to 100 numbered positions.
+    if ($source === null && isset($diagram['answerSpaces'])) {
+        $count = $diagram['answerSpaces'];
+        if (!is_int($count) || $count < 1 || $count > 100) {
+            throw new InvalidArgumentException(_('Check the number of answer spaces on the worksheet picture.'));
+        }
+        return ['alt' => stemStudioText($diagram['alt'] ?? '', 5000, true), 'answerSpaces' => $count];
+    }
     // Studio asks for this text explicitly in the student description field.
     // Keep it separate from arbitrary image metadata and generator settings.
     $alt = stemStudioText($diagram['alt'] ?? '', 500);
     $description = $alt === '' ? [] : ['alt' => $alt];
-    $source = $diagram['source'] ?? $diagram['id'] ?? null;
     if ($source === null || (is_string($source) && preg_match('/^studio-[a-f0-9]{64}$/D', $source))) {
         return $description ?: null; // An uploaded image has no generator.
     }
@@ -310,6 +319,17 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
         }
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
+        // Restore the same keyboard fields and print size as a newly
+        // flattened picture. Never trust data attributes in an edited file.
+        if (isset($form['diagram']['answerSpaces']) && !isset($item['masks'])) {
+            $doc = stemWorksheetDom($item['html']);
+            $images = $doc->getElementsByTagName('img');
+            if ($images->length === 1 && str_starts_with($images[0]->getAttribute('src'), '#stem-worksheet-figure-')) {
+                $images[0]->setAttribute('class', 'worksheet-pinned');
+                $images[0]->setAttribute('data-answer-spaces', (string)$form['diagram']['answerSpaces']);
+                $item['html'] = stemWorksheetBody($doc);
+            }
+        }
         if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);
         if ($output === 'vershion') {
             if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];

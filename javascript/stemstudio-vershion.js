@@ -1,5 +1,6 @@
-import {addChoiceHints, numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=6';
-import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=8';
+import {addChoiceHints, choiceInstruction, numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
+import {formatPrompt} from './stemworksheet-pages.js?v=7';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=9';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
@@ -127,6 +128,7 @@ function answerRecord(fragment, key, id, write, notes, where, {part = false, set
         }
     }
     if (!structured && groups.length) {
+        addChoiceHints(fragment, 'written');
         notes.add(where + ' has a choice or matching key that could not be paired. The list stays printable as a written response. Check the suggested answer in verSHion.');
     }
     const stem = write(fragment);
@@ -197,7 +199,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
         if (item.wholeScoreParts) {
             // A multipart record could assign independent credit. Keep every
             // prompt and blank together, even if just one part has choices.
-            addChoiceHints(body, 'written');
+            formatPrompt(body, item, 'written');
             question = {id: item.id, type: 'short-answer', stem: write(body), worksheetWholeScoreParts: item.wholeScoreParts,
                 suggestedAnswer: answerDocument(item.key || 'Teacher review', where + ' answer')};
             const instruction = 'Manual grading required. Use the original scoring rule for one overall score.';
@@ -254,6 +256,13 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             notes.add('Older verSHion releases omit matching directions and put the choices in answer order. Print from Studio unless your verSHion build supports MyOpenSTEM worksheet layout.');
         }
         checkTransfer(question, index);
+        // Desktop prints both controls as lettered lists. Check the original
+        // blocks for ambiguous table rows before inserting this removable cue.
+        for (const record of question.parts || [question]) {
+            if (record.type !== 'multiple-choice') continue;
+            record.stem.content.push({type: 'paragraph', worksheetChoiceHint: true,
+                content: [text(choiceInstruction(record.allowMultiple), ['italic'])]});
+        }
         return {...question, points: item.points};
     });
     if (sheet.questions.some(item => item.lines || item.pageBreak)) {

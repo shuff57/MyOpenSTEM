@@ -149,6 +149,10 @@ function imageNode(node, media, figures) {
     media.set(id, {id, filename: hash + '.' + extension, mimeType: image.mimeType, data: image.data});
     const asset = {type: 'block-image', asset: id, alt: node.alt};
     if (/^worksheet-(?:grid|plane|wave|heating|punnett)$/.test(node.className)) asset.worksheetKind = node.className;
+    // Store the public field separately from generic image metadata, on
+    // each occurrence. resolveMedia has already covered any hidden labels.
+    else if (node.alt && node.alt !== 'Figure') asset.worksheetStudentAlt = node.alt;
+    if (node.classList.contains('worksheet-pinned')) asset.worksheetAnswerSpaces = Number(node.dataset.answerSpaces);
     return asset;
 }
 
@@ -254,9 +258,11 @@ export function parrotWriter(figures, media, notes, where, writtenChoices = fals
                         content.push({type: 'panel', worksheetList: list.listType, start: list.start || 1, content: items});
                         return;
                     }
-                    if (writtenChoices && node.parentElement?.matches('[role="group"], [role="radiogroup"]')) {
+                    if (node.parentElement?.matches('[role="group"], [role="radiogroup"]') &&
+                        (writtenChoices || !node.querySelector('img'))) {
                         // The desktop reader numbers complex lists. Keep each
                         // letter with the blocks referenced by the written key.
+                        // Leave unpaired pictures nested for the transfer check.
                         list.content.forEach((li, i) => {
                             if (li.content[0]?.type !== 'paragraph') li.content.unshift(paragraph([]));
                             li.content[0].content.unshift(text(listLabel((list.start || 1) + i, list.listType)));

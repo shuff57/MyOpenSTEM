@@ -1,5 +1,5 @@
-import {partCount} from './stemworksheet-parts.js?v=6';
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=6';
+import {partCount} from './stemworksheet-parts.js?v=7';
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=7';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -79,7 +79,7 @@ export async function studentWord(sheet, root) {
         if (item.context) add(block, 'div').innerHTML = item.context;
         const prompt = add(block, 'div');
         prompt.innerHTML = item.html;
-        formatPrompt(prompt, item, true);
+        formatPrompt(prompt, item, 'word');
         if (prompt.querySelector('img.worksheet-plane')) {
             // Only the public prompt can suggest the number of entries. A
             // graph's grading data or required object count is private.

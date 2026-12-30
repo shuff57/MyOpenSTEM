@@ -1,5 +1,6 @@
 // Whole-question scoring has response slots but no part awards.
 export const partCount = item => item.wholeScoreParts ?? item.parts?.length ?? 0;
+export const choiceInstruction = multiple => multiple ? 'Circle all that apply.' : 'Circle one.';
 
 // A written response in a teacher package also needs the selection
 // instructions, since its lists no longer have native choice controls.
@@ -11,12 +12,14 @@ export function addChoiceHints(element, format) {
         hint.className = 'sheet-choice-hint';
         const multiple = choices.getAttribute('role') === 'group';
         const instruction = element.ownerDocument.createElement('em');
-        instruction.textContent = multiple ? 'Circle all that apply.' : 'Circle one.';
+        instruction.textContent = choiceInstruction(multiple);
         hint.append(instruction);
         if (format === 'word' && list.matches('ol[type="A" i]')) {
             hint.append(multiple ? '   Or type the letters here. __________________' : '   Or type the letter here. ______');
         } else if (format === 'written') {
-            hint.append('   Answer __________________');
+            // Keep the line in the instruction. An unmarked inline blank
+            // could become a fill-in-the-blank question on re-export.
+            instruction.append('   Answer __________________');
         }
         choices.prepend(hint);
         if (list.children.length >= 4 && !list.querySelector('img, table, br, ul, ol, pre') &&

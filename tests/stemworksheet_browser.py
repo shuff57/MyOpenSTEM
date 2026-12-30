@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 from urllib.parse import urlsplit
+from xml.etree import ElementTree
 import zipfile
 
 from playwright.sync_api import sync_playwright
@@ -256,7 +257,9 @@ def assert_exchange(page):
         assert 'Part 1' not in q[0]['html']
         assert all(token in q[0]['html'] for token in (r'\left\vert{}x\right\vert', r'\Vert{}x\Vert', r'A\vert{}B'))
         assert q[1]['pageBreak'] and q[1]['lines'] == 7 and q[1]['space'] == 'grid'
+        assert q[2]['key'] == 'A: [Figure]\nB: [Figure] BB'
         assert q[3]['key'] == 'b a'
+        assert '__________ L1' in q[3]['html'] and 'a.</span> R1' in q[3]['html']
         assert q[4]['heading'] == '$H$ *X*' and q[4]['key'] == '    K0\n\n    K1 & <K> $X$'
         assert all(token in q[4]['html'] for token in ('US$/kg to CA$/kg', '*Z*', 'type="a"', 'start="2"',
                                                        'type="I"', '    CODE_INDENT'))
@@ -452,6 +455,44 @@ def assert_exchange(page):
     result = exchange(page, project(worksheet({'html': quote.format(retained)}))['vershion'])
     assert 'file' in result and 'divider' in ' '.join(result['notes'])
     assert 'file' in exchange(page, project(worksheet({'html': quote.format('<hr>')}))['vershion'])
+
+
+def assert_choice_instructions(page):
+    # Desktop draws a lettered list for both kinds of choice. In particular
+    # it cannot infer "select all" from the number of correct choices.
+    group = '<div role="group"><ol type="A"><li>AA</li><li>BB</li></ol></div>'
+    single = group.replace('"group"', '"radiogroup"')
+    split = '<div class="question"><strong>Part 1</strong>' + group + '<strong>Part 2</strong>' + single + '</div>'
+    data = project(worksheet(
+        {'html': 'ONE_MARK' + single, 'key': 'A: AA'},
+        {'html': 'ALL_MARK' + group, 'key': 'B: BB', 'choiceSets': [['B']]},
+        {'html': 'ALT_MARK' + group, 'key': 'A: AA\nor\nB: BB', 'choiceSets': [['A', 'B']]},
+        {'html': split, 'key': 'Part 1. A: AA\nB: BB\nPart 2. B: BB', 'parts': [1, 2], 'points': 3},
+        {'html': 'UNPAIRED_MARK' + single.replace('AA', '<p>AA</p><p>CONTINUED</p>'), 'key': PRIVATE},
+    ))
+    one, many = 'Circle one.', 'Circle all that apply.'
+    for _ in range(2):
+        package = exchange(page, data['vershion'])['file']
+        records = package['questionBanks'][0]['record']['bank']['questions']
+        choices = [*records[:3], *records[3]['parts'], records[4]]
+        assert len(choices) == 6
+        for item, hint in zip(choices, [one, many, many, many, one, one]):
+            assert json.dumps(item['stem']).count(hint) == 1
+        assert records[1]['allowMultiple'] and [c['correct'] for c in records[1]['choices']] == [False, True]
+        assert records[2]['type'] == 'short-answer'
+        assert records[4]['type'] == 'short-answer' and PRIVATE in json.dumps(records[4]['suggestedAnswer'])
+        written = json.dumps(records[4]['stem'])
+        assert 'ordered-list' not in written and all(label in written for label in ('A. ', 'CONTINUED', 'B. '))
+        data = project(package)
+        assert data['key']['questions'][2]['key'] == 'A: AA\nor\nB: BB'
+        with word_archive(page, data['docx']) as archive:
+            doc = archive.read('word/document.xml')
+            assert doc.count(one.encode()) == 3 and doc.count(many.encode()) == 3
+            assert b'A: AA' not in doc and b'B: BB' not in doc and PRIVATE.encode() not in doc
+    # Keep edited wording even if an editor leaves the generated tag in place.
+    hint = next(p for p in records[0]['stem']['content'] if p.get('worksheetChoiceHint'))
+    hint['content'][0]['text'] = 'TEACHER_WORDING'
+    assert 'TEACHER_WORDING' in project(package)['print']['questions'][0]['html']
 
 
 def assert_artwork(page):
@@ -730,6 +771,71 @@ def assert_pins(page):
     assert 'position' in project(marked)['error']
 
 
+def assert_picture_reopen(page):
+    # Two references to the same pixels can have different descriptions.
+    # Only the explicitly public field may cross the package boundary.
+    def image(doc):
+        return next(b for b in doc['content'] if b['type'] == 'block-image')
+
+    picture = '<img src="/img/studio/box-plot.png" alt="' + PRIVATE + '">'
+    alt = 'A segment on [2, 4] & a mark at "X".'
+    option_alt = 'An option with a short horizontal line.'
+    pins = ''.join(f'<span class="studio-answer-pin" style="left:{x}%;top:50%">{i} __________</span>'
+                   for i, x in enumerate((46, 79), 1))
+    source = worksheet(
+        {'html': 'ART_MARK' + picture, 'diagram': {'source': 'box-plot', 'params': {}, 'alt': alt}},
+        {'html': 'SECOND_MARK' + picture},
+        {'html': '<div class="studio-diagram">FIELD_MARK<div><img src="/img/quickscience/punnett-square.png">' +
+                 pins + '</div></div>', 'diagram': {'source': 'native-punnett', 'alt': PRIVATE},
+         'parts': [1, 1], 'points': 2, 'key': 'Part 1. K1\nPart 2. K2', 'lines': 2, 'pageBreak': True},
+        {'html': '<div role="radiogroup"><ol type="A"><li>' + picture + '</li><li>BB</li></ol></div>',
+         'key': 'B: BB', 'diagram': {'alt': option_alt}})
+    data = project(source)
+    for _ in range(2):
+        package = exchange(page, data['vershion'])['file']
+        bank = package['questionBanks'][0]['record']
+        assert PRIVATE not in json.dumps(package)
+        assert len(bank['media']) == 2
+        questions = bank['bank']['questions']
+        first, second, diagram = (image(q['stem']) for q in questions[:3])
+        assert image(questions[3]['choices'][0]['content'])['alt'] == option_alt
+        assert first['asset'] == second['asset'] and first['alt'] == alt and second['alt'] == 'Figure'
+        assert '79% across' in diagram['alt'] and 'capital T' not in diagram['alt']
+        data = project(package)
+        assert 'error' not in data, data.get('error')
+        with word_archive(page, data['docx']) as archive:
+            doc = archive.read('word/document.xml')
+            descriptions = [n.get('descr') for n in ElementTree.fromstring(doc).iterfind('.//{*}docPr')]
+            assert descriptions == [alt, 'Figure', diagram['alt'], option_alt]
+            assert doc.count(b'For keyboard entry') == 1 and b'1. __________' in doc and b'2. __________' in doc
+            assert doc.count(b'<w:pageBreakBefore') == 1 and doc.count(b'<w:pBdr>') == 2
+            assert PRIVATE.encode() not in doc and b'K1' not in doc
+        result = page.evaluate("""async sheet => {
+            const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+            const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+            await renderPages(document, [await resolveMedia(sheet)], location.origin);
+            return {alt:[...document.images].map(img=>img.alt), text:document.body.innerText};
+        }""", data['print'])
+        assert result['alt'] == descriptions and '2 spaces · 1 pt each' in result['text']
+        assert result['text'].count('On paper, write in the numbered spaces.') == 1
+    # Ordinary file metadata can contain answers. It is never the public
+    # worksheet description, including in older exports from MyOpenSTEM.
+    first['alt'] = PRIVATE
+    safe = json.dumps(project(package)['print'])
+    assert PRIVATE not in safe and '[2, 4]' in safe
+    first.pop('worksheetStudentAlt')
+    assert PRIVATE not in json.dumps(project(package)['print'])
+    generator = bank.pop('generator')
+    assert option_alt not in json.dumps(project(package)['print'])
+    bank['generator'] = generator
+    for invalid in (0, '2', 101):
+        diagram['worksheetAnswerSpaces'] = invalid
+        assert 'answer spaces' in project(package)['error']
+    diagram['worksheetAnswerSpaces'] = 2
+    del bank['media'][0]
+    assert 'missing' in project(package)['error']
+
+
 def word_archive(page, sheet):
     word = page.evaluate("""async sheet => {
         const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
@@ -775,6 +881,9 @@ def assert_scoring(page):
     assert labels(decimal_file['questionBanks'][0]['record']['bank']['questions'][0]) == [
         '(0.125 points)', '(1 point)', '(8.875 points)']
     assert project(decimal_file)['print']['questions'][0]['parts'] == [0.125, 1, 8.875]
+    point_label = decimal_file['questionBanks'][0]['record']['bank']['questions'][0]['parts'][0]['stem']['content'][0]
+    point_label['content'].append({'type': 'text', 'text': 'REVISED_PROMPT'})
+    assert 'REVISED_PROMPT' in project(decimal_file)['print']['questions'][0]['html']
     assert any('rounded' in note for note in package['notes'])
     reopened = project(json.loads(json.dumps(package['file'], sort_keys=True)))
     again = exchange(page, reopened['vershion'])
@@ -810,6 +919,14 @@ def assert_scoring(page):
                 assert re.findall(r'FIRST|SECOND|THIRD', printed.decode()) == ['FIRST', 'SECOND', 'THIRD'] * 5
                 assert re.findall(rb'ALPHA|BETA|GAMMA', printed) == [b'ALPHA', b'BETA', b'GAMMA']
                 assert b'Circle all that apply' in printed and b'any 2 of 3' in printed
+                # Reopening used to run several prompts together, or put
+                # the heading, prompt and blank on three different lines.
+                # Keep each short response together regardless of page count.
+                for i in (0, 3, 4, 5):
+                    lines = page.locator('.sheet-prompt').nth(i).inner_text().splitlines()
+                    for n in (1, 2, 3):
+                        row, = [line for line in lines if f'Part {n}' in line]
+                        assert row.count('__________') == 1 and row.count('Part ') == 1
         with word_archive(page, data['docx']) as archive:
             assert all(not private.search(archive.read(path)) for path in archive.namelist())
             doc = archive.read('word/document.xml')
@@ -948,6 +1065,16 @@ def assert_pagination(page):
     answers = page.locator('.sheet-answer').all_text_contents()
     assert re.findall(r'K\d{3}', ''.join(answers)) == [f'K{i:03}' for i in range(106)]
     assert page.locator('.sheet-page:not(.key)').count() == 0
+    # A long reopened part ending with a blank must still split between words.
+    long_part = project(worksheet({'html': '<div class="question"><strong>Part 1</strong><p>' + prose +
+        ' __________</p><span class="afterquestion"></span><strong>Part 2</strong><p>LAST __________</p>'
+        '<span class="afterquestion"></span></div>', 'parts': [1, 1], 'points': 2}))
+    page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        await renderPages(document, [sheet], location.origin);
+    }""", long_part['print'])
+    text = page.locator('body').inner_text()
+    assert re.findall(r'W\d{3}', text) == prose.split() and text.count('LAST') == 1
     unsafe = project(worksheet({'html': '<table><tr><td>' + 'X<br>' * 90 + '</td></tr></table>'}))
     message = page.evaluate("""async sheet => {
         const {renderPages} = await import('/javascript/stemworksheet-pages.js');
@@ -974,10 +1101,14 @@ def main():
         page.goto(URL)
         assert_exchange(page)
         print('Passed JS → PHP → JS verSHion round trips and explicit unsupported cases')
+        assert_choice_instructions(page)
+        print('Passed single, select-all and written choice instructions through re-export')
         assert_artwork(page)
         print('Passed detached figure edits and version, choice and direction label safeguards')
         assert_pins(page)
         print('Passed embedded answer positions, original image exclusion and overlap checks')
+        assert_picture_reopen(page)
+        print('Passed student descriptions and numbered Word fields through package reopen and re-export')
         assert_scoring(page)
         print('Passed native scoring, work space, part labels and package reopen checks')
         assert_documents(page)
