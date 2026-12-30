@@ -1664,7 +1664,9 @@ def assert_teacher_word(page):
             '\\begin{gathered}x+1\\\\=3\\end{gathered}', '\\begin{gathered}x+1\\\\ =3\\end{gathered}',
             '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '{>}{5}', '{x}{<}', '\\frac{x}{>}{5}',
             '\\frac{}{x}{y}{<}{5}', '\\sqrt{}{x}{<}{5}', '\\hat{>}{3}', '\\overset{x}{<}{5}',
-            '\\sin{<}{5}', '\\binom{x}{<}{5}', '\\frac{x}{<}', '{a}^{{b}{>}}{5}', '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
+            '\\sin{<}{5}', '\\binom{x}{<}{5}', '\\frac{x}{<}', '{a}^{{b}{>}}{5}',
+            '\\left.{x}{<}\\right.{5}', '{x}\\left.{<}{5}\\right.',
+            '\\left.x<\\right.5', 'x\\left.<5\\right.', '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }

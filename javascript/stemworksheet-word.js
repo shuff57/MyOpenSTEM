@@ -296,7 +296,8 @@ function unsupportedKeyMath(tex) {
         (all, phrase) => phrase.trim().length > 1 ? ' T ' : all)
         .replace(/\\\\\*?\s*(?:\[[^\]]*\])?/g, '&')
         .replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
-        .replace(/\\(?:left|right)\./g, '')
+        // An invisible delimiter is still a group boundary in Word.
+        .replace(/\\left\./g, '(').replace(/\\right\./g, ')')
         .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
         .replace(/\\[,;:! ]|\\hspace\*?\{[^{}]*\}|[\s~]+/g, '')
         .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
