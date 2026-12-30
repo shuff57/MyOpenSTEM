@@ -845,7 +845,7 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
     if ($row['date_by_lti'] == 0 && $row['enddate'] > 0) {
         // the app may have picked this date, so changing it is one press away
         $due = ($row['enddate'] < 2000000000 ? sprintf(_('Due %s.'), stemDate($row['enddate'])) : _('No due date.'))
-            . ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
+            . ' <a class="stem-change-due" href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
     }
     // The assignment is published even if nobody has joined the class yet.
     $said = $noStudents ? [sprintf(_('%s is ready and assigned to this class.'), $name), $due,
@@ -876,7 +876,7 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
 function stemSetupSaid($done)
 {
     $names = stemSetupNames();
-    $finished = [_('Students added'), _('Assignment made'), _('Assigned to the class')];
+    $finished = stemSetupNames(true);
     $next = array_search(false, $done, true);
     $out = '<ol class="stem-steps stem-steps-line" aria-label="' . _('Setting up this class') . '">';
     // A teacher may have made and assigned work before inviting anyone.
@@ -888,8 +888,11 @@ function stemSetupSaid($done)
     return $out . '</ol>';
 }
 
-function stemSetupNames()
+function stemSetupNames($done = false)
 {
+    if ($done) {
+        return [_('Students added'), _('Assignment made'), _('Assigned to the class')];
+    }
     return [_('Add students'), _('Make an assignment'), _('Assign to the class')];
 }
 
@@ -904,12 +907,13 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
     $stm->execute([$cid]);
     [$made, $shown, $draft] = $stm->fetch(PDO::FETCH_NUM);
     [$add, $make, $assign] = stemSetupNames();
+    [$added, $created, $assigned] = stemSetupNames(true);
     $steps = [
-        ['name' => $students > 0 ? $add : _('Class list'), 'done' => $students > 0,
-            'url' => 'addstudents.php?cid=' . (int) $cid, 'button' => _('Add students'), 'how' => ''],
-        ['name' => $make, 'done' => $made > 0,
+        ['name' => $students > 0 ? $added : _('Class list'), 'done' => $students > 0,
+            'url' => 'addstudents.php?cid=' . (int) $cid, 'button' => $add, 'how' => ''],
+        ['name' => $made > 0 ? $created : $make, 'done' => $made > 0,
             'url' => $newAssignmentUrl, 'button' => _('New assignment'), 'how' => ''],
-        ['name' => $assign, 'done' => $shown > 0,
+        ['name' => $shown > 0 ? $assigned : $assign, 'done' => $shown > 0,
             'url' => $draft > 0 ? 'addquestions2.php?cid=' . (int) $cid . '&aid=' . (int) $draft : '',
             'button' => _('Finish and assign'), 'how' => _('After step 2')],
     ];

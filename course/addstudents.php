@@ -67,7 +67,9 @@ if ($result !== null) {
     echo stemNotAddedHtml($result);
 }
 
-echo stemNamesForm($cid, $typed, '<a class="stem-cancel" href="listusers.php?cid=' . $cid . '">' . _('Cancel') . '</a>');
+// When everybody was already here, the list is just a starting point in case two students share a name.
+$alreadyHere = !empty($result['here']) && empty($result['failed']);
+echo stemNamesForm($cid, $typed, '<a class="stem-cancel" href="listusers.php?cid=' . $cid . '">' . _('Cancel') . '</a>', $alreadyHere);
 
 // folded until it is wanted; the link to join with is first and here in full, the other ways have pages of their own
 echo '<details class="stem-other-ways"><summary><h2>' . _('Other ways to add students') . '</h2></summary>'

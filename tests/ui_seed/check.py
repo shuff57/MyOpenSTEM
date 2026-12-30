@@ -2673,6 +2673,8 @@ def check_add_students(browser):
         page.locator(".stem-workspace-bar").get_by_role("link", name="Assignments", exact=True).click()
         page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
+        assert page.locator(".stem-card-help > summary").is_visible()
+        assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
@@ -2688,6 +2690,14 @@ def check_add_students(browser):
         page.get_by_label("Type or paste").fill("Ana Lopez")
         page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.get_by_text("Already in this class").wait_for()
+        names = page.get_by_label("Type or paste")
+        names.fill("Ana C Lopez")
+        page.get_by_role("link", name="Cancel", exact=True).click()
+        page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+        assert names.input_value() == "Ana C Lopez"
+        names.fill("Ana Lopez")
+        page.get_by_role("link", name="Cancel", exact=True).click()
+        page.wait_for_url("**/course/listusers.php?cid=2")  # everybody already here, no warning
         go(page, "/course/listusers.php?cid=2")
         assert page.locator("#myTable tbody tr").count() == 2
         # names from a file only fill the box: the teacher reads them before anybody is added
@@ -2996,6 +3006,9 @@ def check_create_assignment(browser):
             assert done.get_by_role("link", name="Add students").is_visible(), said
             assert overflow(page) <= 0, size
             assert "assigned to this class" in said and "No students yet" in said, said
+            change = done.get_by_role("link", name="Change due date")
+            assert change.evaluate("a => a.getClientRects().length === 1")
+            assert change.bounding_box()["height"] >= (44 if size == "phone" else 32)
             assert done.locator("li:last-child[aria-current=step] strong").inner_text() == "Add students"
             done.get_by_role("link", name="Class join link").click()
             page.locator("details[open] #join .stem-join-link").wait_for()

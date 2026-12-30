@@ -114,7 +114,10 @@
     box.form.addEventListener('submit', function () { sending = true; });
     window.addEventListener('pageshow', function () { sending = false; });
     stemSaveBar.guard({
-        dirty: function () { return !sending && box.value.trim() !== ''; },
+        dirty: function () {
+            return !sending && box.value.trim() !== '' &&
+                !(box.form.hasAttribute('data-already-here') && box.value === box.defaultValue);
+        },
         words: function () {
             return {title: _('Leave without adding these students?'), body: _('The names in the box will be lost.'),
                 stay: _('Stay on this page'), leave: _('Leave without adding')};

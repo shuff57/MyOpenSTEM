@@ -155,9 +155,9 @@ function stemCreateStudents($cid, $people)
  * one card for each student, so nobody sees another's password. javascript/stem-signins.js does the buttons.
  * @param array $students list of ['first'=>, 'last'=>, 'username'=>, 'password'=>]
  * @param array  $next  [href, words] for the way on, the main button once the passwords are kept
- * @param string $setup HTML after it: how far the class is
- * @param string $more  a sentence for the end of the page
- * @param string $note  HTML under the buttons: who was not added
+ * @param string $setup HTML after the cards: how far the class is
+ * @param string $more  help for correcting a student's name
+ * @param string $note  HTML above the buttons: who was not added
  */
 function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', $note = '')
 {
@@ -191,7 +191,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
         . (count($students) > 5 ? '</div>' : '')
         . '<p class="stem-quiet">' . _('Students set a new password at first sign-in.') . '</p>'
-        . '<details class="stem-card-help"><summary>' . _('Lost a card?') . '</summary><p>'
+        . '<details class="stem-card-help"><summary>' . ($more === '' ? _('Lost a card?') : _('Lost a card or need to fix a name?')) . '</summary><p>'
         . _('On Students, select the student and choose New sign-in cards. On a phone, start with Select students in the page menu (⋯).')
         . ($more === '' ? '' : ' ' . $more) . '</p></details>'
         . $setup . '<a class="abutton stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a>'
@@ -204,7 +204,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
  * The box a teacher types or pastes names into, on course/addstudents.php and on the Students page of an empty class.
  * @param string $cancel HTML that stands beside the button
  */
-function stemNamesForm($cid, $typed = '', $cancel = '')
+function stemNamesForm($cid, $typed = '', $cancel = '', $alreadyHere = false)
 {
     global $staticroot;
     // the session cookie is sent with cross-site requests, so this form carries its own token
@@ -212,7 +212,7 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
         $_SESSION['stemaddtoken'] = bin2hex(random_bytes(16));
     }
     $add = _('Add students');
-    return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students">'
+    return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students"' . ($alreadyHere ? ' data-already-here' : '') . '>'
         . '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">'
         . '<label for="names">' . _('Type or paste your students’ names') . '</label>'
         . '<p id="nameshelp">' . _('One student per line, with first and last names.') . '</p>'
@@ -238,7 +238,7 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
         . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div>'
         . '<p class="stem-add-next">' . _('Next, print or copy their sign-in cards.') . '</p></form>'
         . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122910"></script>'
-        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=6"></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=7"></script>';
 }
 
 /** What to know about the names that were not added */
