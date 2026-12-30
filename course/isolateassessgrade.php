@@ -362,9 +362,10 @@
 	}
 
 	//names by how far they've got, above the score table
-	$stemNeedsGrading = $stemStarted = [];
+	$stemNeedsGrading = $stemStarted = $stemNoDate = [];
+	require_once '../includes/stemprogress.php';
+	$stemLimited = isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
 	if ($aver > 1) {
-		require_once "../includes/stemprogress.php";
 		$roster = $names = [];
 		foreach ($lines as $line) {
 			if ($line['locked'] > 0) { continue; }
@@ -384,6 +385,12 @@
 		}
 		foreach ($lines as $line) {
 			$stemWhen[$line['userid']] = (int) $line['lastchange'];
+			if (!$stemLimited && $line['thisenddate'] < $now && in_array($line['userid'], $groups['none'])) {
+				$stemNoDate[$line['userid']] = $detail[$line['userid']] = _('Missing');
+			}
+			if (!$line['lastchange'] && $line['score'] > 0 && in_array($line['userid'], $groups['finished'])) {
+				$stemNoDate[$line['userid']] = _('Score entered');
+			}
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
 				$stemScores[$line['userid']] = 100 * $line['score'] / $totalpossible;
 				$detail[$line['userid']] = stemScore($line['score'], $totalpossible, $stemMarks);
@@ -403,7 +410,7 @@
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
-			. _('All scores') . '</summary>';
+			. ($isteacher || ($istutor && ($tutoredit&1) == 1) ? _('Scores and grading options') : _('All scores')) . '</summary>';
 	}
 
 	if ($hasUA > 0) {
@@ -459,8 +466,6 @@
 		$assessGbUrl = "../assess2/gbviewassess.php?";
 	}
 
-	require_once '../includes/stemprogress.php';
-	$stemLimited = isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
 	$lc = 1;
 	$n = 0;
 	$ntime = 0;
@@ -646,7 +651,10 @@
 				echo '<td>&nbsp;</td>';
 			}
 			if ($line['lastchange']==0) {
-				if ($line['starttime']==0) {
+				// A record can exist even when nothing was submitted online. Match the progress list above.
+				if (isset($stemNoDate[$line['userid']])) {
+					echo '<td>', $stemNoDate[$line['userid']], '</td>';
+				} else if ($line['starttime']==0) {
 					echo '<td>', _('Never started'), '</td>';
 				} else {
 					echo '<td>', _('Never turned in'), '</td>';

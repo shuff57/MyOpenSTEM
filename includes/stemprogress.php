@@ -215,19 +215,61 @@ function stemTroubleList($missed, $viewUrl)
     if (!$missed) {
         return '';
     }
-    $rows = array_map(function ($q) use ($viewUrl) {
-        return '<li><a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
-            . Sanitize::encodeStringForDisplay($q['name']) . '</a> <span>'
-            . Sanitize::encodeStringForDisplay($q['assignment']) . ' · ' . sprintf(_('question %d'), $q['n'])
-            . (($q['answer'] ?? '') === '' ? '' : ' · ' . sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>')) . '</span></li>';
-    }, $missed);
-    $shown = count($rows) > 6 ? 5 : 6; // a fold for one row would take the room of that row
-    $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2><ul>'
-        . implode('', array_slice($rows, 0, $shown)) . '</ul>';
-    if (count($rows) > $shown) {
-        $out .= '<details><summary>' . sprintf(_('%d more questions'), count($rows) - $shown) . '</summary><ul>' . implode('', array_slice($rows, $shown)) . '</ul></details>';
+    // Keep the five lowest scores in sight even when one assignment also has less urgent work.
+    $shown = count($missed) > 6 ? 5 : count($missed);
+    $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2>'
+        . '<p>' . _('Open a question to see the full problem and the student’s work.') . '</p>'
+        . stemTroubleGroups(array_slice($missed, 0, $shown), $viewUrl, 'first');
+    if ($shown < count($missed)) {
+        $out .= '<details><summary>' . sprintf(_('%d more questions'), count($missed) - $shown) . '</summary>'
+            . stemTroubleGroups(array_slice($missed, $shown), $viewUrl, 'more') . '</details>';
     }
     return $out . '</section>';
+}
+
+/** Group by ID, as names can repeat. Each part of the list has its own headings. */
+function stemTroubleGroups($missed, $viewUrl, $part)
+{
+    $byAssignment = [];
+    foreach ($missed as $q) {
+        $byAssignment[$q['aid']][] = $q;
+    }
+    $out = '';
+    foreach ($byAssignment as $aid => $questions) {
+        $heading = 'stem-trouble-' . $part . '-' . intval($aid);
+        $out .= '<h3 id="' . $heading . '">' . Sanitize::encodeStringForDisplay($questions[0]['assignment']) . '</h3>'
+            . '<ul aria-labelledby="' . $heading . '">';
+        usort($questions, fn($a, $b) => $a['n'] <=> $b['n']);
+        foreach ($questions as $q) {
+            $number = sprintf(_('Question %d'), $q['n']);
+            $title = $q['name'] === $number ? _('View question') : $q['name'];
+            $label = $q['name'] === $number
+                ? ' aria-label="' . Sanitize::encodeStringForDisplay(sprintf(_('View question %d'), $q['n'])) . '"' : '';
+            $out .= '<li><span>' . $number . '</span> '
+                . '<a' . $label . ' href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
+                . Sanitize::encodeStringForDisplay($title) . '</a>';
+            if (($q['answer'] ?? '') !== '') {
+                $out .= ' <span>' . sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>') . '</span>';
+            }
+            $out .= '</li>';
+        }
+        $out .= '</ul>';
+    }
+    return $out;
+}
+
+/** Only the paper theme draws score shading. Comments are available in every theme. */
+function stemScoreKey($words, $withFeedback = false)
+{
+    global $stemPaperShell;
+    $labels = [];
+    if ($stemPaperShell) {
+        $labels[] = '<span><span class="stem-low stem-low-key">' . _('Shaded') . '</span> ' . $words . '</span>';
+    }
+    if ($withFeedback) {
+        $labels[] = '<span>' . stemFeedbackSign('') . ' ' . _('you wrote feedback') . '</span>';
+    }
+    return $labels ? '<p class="stem-gb-key">' . implode(' ', $labels) . '</p>' : '';
 }
 
 /** Everything in the class that waits to be graded, or one student's share, keyed as stemUngraded returns it */
@@ -251,7 +293,7 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
     }
     $ph = Sanitize::generateQueryPlaceholders($aids);
     $records = [];
-    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange FROM imas_assessment_records
+    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange,score FROM imas_assessment_records
         WHERE assessmentid IN ($ph)");
     $stm->execute(array_values($aids));
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -283,7 +325,10 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
                 continue;
             }
             $rec = $records[$aid][$uid] ?? null;
-            if ($rec !== null && (($rec['status'] & 64) > 0 || (($rec['status'] & 3) == 0 && $rec['lastchange'] > 0))) {
+            // A positive score on unopened work was entered by the teacher for work done on paper.
+            // Points earned during an open first attempt do not finish it.
+            if ($rec !== null && (($rec['status'] & 64) > 0
+                || (($rec['status'] & 3) == 0 && ($rec['lastchange'] > 0 || $rec['score'] > 0)))) {
                 $groups['finished'][] = $uid;
             } else if ($rec !== null && ($rec['status'] & 3) > 0) {
                 $groups['started'][] = $uid;
@@ -355,7 +400,7 @@ function stemWaitingUrl($cid, $item)
 }
 
 /**
- * "Start grading (4)": the filled button that opens the first answer waiting, wherever a teacher may start.
+ * "Start grading (4 waiting)" opens the first answer waiting, wherever a teacher may start.
  * @param array  $list  stemWaitingList, or the part of it this button is for
  * @param string $root  path from the page to the site root
  * @param string $where words for a screen reader that say which work, when it is not the whole class's
@@ -495,7 +540,13 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
         . '<p>' . ($size == 0 ? _('No students yet') : '<strong>' . stemFinishedMark($groups) . stemFinishedWords($groups) . '</strong>')
         . ($facts ? ' · ' . stemBits($facts) : '') . '</p>'
         . ($size == 0 ? '' : '<div class="stem-bar" aria-hidden="true"><span style="inline-size:'
-            . round(100 * count($groups['finished']) / $size) . '%"></span></div>') . '</div>' . ($may['link'] ?? '') . '</div><dl>';
+            . round(100 * count($groups['finished']) / $size) . '%"></span></div>') . '</div>';
+    // Open the same composer for everyone still working, with the same permission as each group.
+    if (!empty($may['messageAll']) && $groups['none'] && $groups['started']) {
+        $all = array_merge($groups['none'], $groups['started']);
+        $out .= stemMessageGroup($may['messageAll'], $all, sprintf(_('Message %d who haven’t finished'), count($all)));
+    }
+    $out .= ($may['link'] ?? '') . '</div><dl>';
     $graded = array_diff($groups['finished'], $groups['grade']); // the others are named once, under "To grade"
     $sections = [
         'grade' => [_('To grade'), $groups['grade']],
@@ -517,11 +568,7 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
         if ($key === 'grade' && !empty($may['grade'])) {
             $do = $may['grade'];
         } else if ($behind && count($uids) > 1 && !empty($may['messageAll'])) {
-            $do = '<form method="post" action="' . Sanitize::encodeStringForDisplay($may['messageAll']) . '">';
-            foreach ($uids as $uid) {
-                $do .= '<input type="hidden" name="checked[]" value="' . intval($uid) . '">';
-            }
-            $do .= '<button type="submit">' . sprintf(_('Message all %d'), count($uids)) . '</button></form>';
+            $do = stemMessageGroup($may['messageAll'], $uids, sprintf(_('Message all %d'), count($uids)));
         }
         $out .= '<div class="stem-who-' . $key . ($key === 'finished' && $scores ? ' stem-who-scored' : '') . '"><dt><span>' . $label . '</span>' . $do . '</dt><dd>';
         usort($uids, function ($a, $b) use ($names, $scores, $when, $key) {
@@ -557,7 +604,18 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
         }
         $out .= '</dd></div>';
     }
-    return $out . '</dl></section>';
+    return $out . '</dl>' . (array_filter($graded, fn($uid) => isset($scores[$uid]) && $scores[$uid] < 60)
+        ? stemScoreKey(_('final score below 60%')) : '') . '</section>';
+}
+
+/** Open the teacher's compose page with these students checked. */
+function stemMessageGroup($action, $uids, $words)
+{
+    $out = '<form method="post" action="' . Sanitize::encodeStringForDisplay($action) . '">';
+    foreach ($uids as $uid) {
+        $out .= '<input type="hidden" name="checked[]" value="' . intval($uid) . '">';
+    }
+    return $out . '<button type="submit">' . Sanitize::encodeStringForDisplay($words) . '</button></form>';
 }
 
 /** @return array gradebook category id => true for categories that add nothing to a grade */
@@ -691,10 +749,7 @@ function stemTally($cid, $ungraded = null)
         }
         $graded = array_diff($groups[$aid]['finished'], $groups[$aid]['grade']);
         foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
-            // a score on work never opened was typed in by the teacher, for work done on paper
-            if (in_array($uid, $groups[$aid]['none']) && ($scores[$aid][$uid] ?? 0) > 0) {
-                $graded[] = $uid;
-            } else if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
+            if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
                 $tally[$uid]['late'][] = $aid;
                 if (in_array($uid, $groups[$aid]['started'])) {
                     $tally[$uid]['begun'] = ($tally[$uid]['begun'] ?? 0) + 1;
