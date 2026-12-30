@@ -34,12 +34,15 @@ function stemJoinCode($cid, $key)
  */
 function stemJoinTyped($typed, $key)
 {
-    $typed = trim($typed);
+    // A whole code copied from a message may be in quotes. A quote in the key itself still counts.
+    $typed = preg_replace('/^["“‘\'](.+)["”’\']$/u', '$1', trim($typed)) ?? $typed;
     $found = $also = [];
     if (preg_match('/[?&]cid=(\d+)/', $typed, $found)) {
         $also = preg_match('/[?&]ekey=([^&#\s"\']+)/', $typed, $also) ? urldecode($also[1]) : '';
     } elseif (preg_match('/^["\']?(\d+)["\']?$/', $typed, $found)) {
         $also = '';
+    } elseif (preg_match('/^class (?:number|id)[: ]+(\d+)[,\s]+(?:secret word|class key)[: ]+(.+)$/i', $typed, $found)) {
+        $also = $found[2];
     } elseif (preg_match('/^(\d+)(?:\s*[-\x{2010}-\x{2015}]\s*|\s+)(.*)$/u', $typed, $found)) { // a phone may write a longer dash
         $also = $found[2];
     } else {
@@ -89,7 +92,7 @@ function stemJoinName($joining)
 function stemJoinNoMatch($cid, $key)
 {
     return trim($key) === '' ? sprintf(_('Class ID %s didn’t work without a class key. Type the key your teacher gave you.'), $cid)
-        : sprintf(_('That key doesn’t match class %s. Check it for typos. Capital letters don’t matter.'), $cid);
+        : sprintf(_('That key doesn’t match class %s. Check the word your teacher gave you.'), $cid);
 }
 
 /**
@@ -104,7 +107,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 {
     global $staticroot;
     $said = [
-        'nocid' => _('The class ID is a number. Check it for typos.'),
+        'nocid' => _('Check the class number. Put a dash before the key, like 12-sunny.'),
         'closed' => _('That class is not taking new students. Ask your teacher to add you.'),
         'nokey' => stemJoinNoMatch((int) $cid, ''),
         'badkey' => stemJoinNoMatch((int) $cid, 'x'),
@@ -118,25 +121,26 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         return ($said !== '' && $here ? ' autofocus onfocus="this.select()" aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    $compare = $atKey ? '<p class="enrollment-hint enrollment-compare" id="cid-compare">'
-        . sprintf(_('Is %s the class ID your teacher gave you? If not, change it here.'), $cid) . '</p>' : '';
+    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint() : '');
+    $note = $atKey ? 'cid-compare' : 'cid-note';
     return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
-        . '<span class="enrollment-hint" id="cid-note">' . stemJoinHint() . '</span>'
+        . ($hint === '' ? '' : '<span class="enrollment-hint" id="' . $note . '">' . $hint . '</span>')
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
-        . $mark($atKey ? 'cid-note cid-compare' : 'cid-note', !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . $compare . '</div>'
+        . $mark($hint === '' ? '' : $note, !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
         . '<div class="enrollment-field stem-join-key-field"><label for="ekey">' . _('Class key') . '</label>'
+        . ($atKey ? '' : '<span class="enrollment-hint" id="key-note">' . _('The word your teacher gave you, if any.') . '</span>')
         . '<input type="text" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="'
-        . Sanitize::encodeStringForDisplay($key) . '"' . $mark('', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
+        . Sanitize::encodeStringForDisplay($key) . '"' . $mark($atKey ? '' : 'key-note', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class code? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=7" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=8" defer></script>';
 }
 
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
 function stemJoinHint()
 {
-    return _('A code like 12-sunny, a class ID like 12, or the link your teacher sent');
+    return _('A code like 12-sunny or a class number.');
 }
 
 /** What a student does, for the teacher to paste into a message */

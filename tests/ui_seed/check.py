@@ -3378,6 +3378,41 @@ def check_join_class(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_join_corrections(browser):
+    """Students can correct the original text, or paste the number and word from a teacher's message."""
+    try:
+        for size, path in (("phone", "/index.php"), ("laptop", "/forms.php?action=enroll")):
+            context, page = open_page(browser, size)
+            sign_in(page, " kmorgan ")
+            go(page, path)
+            code, key = page.locator("#cid"), page.locator("#ekey")
+            join = page.get_by_role("button", name="Join class")
+            text = '12sunny "<&>'
+            code.fill(text)
+            join.click()
+            page.locator("#join-problem").wait_for()
+            assert code.input_value() == text and code.evaluate("e => e === document.activeElement"), "lost the typo or focus"
+            assert "12sunny" not in page.url and code.get_attribute("aria-invalid") == "true"
+            assert abs(code.bounding_box()["width"] - join.bounding_box()["width"]) < 2 and overflow(page) <= 0
+            page.reload()
+            assert code.input_value() == "", "pasted text still present after the correction page"
+            code.fill("“1-river24”")
+            code.press("Enter")
+            page.get_by_role("alert").filter(has_text="That key doesn’t match class 1.").wait_for()
+            assert code.input_value() == "1" and key.input_value() == "river24" and "river24" not in page.url
+            code.fill("Class number: 1, secret word: River42")
+            code.press("Tab")
+            assert code.input_value() == "1" and key.input_value() == "River42"
+            join.click()
+            page.wait_for_url("**/course/course.php?cid=1*")
+            page.get_by_text(re.compile("You joined Algebra 1 - Period 3\\.$")).wait_for()
+            context.close()
+            if size == "phone":
+                restore()
+    finally:
+        restore()
+
+
 def check_join_self_study(browser):
     """With a self-study course to choose, the button is there for it and for a class with an ID.
 

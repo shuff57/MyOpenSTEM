@@ -201,7 +201,7 @@ switch($_GET['action']) {
 			echo '<span class="form"><label for="courseid">',_('Class code or link'),':</label><br/><span class="small grey" id="courseid-note">',stemJoinHint(),'</span></span>',
 				'<input class="form" type="text" size="20" name="courseid" id="courseid" aria-describedby="courseid-note" autocomplete="off" autocapitalize="none" spellcheck="false" value="',$joining['cid'] ?: '','"/><br class="form"/>';
 			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="',Sanitize::encodeStringForDisplay($joining['key']),'"/><br class="form"/>';
-			echo '<script src="',$staticroot,'/javascript/stem-join.js?v=7" defer></script>';
+			echo '<script src="',$staticroot,'/javascript/stem-join.js?v=8" defer></script>';
 			if ($doselfenroll) {
 				echo '</div>';
 				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('This is a self-study class, for practice on your own.') . ' ');
@@ -873,7 +873,10 @@ switch($_GET['action']) {
         // what they typed, so a small slip is fixed rather than retyped; or what their teacher's class link says
         $joining = stemJoining();
         $joinKey = $why !== '' ? ($_SESSION['stemjoinkey'] ?? '') : $joining['key'];
-        unset($_SESSION['stemjoinkey']);
+        if ($why === 'nocid') {
+            $joinCid = $_SESSION['stemjointext'] ?? '';
+        }
+        unset($_SESSION['stemjoinkey'], $_SESSION['stemjointext']);
         $joinName = $why === '' && $joining['cid'] > 0 ? stemJoinName($joining) : null;
         ?>
         <div class="enrollment-card">
