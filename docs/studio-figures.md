@@ -1,6 +1,6 @@
 # Maintaining the Studio figure library
 
-Studio builds a small local program from the [MIT-licensed verSHion figures crate](https://github.com/LeftHandDev57/verSHion/tree/aa2c97e3187cd13e8f5ec10f6b03ff1ab8185a2b/crates/figures). The same program supplies the picker images, control definitions, edited previews and saved diagrams. No model, credential, running verSHion app or bookSHelf checkout is needed.
+Studio builds a small local program from the [MIT-licensed verSHion figures crate](https://github.com/LeftHandDev57/verSHion/tree/c03f86cfa41dc8dc62e41ed9062ecb75f8cd5b49/crates/figures). The same program supplies the picker images, control definitions, edited previews and saved diagrams. No model, credential, running verSHion app or bookSHelf checkout is needed.
 
 The [worksheet importer](../deploy/nas/prepare-vershion.sh) still uses the older document engine at `62265c89be5876162f9a3f2b6428035ca9e2375a` and its existing patches. See the [two NAS mounts](../deploy/nas/README.md#assignment-studio-runtime). Keep their checkouts and output directories separate.
 
@@ -21,11 +21,11 @@ The fast check verifies the pin, adapter, patches, generator, ordered editable r
 
 Use a trusted Linux x86-64 glibc build machine with Python 3.12 or newer, Git, binutils including `readelf`, and a private, dedicated cache outside any web root. The current target is `x86_64-unknown-linux-gnu` with glibc at most 2.36. Use Rust 1.101.0 (4fe83d837) and Cargo 1.101.0 (6b5fa4792) with a linker and native build tools. A local rootless Podman image containing that toolchain can supply the build tools. Add `--image LOCAL_IMAGE` to every command that invokes Cargo. The image must already exist. The build mounts only its temporary source archive, private Cargo home and target directory. It uses a single build job. Use separate caches for concurrent builds.
 
-Set `source_dir` to a trusted local checkout at the [full revision](../deploy/nas/figures/revision), currently `aa2c97e3187cd13e8f5ec10f6b03ff1ab8185a2b`. Set `package` to a **new** directory under an existing private parent. Commands accept `--cache PATH` to override `~/.cache/studio-figures`. Cargo configuration can silently change the compiler. Native builds reject `.cargo/config` and `.cargo/config.toml` in or above the staged workspace, including the cache and its parents. Use a different private cache or a clean build image if your home directory has such a file. Leave the dedicated Cargo home at `CACHE/cargo` free of configuration overrides in either mode.
+Set `source_dir` to a trusted local checkout at the [full revision](../deploy/nas/figures/revision), currently `c03f86cfa41dc8dc62e41ed9062ecb75f8cd5b49`. Set `package` to a **new** directory under an existing private parent. Commands accept `--cache PATH` to override `~/.cache/studio-figures`. Cargo configuration can silently change the compiler. Native builds reject `.cargo/config` and `.cargo/config.toml` in or above the staged workspace, including the cache and its parents. Use a different private cache or a clean build image if your home directory has such a file. Leave the dedicated Cargo home at `CACHE/cargo` free of configuration overrides in either mode.
 
 ```sh
 source_dir=/path/to/verSHion
-package=/path/to/packages/figures-aa2c97e3
+package=/path/to/packages/figures-c03f86cf
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$(cat deploy/nas/figures/revision)"
 python3 -B util/studio_figures.py fetch --source "$source_dir"
 python3 -B util/studio_figures.py build --source "$source_dir" --runtime "$package"
