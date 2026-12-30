@@ -243,8 +243,10 @@ function stemTroubleGroups($missed, $viewUrl, $part)
         foreach ($questions as $q) {
             $number = sprintf(_('Question %d'), $q['n']);
             $title = $q['name'] === $number ? _('View question') : $q['name'];
+            $label = $q['name'] === $number
+                ? ' aria-label="' . Sanitize::encodeStringForDisplay(sprintf(_('View question %d'), $q['n'])) . '"' : '';
             $out .= '<li><span>' . $number . '</span>'
-                . '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
+                . '<a' . $label . ' href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
                 . Sanitize::encodeStringForDisplay($title) . '</a> <span>'
                 . (($q['answer'] ?? '') === '' ? _('View response') : sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>'))
                 . '</span></li>';
@@ -289,7 +291,7 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
     }
     $ph = Sanitize::generateQueryPlaceholders($aids);
     $records = [];
-    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange FROM imas_assessment_records
+    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange,score FROM imas_assessment_records
         WHERE assessmentid IN ($ph)");
     $stm->execute(array_values($aids));
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -321,7 +323,10 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
                 continue;
             }
             $rec = $records[$aid][$uid] ?? null;
-            if ($rec !== null && (($rec['status'] & 64) > 0 || (($rec['status'] & 3) == 0 && $rec['lastchange'] > 0))) {
+            // A positive score on unopened work was entered by the teacher for work done on paper.
+            // Points earned during an open first attempt do not finish it.
+            if ($rec !== null && (($rec['status'] & 64) > 0
+                || (($rec['status'] & 3) == 0 && ($rec['lastchange'] > 0 || $rec['score'] > 0)))) {
                 $groups['finished'][] = $uid;
             } else if ($rec !== null && ($rec['status'] & 3) > 0) {
                 $groups['started'][] = $uid;
@@ -742,10 +747,7 @@ function stemTally($cid, $ungraded = null)
         }
         $graded = array_diff($groups[$aid]['finished'], $groups[$aid]['grade']);
         foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
-            // a score on work never opened was typed in by the teacher, for work done on paper
-            if (in_array($uid, $groups[$aid]['none']) && ($scores[$aid][$uid] ?? 0) > 0) {
-                $graded[] = $uid;
-            } else if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
+            if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
                 $tally[$uid]['late'][] = $aid;
                 if (in_array($uid, $groups[$aid]['started'])) {
                     $tally[$uid]['begun'] = ($tally[$uid]['begun'] ?? 0) + 1;

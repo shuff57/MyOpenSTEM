@@ -47,6 +47,13 @@ $nothing = function () {
 };
 // finished, started, not started, to grade
 $case('by-question homework', 'linear', [6, 1, 1, 0], $nothing);
+$case('a recorded paper score finishes unopened work', 'linear', [7, 1, 0, 0], function () use ($run, $uid, $aid) {
+    $run("INSERT INTO imas_assessment_records (assessmentid,userid,status,lastchange,score,scoreddata)
+          VALUES (?,?,0,0,15,'')", [$aid['linear'], $uid['swhitfield']]);
+});
+$case('points on an open first try do not finish it', 'linear', [6, 1, 1, 0], function () use ($run, $uid, $aid) {
+    $run('UPDATE imas_assessment_records SET score=15 WHERE assessmentid=? AND userid=?', [$aid['linear'], $uid['nkim']]);
+});
 $case('written answers wait for grading', 'explain', [5, 0, 3, 4], $nothing);
 $case('quiz with one unsubmitted attempt', 'slope', [4, 1, 3, 0], $nothing);
 $case('an excused student is not counted', 'linear', [6, 1, 0, 0], function () use ($run, $uid, $cid, $aid) {
@@ -166,6 +173,7 @@ $expect('the hardest five stay visible', [true, true, false], [
     str_contains($visible, 'aid=2#qwrap1'), str_contains($visible, 'aid=1#qwrap7'), str_contains($visible, 'aid=1#qwrap1')
 ]);
 $expect('no repeated question number for an unnamed problem', 5, substr_count($visible, '>View question</a>'));
+$expect('links to unnamed problems include the number for screen readers', 5, substr_count($visible, 'aria-label="View question '));
 $expect('both assignments are named again under more', 2, substr_count($more, '<h3 '));
 
 exit($failed ? 1 : 0);

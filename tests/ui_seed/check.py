@@ -495,6 +495,27 @@ def check_teacher_results(browser):
     context.close()
 
 
+def check_paper_work_not_missing(browser):
+    """An unopened assignment with a paper score is graded, with no invented turn-in date or reminder."""
+    try:
+        database("INSERT INTO imas_assessment_records (assessmentid,userid,status,lastchange,score,scoreddata)"
+                 " VALUES (1,8,0,0,15,'')")
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+            assert page.locator(".stem-who-sum p").inner_text() == "7 of 8 finished"
+            paper = page.locator(".stem-who-finished li", has_text="Sam Whitfield")
+            assert "15 of 50" in paper.inner_text() and "Turned in" not in paper.inner_text()
+            assert "Noah Kim" in page.locator(".stem-who-started").inner_text()
+            assert page.locator(".stem-who-none, .stem-who-sum form").count() == 0
+            page.locator(".stem-scores > summary").click()
+            row = page.locator("#myTable tr", has_text="Whitfield").inner_text()
+            assert "Missing" not in row and "15" in row, row
+            context.close()
+    finally:
+        restore()
+
+
 def check_teacher_screens_lead(browser):
     """What a teacher came for stands first: one filled button at home, the grade beside the name, Results once students
     have started, and the questions a student has trouble with, each opening the answer they gave."""
