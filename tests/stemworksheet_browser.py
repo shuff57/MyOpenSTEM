@@ -34,7 +34,7 @@ try {
     $sheet = isset($data['format']) ? vershionWorksheet($data) : stemStudioValidateWorksheet($data);
     $result = [];
     foreach (['print', 'docx', 'vershion', 'key', 'json'] as $format) {
-        $result[$format] = stemWorksheetCheck($sheet, ['output' => $format, 'reviewPictureChoices' => %s]);
+        $result[$format] = stemWorksheetCheck($sheet, ['output' => $format, 'reviewPictureChoices' => %s, 'version' => %d]);
     }
     echo json_encode($result, JSON_THROW_ON_ERROR);
 } catch (InvalidArgumentException $ex) {
@@ -43,9 +43,9 @@ try {
 """
 
 
-def project(data, *, review_pictures=True):
+def project(data, *, review_pictures=True, version=0):
     encoded = base64.b64encode(json.dumps(data).encode()).decode()
-    script = PHP % (encoded, json.dumps(review_pictures))
+    script = PHP % (encoded, json.dumps(review_pictures), version)
     output = subprocess.check_output([os.getenv('PHP_BIN', 'php')], cwd=ROOT, input=script.encode())
     return json.loads(output)
 
@@ -1515,19 +1515,71 @@ def assert_hidden_pictures(page):
         del node['hidden']
 
 
-def word_archive(page, sheet):
-    word = page.evaluate("""async sheet => {
+def word_archive(page, sheet, *, teacher=False):
+    word = page.evaluate("""async ([sheet, teacher]) => {
         const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
-        const {studentWord} = await import('/javascript/stemworksheet-word.js');
-        const file = await studentWord(await resolveMedia(sheet), location.origin);
+        const {studentWord, teacherWord} = await import('/javascript/stemworksheet-word.js');
+        const file = await (teacher ? teacherWord : studentWord)(await resolveMedia(sheet), location.origin);
         return await new Promise((resolve,reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result.split(',')[1]);
             reader.onerror = () => reject(reader.error);
             reader.readAsDataURL(file);
         });
-    }""", sheet)
+    }""", [sheet, teacher])
     return zipfile.ZipFile(BytesIO(base64.b64decode(word)))
+
+
+def assert_teacher_word(page):
+    data = worksheet(
+        {'html': '<p>PROMPT_ONLY</p>', 'points': 1, 'parts': [0.3333] * 3,
+         'heading': r'Fraction \(x^2\)', 'key': 'Part 1. FIRST_A',
+         'versions': [{'html': '<p>FORM_B</p>', 'points': 1, 'parts': [0.3333] * 3,
+                       'key': 'Part 1. ' + PRIVATE + '\nPart 2. \\(\\frac{5}{8}\\)\nPart 3. <w:br/> & B'}]},
+        {'html': '<p>Omit</p>', 'key': 'SKIP_A', 'include': False,
+         'versions': [{'html': '<p>Omit</p>', 'key': 'SKIP_B', 'points': 4}]},
+        {'html': '<p>Lines</p>', 'versions': [{'html': '<p>Line B</p>', 'points': 2,
+            'key': 'Part 1.     a = 1\n\n\tprint(a)'}]},
+        {'html': '<p>One grade</p>', 'versions': [{'html': '<p>Pair</p>', 'points': 1.5,
+            'wholeScoreParts': 2, 'key': 'Part 1. RED\nPart 2. BLUE'}]},
+        {'html': '<p>Check</p>', 'versions': [{'html': '<p>Check B</p>', 'points': 0,
+            'pictureKeyReview': True, 'key': 'STALE_CHOICE'}]},
+        {'html': '<p>Blank</p>', 'versions': [{'html': '<p>Blank B</p>', 'points': 1, 'key': '   '}]},
+    )
+    data.update(versionCount=2, title='Sample & scores')
+    shown = project(data, version=1)
+    with word_archive(page, shown['key'], teacher=True) as archive:
+        xml = archive.read('word/document.xml')
+        document = ElementTree.fromstring(xml)
+        assert document.find('.//{*}tblHeader') is not None
+        rows = document.findall('.//{*}tr')
+        assert len(rows) == 6
+        labels = [''.join(t.text or '' for t in el.iterfind('.//{*}t')) for el in rows]
+        assert 'TEACHER KEY' in labels[0] and 'Version B' in labels[0] and '5.5 pts total' in labels[0]
+        assert 'Sample & scores' in labels[0]
+        assert all(label.startswith('Question ' + str(i) + ' ') for i, label in enumerate(labels[1:], 1))
+        assert PRIVATE in labels[1] and '<w:br/> & B' in labels[1] and 'Fraction' in labels[1]
+        assert 'Part 3 · ≈ 0.3333 pts' in labels[1]
+        assert len(rows[1].findall('.//{*}oMath')) == 2 and rows[1].find('.//{*}f') is not None
+        assert '    a = 1' in labels[2] and 'Part 1.' not in labels[2] and rows[2].find('.//{*}tab') is not None
+        assert len(rows[2].findall('.//{*}br')) == 3
+        assert 'One score for all parts' in labels[3] and 'Part 1. RED' in labels[3] and 'Part 2. BLUE' in labels[3]
+        assert all('Teacher review' in label for label in labels[4:])
+        for name in archive.namelist():
+            assert not name.startswith('word/media/')
+            assert all(value not in archive.read(name) for value in (
+                b'FIRST_A', b'SKIP_A', b'SKIP_B', b'STALE_CHOICE', b'PROMPT_ONLY', b'FORM_B', b'TargetMode="External"'))
+    with word_archive(page, shown['docx']) as archive:
+        assert b'FORM_B' in archive.read('word/document.xml')
+        for name in archive.namelist():
+            assert all(value not in archive.read(name) for value in (PRIVATE.encode(), b'a = 1', b'TEACHER KEY'))
+    assert page.evaluate(r"""async data => {
+        const {teacherWord} = await import('/javascript/stemworksheet-word.js');
+        data.questions[0].key = '\\(\\notARealMathCommand{2}\\)';
+        try { await teacherWord(data, location.origin); }
+        catch (error) { return /teacher key equation/.test(error.message); }
+        return false;
+    }""", shown['key'])
 
 
 def assert_scoring(page):
@@ -2064,6 +2116,7 @@ def main():
         assert_scoring(page)
         print('Passed native scoring, work space, part labels and package reopen checks')
         assert_documents(page)
+        assert_teacher_word(page)
         print('Passed student PDF, Word and teacher projection checks')
         assert_intro_spacing(page)
         assert_intro_data_rows(page)

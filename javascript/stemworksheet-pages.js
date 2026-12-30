@@ -46,7 +46,7 @@ function math(element) {
     }
 }
 
-const points = n => n + (n === 1 ? ' pt' : ' pts');
+export const points = n => n + (n === 1 ? ' pt' : ' pts');
 const partPoints = (item, n) => (item.roundedParts ? '≈ ' : '') + points(n);
 const partSummary = item => item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + partPoints(item, n)).join('  /  ');
 export const pointsTotal = sheet => Number(sheet.questions.reduce((total, q) => total + q.points, 0).toFixed(4));
@@ -213,6 +213,14 @@ export function formatPrompt(element, item, format = 'print') {
     }
 }
 
+export function keyDetails(item) {
+    const scoring = item.parts.length > 1 ? partSummary(item) : item.wholeScoreParts ? 'One score for all parts' : '';
+    // Only remove the generated single-part label and its separator.
+    // Further indentation and blank lines can be part of an answer.
+    const text = partCount(item) > 1 ? item.key : item.key.replace(/^Part 1\.(?: |$)/, '');
+    return {text: text.trim() ? text : 'Teacher review', scoring};
+}
+
 function question(parent, item, index, key) {
     const section = add(parent, 'section', 'sheet-question');
     const where = 'question ' + (index + 1);
@@ -222,15 +230,11 @@ function question(parent, item, index, key) {
     if (item.context) add(body, 'div', 'sheet-context').innerHTML = item.context;
     if (item.heading) add(body, 'div', 'sheet-heading', item.heading);
     if (key) {
-        if (item.parts.length > 1) {
-            add(body, 'div', 'sheet-part-points', partSummary(item));
-        } else if (item.wholeScoreParts) {
-            add(body, 'div', 'sheet-part-points', 'One score for all parts');
-        }
+        const {text, scoring} = keyDetails(item);
+        if (scoring) add(body, 'div', 'sheet-part-points', scoring);
         const answer = add(body, 'div', 'sheet-answer');
-        const text = partCount(item) > 1 ? item.key : item.key.replace(/^Part 1\.\s*/, '');
         add(answer, 'strong', '', 'Answer   ');
-        answer.append(text || 'Teacher review');
+        answer.append(text);
     } else {
         const prompt = add(body, 'div', 'sheet-prompt');
         prompt.innerHTML = item.html;

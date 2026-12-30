@@ -1,5 +1,5 @@
 import {partCount} from './stemworksheet-parts.js?v=7';
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=10';
+import {formatPrompt, keyDetails, points, pointsTotal} from './stemworksheet-pages.js?v=11';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -81,12 +81,16 @@ function directions(parent, html) {
     return section;
 }
 
+async function wordWriter(root) {
+    const base = root + '/javascript/weavon/';
+    const {createWeavon} = await import(base + 'weavon.js');
+    return createWeavon(fetch(base + 'weavon_wasm.wasm'));
+}
+
 // Convert only the student projection. Weavon preserves native Word math,
 // table cells and list structure. Inject actual Word page and response rules.
 export async function studentWord(sheet, root) {
-    const base = root + '/javascript/weavon/';
-    const {createWeavon} = await import(base + 'weavon.js');
-    const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
+    const weavon = await wordWriter(root);
     const doc = document.implementation.createHTMLDocument();
     const body = doc.body;
     add(body, 'h1', sheet.title + (sheet.label ? ' · Version ' + sheet.label : ''));
@@ -178,5 +182,64 @@ export async function studentWord(sheet, root) {
     });
     if (ending) ast.blocks.push(...read(ending.innerHTML).blocks);
     const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
+    return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+
+// Key text can contain indented programs, literal markup and equations.
+// Build inlines directly. The only raw markup is fixed Word layout.
+function keyInlines(text) {
+    const inlines = [];
+    let start = 0;
+    const literal = value => {
+        if (value) inlines.push({t: 'Str', c: value});
+    };
+    for (const token of text.matchAll(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]|\n|\t/g)) {
+        literal(text.slice(start, token.index));
+        if (token[0] === '\n') inlines.push({t: 'LineBreak'});
+        else if (token[0] === '\t') inlines.push({t: 'RawInline', c: ['openxml', '<w:r><w:tab/></w:r>']});
+        else inlines.push({t: 'Math', c: [{t: 'InlineMath'}, token[1] ?? token[2]]});
+        start = token.index + token[0].length;
+    }
+    literal(text.slice(start));
+    return inlines;
+}
+
+// Use the server's key projection for one version. Never include the
+// worksheet, source data, prompt media or inactive versions as attachments.
+export async function teacherWord(sheet, root) {
+    const invalid = text => /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(text);
+    if (invalid(sheet.title) || sheet.questions.some(item => invalid(item.heading) || invalid(item.key))) {
+        throw new Error('Remove unsupported control characters from the worksheet title, headings or teacher key.');
+    }
+    const weavon = await wordWriter(root);
+    const ast = JSON.parse(weavon.convert({input: '', from: 'html', to: 'json'}));
+    const bold = text => ({t: 'Strong', c: [{t: 'Str', c: text}]});
+    const line = {t: 'LineBreak'};
+    // A repeating table header keeps the private label on continued pages.
+    // Keep each answer together when it fits on a page.
+    ast.blocks.push(raw('<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' +
+        '<w:tblBorders><w:insideH w:val="single" w:sz="4" w:color="B8C6CF"/></w:tblBorders>' +
+        '<w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/></w:tblCellMar>' +
+        '</w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>'));
+    function row(inlines, header = false) {
+        const repeat = header ? '<w:tblHeader/>' : '';
+        ast.blocks.push(raw('<w:tr><w:trPr><w:cantSplit/>' + repeat + '</w:trPr>' +
+            '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>'),
+            {t: 'Para', c: inlines}, raw('</w:tc></w:tr>'));
+    }
+    const title = ['TEACHER KEY', sheet.label && 'Version ' + sheet.label, points(pointsTotal(sheet)) + ' total'];
+    row([bold(title.filter(Boolean).join('  ·  ')), line, bold(sheet.title)], true);
+    for (const [i, item] of sheet.questions.entries()) {
+        const {text, scoring} = keyDetails(item);
+        const content = [bold('Question ' + (i + 1) + '  ·  ' + points(item.points))];
+        if (item.heading) content.push({t: 'Str', c: '   '}, ...keyInlines(item.heading));
+        if (scoring) content.push(line, {t: 'Str', c: scoring});
+        row([...content, line, ...keyInlines(text)]);
+    }
+    ast.blocks.push(raw('</w:tbl>'));
+    const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx'});
+    if (result.log.some(entry => entry.type === 'CouldNotConvertTeXMath')) {
+        throw new Error('Word could not convert a teacher key equation. Check the notation or print the key instead.');
+    }
     return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }

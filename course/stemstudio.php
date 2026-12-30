@@ -33,7 +33,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=92"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=93"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -450,6 +450,7 @@ require_once '../header.php';
                     <button type="button" id="studio-review-key" hidden></button>
                     <div class="ws-actions">
                         <button type="button" id="studio-key">Print teacher key / PDF</button>
+                        <button type="button" id="studio-key-docx">Teacher key DOCX</button>
                         <button type="button" id="studio-download">Editable worksheet JSON</button>
                         <button type="button" id="studio-vershion">verSHion package</button>
                     </div>
