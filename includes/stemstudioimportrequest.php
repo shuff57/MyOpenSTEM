@@ -58,7 +58,7 @@ function stemStudioConfirmImportDraft(PDO $db,int $aid,int $owner,mixed $expecte
     $read=$db->prepare("SELECT revision FROM imas_stemstudio WHERE assessmentid=? AND ownerid=? AND kind='draft'");
     $read->execute([$aid,$owner]);
     if ((int)$read->fetchColumn()!==$revision) {
-        throw new StemStudioConflict($completed
+        throw new StemStudioImportDraftConflict($completed
             ? _('The worksheet finished, but your draft changed in another tab. Use Check latest import in the tab with the current draft.')
             : _('Your draft changed in another tab. Keep any unsaved edits and use the tab with the current draft.'));
     }

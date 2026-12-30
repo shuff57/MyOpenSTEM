@@ -100,8 +100,11 @@ stemStudioWorkspace(static function ($dir) {
         requestCheck($repeat['reused'] && $repeat['importRevision']===3 && $repeat['usage']===$first['usage'] &&
             $repeat['draft']['questions']===$first['draft']['questions'],'Cross-format reuse failed');
     }
-    requestRefused(StemStudioConflict::class,fn()=>$json($body+['draftRevision'=>1]));
-    requestRefused(StemStudioConflict::class,fn()=>$json($body+['draftRevision'=>1,'reuse'=>false]));
+    requestRefused(StemStudioImportDraftConflict::class,fn()=>$json($body+['draftRevision'=>1]));
+    requestRefused(StemStudioImportDraftConflict::class,fn()=>$json($body+['draftRevision'=>1,'reuse'=>false]));
+    requestRefused(StemStudioImportDraftConflict::class,fn()=>stemStudioSubmitImport($db,1,1,$dir,$path,'Copy.png',
+        false,['draftRevision'=>'1'],$noDispatch));
+    requestRefused(StemStudioConflict::class,fn()=>stemStudioConfirmImportRevision($db,1,1,$ready['revision']-1));
     foreach ([['draftRevision'=>null],['draftRevision'=>true],['draftRevision'=>-1],['draftRevision'=>[]],
         ['data'=>[]],['data'=>'!'],['data'=>base64_encode('not a worksheet')],
         ['filename'=>''],['firstPage'=>2],['lastPage'=>true],['reuse'=>[]],['reuse'=>'unknown']] as $bad) {
@@ -127,7 +130,7 @@ stemStudioWorkspace(static function ($dir) {
         stemStudioSave($db,1,1,'draft',0,$published);
         return $result;
     };
-    requestRefused(StemStudioConflict::class,fn()=>stemStudioSubmitImport($db,1,1,$dir,$path,'Delayed.png',
+    requestRefused(StemStudioImportDraftConflict::class,fn()=>stemStudioSubmitImport($db,1,1,$dir,$path,'Delayed.png',
         false,['draftRevision'=>'0'],$publish));
     $latest=$read();
     $recovered=$json($body+['draftRevision'=>1]);

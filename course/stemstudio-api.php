@@ -278,6 +278,12 @@ try {
             stemStudioUseModelBudget('render', 120);
             $result = $preview ? stemStudioFigurePreview($body) : ['id'=>stemStudioRenderFigure($body)];
             break;
+        case 'confirmImportAppend':
+            if ($revision<1) throw new InvalidArgumentException(_('Invalid import revision.'));
+            stemStudioConfirmImportRevision($DBH,$aid,$userid,$revision);
+            stemStudioConfirmImportDraft($DBH,$aid,$userid,$body['draftRevision']??null);
+            $result=['confirmed'=>true];
+            break;
         case 'convertWorksheet':
             stemStudioRequireWorksheetRuntimes();
             $result=stemStudioJsonImport($DBH,$aid,$userid,$usageDir,$body);
@@ -497,7 +503,7 @@ try {
     if ($DBH->inTransaction()) {
         $DBH->rollBack();
     }
-    stemStudioJson(['error' => $error->getMessage()], 409);
+    stemStudioJson(['error' => $error->getMessage(), 'draftConflict' => $error instanceof StemStudioImportDraftConflict], 409);
 } catch (InvalidArgumentException | RuntimeException $error) {
     if ($DBH->inTransaction()) {
         $DBH->rollBack();

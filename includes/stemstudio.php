@@ -3,6 +3,7 @@
 require_once __DIR__ . '/stemstudiomodels.php';
 
 class StemStudioConflict extends RuntimeException {}
+class StemStudioImportDraftConflict extends StemStudioConflict {}
 
 class StemStudioModelBudgetExceeded extends RuntimeException {
     public function __construct(public readonly int $retryAfter) {
