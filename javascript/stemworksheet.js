@@ -920,12 +920,12 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
-                const {studentWord} = await import('./stemworksheet-word.js?v=12');
+                const {studentWord} = await import('./stemworksheet-word.js?v=13');
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }
             if (format === 'key-docx') {
-                const {teacherWord} = await import('./stemworksheet-word.js?v=12');
+                const {teacherWord} = await import('./stemworksheet-word.js?v=13');
                 download(await teacherWord(project, root.dataset.root), fileName + ' - TEACHER KEY.docx');
                 return 'Teacher Word key downloaded. Keep it private and check the answers before use.';
             }
