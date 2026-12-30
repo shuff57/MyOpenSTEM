@@ -306,6 +306,18 @@ class AssessStandalone {
     return $outarr;
   }
 
+  // Report the score for the control actually presented, which may be
+  // the accessible alternative. Keep full precision in the embed payload.
+  public function scoreEmbeddedQuestion($qn, $parts_to_score = true): array {
+    $result = $this->scoreQuestion($qn, $parts_to_score);
+    $id = $this->state['qsid'][$qn];
+    if (!empty($this->state['useda11yalt'][$qn])) $id = $this->qdata[$id]['a11yalt'];
+    $question = $this->qdata[$id];
+    $result['score'] = AssessUtils::embeddedScore($result['scores'], $question);
+    $result['exact_completion'] = AssessUtils::isGradedFigure($question);
+    return $result;
+  }
+
   /*
    * scoreQuestion($qn, $parts_to_score)
    * scores the question $qn, using details from state

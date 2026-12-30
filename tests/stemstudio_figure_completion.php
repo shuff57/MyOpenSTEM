@@ -6,6 +6,7 @@ require __DIR__.'/sim_engine.php';
 require_once __DIR__.'/../includes/stemstudio.php';
 require_once __DIR__.'/../includes/stemstudioauthor.php';
 require_once __DIR__.'/../assess2/AssessRecord.php';
+require_once __DIR__.'/../includes/stemstatus.php';
 $isstudent = false; // No writes to first-attempt analytics.
 $checks = 0;
 function completionCheck(bool $ok, string $message): void {
@@ -31,7 +32,9 @@ function completionEmbed(array $row, string $answer, string $full, float $earned
     $a->setQuestionData(1, $row);
     $a->setState(engineState(7) + ['maxtries'=>4, 'showansafter'=>3]);
     $_POST = ['qn0'=>$answer];
-    $score = $a->scoreQuestion(0);
+    $score = $a->scoreEmbeddedQuestion(0);
+    completionCheck($score['exact_completion']===$figure &&
+        $score['score']===($figure?$earned:round($earned,2)), 'Embedded or teacher preview credit changed');
     completionCheck(empty($score['errors']) && $score['raw'][0]==$earned, 'Changed score for '.$answer);
     $first = $a->displayQuestion(0);
     completionCheck(empty($first['errors']) && !isset($first['jsparams']['ans']), 'Unexpected answers or errors');
@@ -93,6 +96,14 @@ function completionRecord(array $row, string $answer, string $full, float $earne
     $record->scoreQuestion(0, 1000, 0);
     $result = $record->getQuestionObject(0, true, true, true);
     completionCheck(($result['exact_completion'] ?? false) === $figure, 'Question policy');
+    $data=(new ReflectionProperty(AssessRecord::class,'data'))->getValue($record);
+    $data['assess_versions'][0]['questions'][0]['rawscore']=$result['rawscore'];
+    $summary=['status'=>0,'lastchange'=>100,'timelimitexp'=>0,'maxtries'=>[1=>4],
+        'scoreddata'=>gzcompress(json_encode($data,JSON_THROW_ON_ERROR))];
+    completionCheck((stemRecordState($summary,101)['retry']??0)===(int)$figure,
+        'The course list must retain a retry for an incomplete weighted plot');
+    $summary['maxtries']=[1=>1];
+    completionCheck(empty(stemRecordState($summary,101)['retry']), 'Attempt limit still applies');
     $display=round($earned,4);
     completionCheck($result['rawscore']==$display && $result['parts'][0]['rawscore']==$display &&
         $record->getLastRawResult(0)['raw'][0]==$earned, 'Question, part and live poll raw scores');
@@ -123,6 +134,8 @@ function completionRecord(array $row, string $answer, string $full, float $earne
 
 $plot = ['type'=>'plot','plotMode'=>'dot','coordinates'=>'-5,-3;1,-4',
     'plotGrading'=>['scoring'=>'mark','tolerance'=>0,'weights'=>[100,1]]];
+$three = ['type'=>'plot','plotMode'=>'dot','coordinates'=>'-5,-3;1,-4;0,0',
+    'plotGrading'=>['scoring'=>'mark','tolerance'=>0,'weights'=>[100,100,1]]];
 // Importing the same library in a custom string rubric does not opt into
 // stricter completion. Keep the pre-existing thresholds for that question.
 $ordinary = ['text'=>'Type a word. $answerbox','control'=>implode("\n",[
@@ -130,6 +143,8 @@ $ordinary = ['text'=>'Type a word. $answerbox','control'=>implode("\n",[
 foreach ([
     [$plot,';;(115,291);;;;;;',';;(115,291),(247,313);;;;;;',100/101,true],
     [$plot,';;(247,313);;;;;;',';;(115,291),(247,313);;;;;;',1/101,true],
+    [$three,';;(115,291),(247,313);;;;;;',';;(115,291),(247,313),(225,225);;;;;;',200/201,true],
+    [$three,';;(225,225);;;;;;',';;(115,291),(247,313),(225,225);;;;;;',1/201,true],
     [$ordinary,'gold','yellow',.995,false],
 ] as [$item,$answer,$full,$earned,$figure]) {
     $row = completionRow($item);
