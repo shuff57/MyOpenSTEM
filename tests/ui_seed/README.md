@@ -114,7 +114,8 @@ equation, ionic formulas, ion charges, shared pairs, electronegativity differenc
 particle counts, isotope notation, weighted masses and abundances, periodic groups, sample cards
 with independently shuffled sorts, paired observations, ungraded volume changes, phase counts,
 density ratios, mass fractions, evidence matching, exact decimal entry, independent balances,
-signed mass changes, molecular and empirical formulas, particle models,
+signed mass changes, sample comparisons, heat flow, independent thermal measurements,
+heating curves, molecular and empirical formulas, particle models,
 ion symbols, compound names, hydrates, aqueous acid formulas, formula groups and mass
 contributions, condensed chains, conversions between grams and moles,
 dry gas pressure, mole ratios, reactant comparisons, role assignment, molecule pairing,

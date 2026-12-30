@@ -3453,7 +3453,254 @@ window.stemChemistry = function (ui) {
     return () => updates.forEach(update => update());
   }
 
+  // Contact between two samples. Give both directions the same treatment.
+  // Use the labels on the shuffled fields, never the numerical option values.
+  function thermalContact({data, model, root, numbers, choices, selects}) {
+    const samples = list(data.samples), readings = list(data.readings), options = list(data.options);
+    const compare = data.display === 'compare', names = distinctLabels(data, 2);
+    if (numbers.length || samples.length !== 2 || new Set(samples).size !== 2 || !samples.every(valid) ||
+        readings.length !== 2 || readings.some(v => !/^-?\d{1,4}(?:\.\d{1,3})?$/.test(v) || +v < -273.15) ||
+        !options.every(valid) || new Set(options).size !== options.length) { return; }
+    const matches = compare && names && atomMatches(root, selects, names);
+    const radios = options.map(name => choices.find(f => optionLabel(f) === name));
+    if (compare) {
+      if (choices.length || !matches || options.length !== 1 || samples.includes(options[0]) ||
+          matches.options.length !== 3 || ![...samples, ...options].every(s => matches.options.includes(s))) { return; }
+    } else if (data.display !== 'flow' || data.labels !== undefined || selects.length ||
+        choices.length !== 3 || options.length !== 3 || new Set(choices.map(f => f.name)).size !== 1 ||
+        radios.some(f => !f || f.type !== 'radio')) { return; }
+
+    panel(model, compare ? t('Compare the samples') : t('Choose the initial heat flow'), compare ?
+      t('Choose a sample or a tie for each comparison. Tap a selection again to clear it.') :
+      t('Choose a direction or no net transfer. The arrow shows your choice.'));
+    const pair = add(model, 'div', 'sc-contact');
+    const arrow = make('span', 'sc-direction');
+    arrow.setAttribute('aria-hidden', 'true');
+    samples.forEach((name, i) => {
+      if (i && !compare) { pair.appendChild(arrow); }
+      const card = add(pair, 'div', 'sc-material');
+      add(card, 'strong', '', name);
+      add(card, 'span', '', readings[i] + ' °C');
+    });
+    if (compare) {
+      const rows = names.map((name, i) => {
+        const row = add(model, 'div', 'sc-compare-row');
+        add(row, 'strong', '', name);
+        return atomOptions(row, matches, () => i);
+      });
+      return () => rows.forEach((sync, i) => sync(names[i]));
+    }
+    const tray = group(model, t('Initial direction'), 'sc-flow');
+    const buttons = radios.map((field, i) => button(tray, options[i], () => {
+      if (!locked(field) && !field.checked) { field.click(); }
+    }));
+    return () => {
+      const selected = radios.findIndex(f => f.checked);
+      text(arrow, ['→', '←', '∅'][selected] || '·');
+      buttons.forEach((b, i) => {
+        b.disabled = locked(radios[i]);
+        pressed(b, i === selected);
+      });
+    };
+  }
+
+  // Each reading owns its precision and button step. Changing instruments
+  // or the active row never initializes, converts or copies a response.
+  function thermalEditor(model, rows, heading, help, annotate) {
+    const badge = panel(model, heading, help);
+    let active = 0;
+    const tabs = rows.length > 1 && group(model, t('Choose a reading'), 'sc-readings');
+    const cards = rows.map((c, i) => {
+      c.title = c.name + ' · ' + c.unit;
+      c.start = 0;
+      c.step = 10 ** -c.digits;
+      c.map = p => c.lo + (p.x - 40) * (c.hi - c.lo) / 280;
+      const select = () => { active = i; sync(); };
+      c.field.addEventListener('input', select);
+      c.field.addEventListener('focus', select);
+      if (!tabs) { return; }
+      const card = button(tabs, '', select, 'sc-reading');
+      add(card, 'span', '', c.name);
+      return {card, reading:add(card, 'strong')};
+    });
+    const config = () => rows[active];
+    const box = add(model, 'div', 'sc-beam sc-thermometer');
+    const title = add(box, 'strong');
+    const surface = add(box, 'div', 'sc-surface sc-ruler');
+    const svg = svgFrame(surface, 360, 76, 'sc-apparatus');
+    const dial = draw(svg, 'g', {});
+    const mark = draw(svg, 'path', {class:'sc-heat-mark'});
+    const thumb = draw(svg, 'circle', {cy:27, r:8, class:'sc-thumb'});
+    const tools = add(box, 'div', 'sc-tools sc-beam-edit');
+    const adjust = adjustments(tools, () => ({...config(), step:config().increment || config().step}));
+    const fine = tools.querySelector('.sc-fine');
+    const zero = button(fine, '0', () => enter(config().field, (0).toFixed(config().digits)));
+    const sign = button(fine, '±', () => {
+      const c = config(), value = read(c.field);
+      if (value !== null && value !== 0 && Math.abs(value) <= c.hi && c.lo < 0) {
+        // Keep decimal zeros and any parentheses around a fraction's numerator.
+        const raw = c.field.value.trim();
+        enter(c.field, raw.replace(/^(\(?)([+-]?)/, (_, open, prefix) => open + (prefix === '-' ? '' : '-')));
+      }
+    });
+    fine.appendChild(fine.querySelector('.sc-clear'));
+    const steps = group(box, '', 'sc-steps');
+    add(steps, 'span', 'sc-label', t('± step'));
+    const picks = [1, 10, 100, 1000].map(factor => button(steps, '', () => {
+      const c = config();
+      if (!locked(c.field)) { c.increment = factor * c.step; sync(); }
+    }));
+    const note = add(box, 'div', 'sc-note');
+    let previous;
+    const sync = instrument(surface, svg, config, (c, value, display, outside) => {
+      const x = v => 40 + 280 * (v - c.lo) / (c.hi - c.lo);
+      const energy = c.unit === 'kJ' || c.unit === 'J';
+      if (previous !== c) {
+        dial.replaceChildren();
+        bar(dial, 40, 20, 280, 14, 'sc-glass', 7);
+        if (!energy && c.lo === 0) { draw(dial, 'circle', {cx:35, cy:27, r:13, class:'sc-rim'}); }
+        for (let k = 0; k <= 20; k++) {
+          const px = 40 + k * 14;
+          line(dial, px, 36, px, k % 5 ? 41 : 46);
+          if (k % 10 === 0) {
+            const n = c.lo + k * (c.hi - c.lo) / 20;
+            word(dial, px, 64, String(+n.toPrecision(10)).replace(/^-/, '−'));
+          }
+        }
+        if (c.lo < 0) { line(dial, x(0), 9, x(0), 41, 'sc-mark'); }
+        previous = c;
+      }
+      text(title, c.title);
+      text(badge, rows.filter(r => r.field.value.trim()).length + ' / ' + rows.length);
+      cards.forEach((item, i) => {
+        if (!item) { return; }
+        const r = rows[i], v = r.field.value.trim();
+        text(item.reading, v ? v.replace(/^-/, '−') + ' ' + r.unit : '— ' + r.unit);
+        pressed(item.card, active === i);
+      });
+      const v = outside ? null : value;
+      const start = x(0), end = x(v || 0), delta = Math.sign(end - start);
+      mark.setAttribute('d', !v ? '' : 'M' + start + ' 27H' + end +
+        (energy && Math.abs(end - start) > 14 ? 'm' + (-10 * delta) + ' -8l' + (10 * delta) + ' 8l' + (-10 * delta) + ' 8' : ''));
+      thumb.setAttribute('visibility', v === null ? 'hidden' : 'visible');
+      thumb.setAttribute('cx', end);
+      adjust(c, value, display.replace(/^-/, '−'));
+      label(zero, t('Set to zero') + ' · ' + c.title);
+      label(sign, t('Change sign') + ' · ' + c.title);
+      zero.disabled = locked(c.field) || v === 0;
+      sign.hidden = c.lo >= 0;
+      sign.disabled = locked(c.field) || !v || sign.hidden;
+      steps.hidden = (c.hi - c.lo) / c.step <= 100;
+      label(steps, t('Button step') + ' · ' + c.title);
+      picks.forEach((pick, i) => {
+        const size = c.step * 10 ** i;
+        pick.hidden = size > c.hi / 2;
+        pick.disabled = locked(c.field) || pick.hidden;
+        pressed(pick, size === (c.increment || c.step));
+        text(pick, +size.toFixed(c.digits) + ' ' + c.unit);
+      });
+      const hint = annotate && annotate(active, v);
+      text(note, outside ? t('Outside the drawing range. The typed response is kept.') : hint || '');
+    });
+    return sync;
+  }
+
+  function thermalFields(rows) {
+    return rows.every(({field, digits, lo, hi}) => {
+      const entry = field.closest('.stem-entry')?.dataset, axis = field.closest('.stem-axis')?.dataset;
+      return (!entry || ((entry.places === undefined || entry.places === String(digits)) &&
+        (!entry.mode || entry.mode === 'number' || (entry.mode === 'count' && !lo && !digits)))) &&
+        (!axis || (+axis.min === lo && +axis.max === hi && axis.precision === String(digits) &&
+          Math.abs(+axis.step - 10 ** -digits) <= 1e-10));
+    });
+  }
+
+  function thermalMeasure({data, model, numbers, choices, selects}) {
+    const names = distinctLabels(data, numbers.length), units = list(data.units);
+    const low = list(data.min), high = list(data.max), digits = list(data.precision);
+    if (!names || !numbers.length || numbers.length > 4 || choices.length || selects.length ||
+        data.display !== undefined || data.unit !== undefined ||
+        [units, low, high, digits].some(a => a.length !== numbers.length) ||
+        units.some((u, i) => !['°C', 'K', 'J', 'kJ'].includes(u) || !measureLimit(high[i], digits[i]) ||
+          !/^-?(?:\d+\.?\d*|\.\d+)$/.test(low[i]) || !(+low[i] === -high[i] || (+low[i] === 0 && !u.endsWith('J'))))) { return; }
+    const rows = numbers.map((field, i) => ({field, name:names[i], unit:units[i],
+      lo:+low[i], hi:+high[i], digits:+digits[i]}));
+    if (!thermalFields(rows)) { return; }
+    return thermalEditor(model, rows, units.every(u => u.endsWith('J')) ? t('Heat transfer') :
+      units.some(u => u.endsWith('J')) ? t('Temperature and heat') : t('Temperature readings'),
+      t('Set each value independently. Drag the marker or use the arrow keys. The step size changes only the − and + buttons.'));
+  }
+
+  // Keep the original plot and its pointer handling. Add straight segments
+  // only between adjacent readings. A missing height must leave a gap.
+  function heatingCurve({data, root, model, numbers, choices, selects}) {
+    const build = data.display === 'plot', rates = data.display === 'rates';
+    const sources = build ? root.querySelectorAll('.stem-scatter') :
+      root.closest('.question')?.querySelectorAll('.stem-scatter[data-y]');
+    if (choices.length || selects.length || !numbers.length || sources?.length !== 1 ||
+        ['units', 'labels', 'min', 'precision'].some(k => data[k] !== undefined)) { return; }
+    const plot = ui.scatterPlot?.(sources[0]);
+    if (!plot || sources[0].matches('[data-refit],[data-slope],[data-intercept]')) { return; }
+    const {svg, xs, ys, X, Y, xScale, yScale, points, fields} = plot;
+    const last = xs[xs.length - 1], hi = yScale.hi, lo = yScale.lo;
+    if (xs.length > (build ? 12 : 50) || xs[0] !== 0 || last > 10000 ||
+        xs.some((x, j) => !Number.isInteger(x) || (j && x <= xs[j - 1]))) { return; }
+    let rows;
+    if (build) {
+      if (data.max !== undefined || sources[0].hasAttribute('data-y') || +sources[0].dataset.step !== 1 ||
+          !Number.isInteger(hi) || hi <= 0 || (lo !== 0 && lo !== -hi) || hi - lo > 100 ||
+          numbers.length !== xs.length || numbers.some((f, i) => f !== fields[i])) { return; }
+      rows = fields.map((field, i) => ({field, name:xs[i] + ' min', unit:'°C', digits:0, lo, hi}));
+    } else {
+      const limits = list(data.max);
+      if ((!rates && data.display !== 'interval') || fields.length || numbers.length !== (rates ? 4 : 3) ||
+          limits.length !== (rates ? 2 : 1) || !limits.every(v => measureLimit(v, '0')) ||
+          ys.length !== xs.length || Math.min(...ys) < 0 || Math.max(...ys) > +limits[0] ||
+          Math.min(...ys) === Math.max(...ys) || numbers.some(f => f.closest('.stem-axis'))) { return; }
+      const titles = rates ? [t('Melting point'), t('Duration'), t('Solid rate'), t('Liquid rate')] :
+        [t('Melting point'), t('Start time'), t('End time')];
+      rows = numbers.map((field, i) => ({field, name:titles[i], unit:i === 0 ? '°C' : rates && i > 1 ? '°C/min' : 'min',
+        digits:0, lo:0, hi:i === 0 ? +limits[0] : rates && i > 1 ? +limits[1] : last}));
+    }
+    if (!thermalFields(rows)) { return; }
+
+    const path = draw(svg, 'path', {class:'sc-heating-line'});
+    svg.insertBefore(path, points[0]);
+    const guide = draw(svg, 'path', {class:'sc-heating-guide'});
+    const point = (x, y) => X(x) + ' ' + Y(y);
+    const segment = (x1, y1, x2, y2) => 'M' + point(x1, y1) + 'L' + point(x2, y2);
+    function show(active, v) {
+      const values = build ? fields.map((f, i) => i === active ? v : read(f)) : ys;
+      const visible = y => y !== null && y >= lo && y <= hi;
+      path.setAttribute('d', values.map((y, i) => !visible(y) ? '' :
+        (visible(values[i - 1]) ? 'L' : 'M') + point(xs[i], y)).join(''));
+      let line = '';
+      if (build) {
+        line = segment(xs[active], lo, xs[active], hi);
+        points.forEach((node, i) => node.classList.toggle('sc-selected-time', i === active));
+      } else if (v !== null) {
+        if (!active && visible(v)) { line = segment(xScale.lo, v, xScale.hi, v); }
+        else if (!rates && active) { line = segment(v, lo, v, hi); }
+        else if (rates && active === 1) { line = segment(0, hi, v, hi); }
+        else if (rates && active > 1) {
+          // A reference slope through the corner, independent of the phase.
+          const run = v ? Math.min(last, (hi - lo) / v) : last;
+          line = segment(0, lo, run, lo + v * run);
+        }
+      }
+      guide.setAttribute('d', line);
+      if (!build && !active && v !== null && !visible(v)) {
+        return t('This temperature is outside the plot. Your reading is kept.');
+      }
+    }
+    return thermalEditor(model, rows, build ? t('Plot temperatures') : t('Read the heating curve'), build ?
+      t('Choose a time, then set its temperature. You can also plot directly or type below.') : rates ?
+      t('Set each value. The dashed guide shows your temperature, elapsed time from zero or slope on the plot above.') :
+      t('Set each value. The dashed guide marks your selected reading on the plot above.'), show);
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'thermal-contact':thermalContact, 'thermal-measure':thermalMeasure, 'heating-curve':heatingCurve,
     'sample-sort':sampleSort, 'matter-measure':matterMeasure, 'density-reading':densityReading,
     'formula-sort':formulaSort, 'name-builder':nameBuilder,
     'formula-builder':formulaBuilder, 'ion-symbol':ionSymbol,

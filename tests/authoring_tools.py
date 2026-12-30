@@ -368,6 +368,56 @@ def property_checks(check):
     check(balances.replace('mass"', 'mass-change"'), pair, 'multipart', error='invalid stem-chem matter-measure')
 
 
+def heat_checks(check):
+    contact = ('<div class="stem-chem" data-kind="thermal-contact" data-display="compare" '
+               'data-samples="Disc|Pan" data-readings="-1.0|6.9" data-labels="Mass|Reading" '
+               'data-options="Tie">$answerbox</div>')
+    sort = ('$questions = array("Reading","Mass")\n$answers = array("Pan","Tie","Disc")\n'
+            '$matchlist = "0,1"')
+    check(contact, sort, 'matching')
+    for old, new in [('Tie', 'Pan'), ('Disc|Pan', 'Disc|Cup'), ('Mass|Reading', 'Mass|Mass'),
+                     ('-1.0|6.9', '-274|2'), ('-1.0|6.9', '2')]:
+        check(contact.replace(old, new), sort, 'matching', error='invalid stem-chem thermal-contact')
+    flow = contact.replace('compare', 'flow').replace('data-labels="Mass|Reading" ', '').replace('Tie', 'Out|In|None')
+    options = '$questions = array("None","In","Out")\n$answer = 1'
+    check(flow, options, 'choices')
+    check(flow.replace('Out|In', 'Out|Out'), options, 'choices', error='invalid stem-chem thermal-contact')
+    check(flow, options.replace('None', 'Both'), 'choices', error='invalid stem-chem thermal-contact')
+
+    scale = ('<div class="stem-chem" data-kind="thermal-measure" data-labels="Rise|Energy" '
+             'data-min="-15|-5" data-max="15|5" data-units="°C|kJ" data-precision="1|2">'
+             '<div class="stem-axis" data-min="-15" data-max="15" data-step="0.1" data-precision="1">'
+             '$answerbox[0]</div><span class="stem-entry" data-places="2">$answerbox[1]</span></div>')
+    pair = '$anstypes = array("number","number")\n$answer = array(-7.5,-4.91)\n$abstolerance = 0.0001'
+    check(scale, pair, 'multipart')
+    for old, new in [('Rise|Energy', 'Rise|Rise'), ('-15|-5', '-15|0'), ('-15|-5', '-15|-4'),
+                     ('°C|kJ', '°C|kg'), ('1|2', '1'), ('15|5', '15|5|5'), ('-15|-5', '-15|-5e0')]:
+        check(scale.replace(old, new), pair, 'multipart', error='invalid stem-chem thermal-measure')
+    check(scale, pair.replace('-4.91', '-5.01'), 'multipart', error='reachable scale')
+    check(scale.replace('data-places="2"', 'data-places="1"'), pair, 'multipart', error='matching entry mode')
+    check(scale.replace('data-min="-15"', 'data-min="0"'), pair, 'multipart', error='matching drawing and axis')
+
+    three = '$anstypes = array("number","number","number")\n$answer = array(7,3,5)'
+    plot = ('<div class="stem-chem" data-kind="heating-curve" data-display="plot">'
+            '<div class="stem-scatter" data-x="0|3|5" data-ymin="-8" data-ymax="8" data-step="1">'
+            '$answerbox[0] $answerbox[1] $answerbox[2]</div></div>')
+    check(plot, three, 'multipart')
+    for old, new in [('-8', '-7'), ('0|3|5', '0|5|3'), ('data-step="1"', 'data-step="0.5"')]:
+        check(plot.replace(old, new), three, 'multipart', error='invalid stem-chem heating-curve')
+    given = '<div class="stem-scatter" data-x="0|3|5|6" data-y="4|7|7|10"></div>'
+    interval = ('<div class="stem-chem" data-kind="heating-curve" data-display="interval" data-max="12">'
+                '$answerbox[0] $answerbox[1] $answerbox[2]</div>')
+    check(given + interval, three, 'multipart')
+    check(given + interval.replace('"12"', '"12e0"'), three, 'multipart', error='invalid stem-chem heating-curve')
+    check(given + interval, three.replace('7,3,5', '7,3,8'), 'multipart', error='reachable scale')
+    for source in ['', given + given, given.replace('0|3|5', '0|3'), given.replace('|10', '|13')]:
+        check(source + interval, three, 'multipart', error='invalid stem-chem heating-curve')
+    rates = interval.replace('interval', 'rates').replace('"12"', '"12|4"').replace('</div>', '$answerbox[3]</div>')
+    four = '$anstypes = array("number","number","number","number")\n$answer = array(7,2,1,3)'
+    check(given + rates, four, 'multipart')
+    check(given + rates.replace('12|4', '12|2'), four, 'multipart', error='reachable scale')
+
+
 def formula_checks(check):
     pair = '$anstypes = array("number","number")\n$answer = array(3,2)\n$abstolerance = 0.000001'
     counts = ('<div class="stem-chem" data-kind="formula-builder" data-display="inventory" '
@@ -674,6 +724,7 @@ Synthetic fixture
     atom_checks(check)
     matter_checks(check)
     property_checks(check)
+    heat_checks(check)
     formula_checks(check)
     swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
     solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'
