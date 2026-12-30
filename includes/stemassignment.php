@@ -174,7 +174,8 @@ function stemAssignmentSteps($now, $cid = 0, $aid = 0, $filled = false, $leave =
 {
     $at = 'cid=' . (int) $cid;
     $steps = [
-        [_('Name'), 'addassessment2.php?' . $at . '&amp;id=' . (int) $aid . '&amp;from=addq2'],
+        // The first page covers the name, type and due date. A completed step links back to the name field.
+        [$now === 0 ? _('Details') : _('Name'), 'addassessment2.php?' . $at . '&amp;id=' . (int) $aid . '&amp;from=addq2'],
         [_('Questions'), 'addquestions2.php?' . $at . '&amp;aid=' . (int) $aid],
         [_('Assign'), ''], // the questions page has the form for it once there is something to assign
     ];

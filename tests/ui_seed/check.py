@@ -3154,6 +3154,13 @@ def check_create_assignment(browser):
             page.get_by_label("Assignment name").fill("Friday practice")
             box = page.get_by_role("button", name="Next: pick questions").first.bounding_box()
             assert box["y"] + box["height"] <= SIZES[size][1], "%s: the next step is off the screen %s" % (size, box)
+            if size == "phone":
+                for width in (360, 390):
+                    page.set_viewport_size({"width": width, "height": SIZES[size][1]})
+                    settings = page.locator(".stem-assessment-advanced > summary").bounding_box()
+                    bar = page.locator(".stem-assessment-start").bounding_box()
+                    assert settings["y"] + settings["height"] + 8 <= bar["y"], (width, settings, bar)
+                    assert settings["height"] >= 44 and overflow(page) <= 0
             page.get_by_text("More settings").click()
             assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
             assert not page.locator("input[name=avail]").first.is_visible()
@@ -3166,6 +3173,10 @@ def check_create_assignment(browser):
                                                              "Correct answer shown: after the last try"], facts.inner_text()
             assert "Students answer everything, then turn it in." in quiz.inner_text(), quiz.inner_text()
             assert "They can take it up to 20 times." in quiz.inner_text(), quiz.inner_text()
+            assert "The best score counts." in quiz.inner_text()
+            for rule, words in (("last", "last"), ("average", "average"), ("best", "best")):
+                page.locator("#keepscore").select_option(value=rule)
+                quiz.get_by_text(re.compile("The %s score counts" % words)).wait_for()
             takes = page.get_by_label("Times they can take it")
             assert takes.count() == 1 and takes.input_value() == "20", "the number of times is not under Type, or not the default"
             assert 0 < takes.bounding_box()["y"] - quiz.bounding_box()["y"] - quiz.bounding_box()["height"] < 80, "it is not right under Type"
@@ -3238,6 +3249,37 @@ def check_create_assignment(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_new_assignment_copy_settings(browser):
+    """A copied quiz inherits the original rules, even when the new assignment began as homework."""
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addassessment2.php?cid=1&block=0")
+            page.get_by_label("Assignment name").fill("Another quiz")
+            page.locator(".stem-types label", has_text="Homework").click()
+            more = page.locator(".stem-assessment-advanced > summary")
+            more.click()
+            source = page.locator("#copyfrom")
+            source.select_option(value="3")
+            notice = page.locator("#addform .stem-field-note", has_text="Type and grading settings")
+            assert "Slope and intercept quiz" in notice.inner_text()
+            assert page.locator(".stem-types, .stem-type-facts").count() == 0
+            source.select_option(value="0")
+            assert not notice.is_visible() and page.locator(".stem-types label", has_text="Homework").locator("input").is_checked()
+            source.select_option(value="3")
+            more.click()
+            assert notice.is_visible() and overflow(page) <= 0
+            page.get_by_role("button", name="Next: pick questions").first.click()
+            page.locator("#potential-questions").wait_for()
+            aid = int(parse_qs(urlsplit(page.url).query)["aid"][0])
+            settings = "SELECT submitby,keepscore,defregens,defattempts FROM imas_assessments WHERE courseid=1 AND id="
+            original = database(ask=settings + "3")
+            assert aid != 3 and original[0][0] == "by_assessment" and database(ask=settings + str(aid)) == original
+            context.close()
+    finally:
+        restore()
+
+
 def check_question_picker(browser):
     """The first question to tick is on the first screen; a click on its row ticks it; every way in still works."""
     try:
@@ -3254,6 +3296,11 @@ def check_question_picker(browser):
             add = page.locator("#addbar button.primary").first
             page.get_by_text("No questions picked").wait_for()
             assert add.is_disabled() and add.is_visible(), "the bar is not there before a question is ticked"
+            assert not page.locator("#addbar .dropdown-toggle").is_visible()
+            assert page.locator("#stem-tick-first").is_visible()
+            if size == "phone":
+                hit = rows.nth(1).locator("td").first.bounding_box()
+                assert min(hit["width"], hit["height"]) >= 44, hit
             rows.nth(1).locator(".stem-qtext").click()
             page.get_by_text("1 picked").wait_for()
             assert boxes.nth(1).is_checked() and add.is_enabled() and add.inner_text() == "Add 1 question", add.inner_text()
@@ -3263,9 +3310,19 @@ def check_question_picker(browser):
             boxes.first.check()
             page.get_by_role("button", name="More for the selected questions").click()
             page.locator("#stem-tick-all").click()
+            assert page.locator("#stem-tick-none:focus").count() == 1
             assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
             page.locator("#addbar").get_by_role("button", name="Clear").click()
             assert page.locator("#selq tbody input:checked").count() == 0 and add.is_disabled()
+            page.locator("#stem-tick-first").click()
+            assert boxes.count() == page.locator("#selq tbody input:checked").count()
+            page.locator("#stem-tick-none").click()
+            first = page.locator("#stem-tick-first")
+            assert first.inner_text() == "Select all %d" % boxes.count()
+            first.press("Enter")
+            assert page.locator("#stem-tick-none:focus").count() == 1
+            page.keyboard.press("Space")
+            assert page.locator("#stem-tick-first:focus").count() == 1 and not page.locator("#selq tbody input:checked").count()
 
             rows.first.locator(".dropdown-toggle").click()
             menu = rows.first.locator(".dropdown-menu").bounding_box()
@@ -3402,6 +3459,7 @@ def check_group_points(browser):
             total = page.locator("#pttotal")
             go(page, "/course/addquestions2.php?cid=1&aid=3")
             assert total.inner_text() == "40" and page.locator(".stem-qname").count() == 4, "the list is not there"
+            assert "different questions from a group" in page.locator(".stem-list-note").inner_text()
             page.get_by_role("button", name="Change points").click()
             first, second = page.get_by_label("Slope between two points"), page.get_by_label("Find the y-intercept")
             assert (first.input_value(), second.input_value()) == ("20", "10")
@@ -3423,6 +3481,7 @@ def check_group_points(browser):
 
             go(page, "/course/addquestions2.php?cid=1&aid=4")  # nobody has started this one
             assert total.inner_text() == "40" and page.locator(".questions-in-assessment .stem-qname").count() == 3
+            assert "work through these questions together" in page.locator(".stem-list-note").inner_text()
             page.wait_for_timeout(500)
             assert points(4) == [9999, 20, 9999], "opening the page changed the points: %s" % points(4)
             assert overflow(page) <= 0, size
@@ -3443,8 +3502,109 @@ def check_group_points(browser):
             assert total.inner_text() == "7" and page.locator(".questions-in-assessment .stem-qname").count() == 3
             assert overflow(page) <= 0, "%s: a group is wider than the screen" % size
             assert points(4) == [7, 7, 7], points(4)
+
+            # With replacement or more picks than questions, students can see different sets.
+            for picks in ("3|1|~11~12~13", "4|0|~11~12~13"):
+                database("UPDATE imas_assessments SET itemorder='%s' WHERE id=4" % picks)
+                go(page, "/course/addquestions2.php?cid=1&aid=4")
+                assert "different questions from a group" in page.locator(".stem-list-note").inner_text(), (picks, size)
+                assert points(4) == [7, 7, 7], (points(4), picks)
             restore()
             context.close()
+    finally:
+        restore()
+
+
+def check_save_and_hide(browser):
+    """Both ways to hide started work say what will happen and keep all student answers and scores."""
+    try:
+        work = "SELECT userid,status,score,HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
+        before = database(ask=work)
+        assert before
+        settings = "SELECT scoresingb,extrefs,keepscore,startdate,enddate FROM imas_assessments WHERE id=3"
+        rules = database(ask=settings)
+        for size in ("phone", "laptop"):
+            database("UPDATE imas_assessments SET avail=1 WHERE id=3")
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addassessment2.php?cid=1&id=3")
+            page.get_by_label("Only me").check()
+            if size == "phone":
+                page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+                controls = page.get_by_role("dialog")
+                stay = controls.get_by_role("button", name="Keep editing")
+                stay.wait_for()
+                assert stay.evaluate("button => button === document.activeElement")
+            else:
+                controls = page.locator("#addform .stem-save-bar")
+            with page.expect_navigation():
+                controls.get_by_role("button", name="Save and hide", exact=True).click()
+            assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[0]]
+            assert database(ask=work) == before, "hiding the assignment changed a record"
+            assert database(ask=settings) == rules, "hiding the assignment changed settings"
+            audit = database(ask="SELECT metadata FROM imas_teacher_audit_log WHERE courseid=1 AND itemid=3 "
+                                 "AND action='Assessment Settings Change' ORDER BY id DESC LIMIT 1")
+            assert json.loads(audit[0][0])["avail"] == {"old": 1, "new": 0}
+            context.close()
+
+        # An edit made alongside hiding still uses the full settings save.
+        database("UPDATE imas_assessments SET avail=1 WHERE id=3")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addassessment2.php?cid=1&id=3")
+        page.locator("#name").fill("Slope quiz for next week")
+        page.get_by_label("Only me").check()
+        with page.expect_navigation():
+            page.get_by_role("button", name="Save and hide", exact=True).click()
+        assert database(ask="SELECT avail,name FROM imas_assessments WHERE id=3") == [[0, "Slope quiz for next week"]]
+        context.close()
+    finally:
+        restore()
+
+
+def check_hide_with_instructions(browser):
+    """Hide-only survives editor normalization and a lost response. Deliberate edits still reach the server."""
+    path = "/course/addassessment2.php?cid=1&id=3"
+    rules = "SELECT scoresingb,extrefs,intro,summary FROM imas_assessments WHERE id=3"
+    work = "SELECT userid,status,score,HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
+    try:
+        database("UPDATE imas_assessments SET intro='<p>Line one<br />Line two</p>',summary='Before class' WHERE id=3")
+        settings, answers = database(ask=rules), database(ask=work)
+        for size, availability in (("phone", 1), ("laptop", 1), ("laptop", 2)):
+            database("UPDATE imas_assessments SET avail=%d WHERE id=3" % availability)
+            context, page = open_page(browser, size, "rrivera")
+            go(page, path)
+            page.wait_for_function("() => window.tinymce?.get('intro')?.initialized && tinymce.get('summary')?.initialized")
+            page.get_by_label("Only me").check()
+            if size == "phone":
+                questions = page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first
+                questions.click()
+                dialog = page.get_by_role("dialog")
+                page.route(re.compile(r"addassessment2\.php"), lambda route: route.abort(), times=1)
+                dialog.get_by_role("button", name="Save and hide").click()
+                page.locator(".stem-save-bar[data-state=failed]").wait_for()
+                assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[1]]
+                questions.click()
+                controls = dialog
+            else:
+                controls = page.locator("#addform .stem-save-bar")
+            with page.expect_navigation():
+                controls.get_by_role("button", name="Save and hide", exact=True).click()
+            assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[0]]
+            assert database(ask=rules) == settings, (size, availability)
+            assert database(ask=work) == answers, (size, availability)
+            context.close()
+
+        database("UPDATE imas_assessments SET avail=1 WHERE id=3")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, path)
+        page.locator(".stem-assessment-rest > summary").click()
+        page.locator(".stem-assessment-description > summary").click()
+        page.frame_locator("#intro_ifr").locator("body").fill("New directions for Wednesday.")
+        page.get_by_label("Only me").check()
+        with page.expect_navigation():
+            page.get_by_role("button", name="Save and hide", exact=True).click()
+        avail, intro = database(ask="SELECT avail,intro FROM imas_assessments WHERE id=3")[0]
+        assert avail == 0 and "New directions for Wednesday." in intro
+        context.close()
     finally:
         restore()
 
@@ -4884,6 +5044,17 @@ def check_assignment_settings(browser):
             rest = lambda: "No changes yet" in bar.inner_text() and not bar.get_by_role("button", name="Undo").is_visible()
             changed = "document.querySelector('#addform .stem-save-said').textContent === 'Changes not saved'"
             assert bar.is_visible() and rest(), "the save bar does not say that nothing has changed: " + bar.inner_text()
+            page.get_by_label("Only me").check()
+            hide = bar.get_by_role("button", name="Save and hide", exact=True)
+            hide.wait_for()
+            assert overflow(page) <= 0 and "stops anyone still working" in page.locator("#stem-hiding").inner_text()
+            page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+            warning = page.get_by_role("dialog")
+            assert "stops anyone still working" in warning.inner_text() and warning.get_by_role("button", name="Save and hide").is_visible()
+            warning.get_by_role("button", name="Keep editing").click()
+            page.get_by_label("Students, on these dates").check()
+            bar.get_by_role("button", name="Save", exact=True).wait_for()
+            assert rest() and page.locator("#stem-hiding").count() == 0
             assert not page.get_by_text("Copy options from").is_visible(), "rare options are on the first screen"
             assert due.is_visible() and overflow(page) <= 0, size
             more = page.locator(".stem-assessment-rest > summary")
