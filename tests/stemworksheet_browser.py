@@ -1007,7 +1007,12 @@ def assert_point_plot(page):
             throw new Error('Expected the unchanged point plot');
         if (unverifiedPictures(result, {}).length !== 2) throw new Error('Descriptions still needed on both versions');
         const covered = svg.replace('cx="52"', 'cx="36"');
-        for (const bad of [covered, covered.replace('fill="#135"', 'fill="white"'),
+        const dark = svg.replace('fill="#fff"', 'fill="black"');
+        const under = svg.replace('<text x="52"', '<circle cx="36" cy="32" r="4" fill="#135"/><text x="52"');
+        const left = svg.replace('x="44"', 'x="16"');
+        const right = svg.replace('x="52" y="17"', 'x="304" y="17"').replace('Reading (°C)', 'I HIDDEN');
+        for (const bad of [dark, under, right, left.replace('>50<', '>150<'), left.replace('>50<', '>-10<'),
+                covered, covered.replace('fill="#135"', 'fill="white"'),
                 covered.replace('fill="#135"', 'fill="black"'), svg.replace('y="17"', 'y="35"'),
                 svg.replace('x="44"', 'x="0"'), svg.replace('>50<', '> <'), 'not a plot']) {
             if (bad === svg) throw new Error('Missing negative case');

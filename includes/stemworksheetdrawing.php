@@ -15,6 +15,7 @@ final class StemWorksheetDrawing {
     private array $labelBands = [];
     private bool $ink = false;
     private bool $checkLabels = false;
+    private bool $plainLabels = true;
 
     private function __construct(private int $width, private int $height) {
         $this->output = new DOMDocument('1.0', 'UTF-8');
@@ -79,7 +80,7 @@ final class StemWorksheetDrawing {
         // Older clients may paint an ordinary SVG without a label check.
         // Use a distinct field which only the new checker can consume.
         if ($builder->checkLabels) {
-            if (count($builder->labelBands) > 12 || $w * $h > 160000) return null;
+            if (!$builder->plainLabels || count($builder->labelBands) > 12 || $w * $h > 160000) return null;
             return ['pointPlot' => $svg, 'token' => $token];
         }
         return ['svg' => $svg, 'token' => $token];
@@ -214,6 +215,7 @@ final class StemWorksheetDrawing {
             // An end-anchored number extends left, independently of its
             // width. Keep the full band for strokes and other scripts.
             $plain = $stroke === 'none' && preg_match('/^[a-zA-Z0-9 .,()°%+−\/-]+$/uD', $node->textContent);
+            if (!$plain || $fontSize > 24 || mb_strlen($node->textContent) > 24) $this->plainLabels = false;
             $tick = $plain && $anchor === 'end' && preg_match('/^[−-]?[0-9]+(?:\.[0-9]+)?$/uD', $node->textContent);
             $right = $tick ? (float)$out->getAttribute('x') + 0.2 * $fontSize : INF;
             $low = $plain ? $y + 0.65 * $fontSize : INF;

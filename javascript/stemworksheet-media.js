@@ -79,69 +79,80 @@ export async function mediaId(figure) {
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// The server has already rebuilt the plot from a restricted set of shapes.
-// Paint separate alpha masks in the same viewport as the eventual PNG.
-// Even white paint or a mark matching the label's color must count.
+// A point can cover the ink, or have the same color as text painted over
+// it. Check the approved drawing's geometry and each label separately at
+// the PNG scale. Do not change the SVG used for the final composite.
 async function clearPlotLabels(source) {
     const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-    const width = Number(svg.getAttribute('width')) * 2, height = Number(svg.getAttribute('height')) * 2;
+    const width = Number(svg.getAttribute('width')), height = Number(svg.getAttribute('height'));
     const shapes = [...svg.querySelectorAll('*')].filter(el => el.localName !== 'g');
     const labels = shapes.filter(el => el.localName === 'text');
     if (svg.localName !== 'svg' || !Number.isInteger(width) || !Number.isInteger(height) ||
-        width < 64 || height < 64 || width > 2048 || height > 2048 || width * height > 640000 ||
+        width < 32 || height < 32 || width > 1024 || height > 1024 || width * height > 160000 ||
         !labels.length || labels.length > 12 || !svg.querySelector('circle')) return false;
+
+    // A first white background is the paper itself. Keep its border and
+    // every other mark, including white circles and earlier paint.
+    const first = shapes[0];
+    if (first.localName === 'rect' && /^#(?:fff|ffffff)$|^white$/i.test(first.getAttribute('fill'))) {
+        first.setAttribute('fill', 'none');
+    }
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
-    const later = new Uint8Array(width * height);
-    async function layer(from, to) {
-        shapes.forEach((el, i) => {
-            if (i < from || i >= to) el.setAttribute('display', 'none');
-            else el.removeAttribute('display');
-        });
+    async function layer(label, x, y, w, h) {
+        for (const el of shapes) {
+            const show = label ? el === label : el.localName !== 'text';
+            if (show) el.removeAttribute('display');
+            else el.setAttribute('display', 'none');
+        }
+        svg.setAttribute('width', w);
+        svg.setAttribute('height', h);
+        svg.setAttribute('viewBox', [x, y, w, h].join(' '));
         const xml = new XMLSerializer().serializeToString(svg);
         const url = URL.createObjectURL(new Blob([xml], {type: 'image/svg+xml'}));
         try {
             const image = new Image();
             image.src = url;
             await image.decode();
-            if (image.naturalWidth * 2 !== width || image.naturalHeight * 2 !== height) throw new Error('Plot dimensions');
-            ctx.clearRect(0, 0, width, height);
-            ctx.drawImage(image, 0, 0, width, height);
-            return ctx.getImageData(0, 0, width, height).data;
+            if (image.naturalWidth !== w || image.naturalHeight !== h) throw new Error('Plot dimensions');
+            canvas.width = 2 * w;
+            canvas.height = 2 * h;
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
         } finally {
             URL.revokeObjectURL(url);
         }
     }
-    // Walk back through paint order. Grid lines underneath text do not
-    // obscure it. Check later shapes and labels with a one-pixel margin.
-    let end = shapes.length;
-    for (let i = end - 1; i >= 0; i--) {
-        if (shapes[i].localName !== 'text') continue;
-        if (end > i + 1) {
-            const paint = await layer(i + 1, end);
-            let painted = false;
-            for (let p = 0; p < later.length; p++) {
-                if (!paint[4 * p + 3]) continue;
-                later[p] = 1;
-                painted = true;
-            }
-            if (!painted) return false;
-        }
-        const label = await layer(i, i + 1);
+    const paint = await layer(null, 0, 0, width, height);
+    const occupied = new Uint8Array(width * height * 4);
+    for (let p = 0; p < occupied.length; p++) occupied[p] = paint[p * 4 + 3];
+    if (!occupied.some(Boolean)) return false;
+    const stride = 2 * width;
+    for (const label of labels) {
+        // The server limits plain labels to 24 characters at up to 24px.
+        // Render the whole run on either side of its anchor so a cut between
+        // glyphs cannot quietly turn 150 into 50 or remove a minus sign.
+        const length = label.textContent.length;
+        if (!length || length > 24) return false;
+        const pad = 64 * (length + 1);
+        const x = Math.floor(Number(label.getAttribute('x'))) - pad;
+        const y = Math.floor(Number(label.getAttribute('y'))) - 64;
+        const mask = await layer(label, x, y, 2 * pad, 128);
         const ink = [];
-        for (let p = 0; p < later.length; p++) {
-            if (!label[4 * p + 3]) continue;
-            if (p < width || p >= later.length - width || p % width === 0 || p % width === width - 1) return false;
-            for (let k = p - width; k <= p + width; k += width) {
-                if (later[k - 1] || later[k] || later[k + 1]) return false;
+        for (let i = 0; i < mask.length / 4; i++) {
+            if (!mask[4 * i + 3]) continue;
+            const col = i % canvas.width, row = Math.floor(i / canvas.width);
+            const px = col + 2 * x, py = row + 2 * y;
+            if (!col || !row || col === canvas.width - 1 || row === canvas.height - 1 ||
+                px < 1 || py < 1 || px >= stride - 1 || py >= 2 * height - 1) return false;
+            const p = py * stride + px;
+            for (let k = p - stride; k <= p + stride; k += stride) {
+                if (occupied[k - 1] || occupied[k] || occupied[k + 1]) return false;
             }
             ink.push(p);
         }
         if (!ink.length) return false;
-        for (const p of ink) later[p] = 1;
-        end = i;
+        for (const p of ink) occupied[p] = 1;
     }
     return true;
 }
