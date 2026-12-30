@@ -1634,6 +1634,54 @@ def assert_documents(page):
         assert b'Entry 1' in doc and b'Entry 2' in doc and b'Entry 3' not in doc
 
 
+def assert_intro_spacing(page):
+    # Size the fixture from this browser's line and page metrics.
+    data = worksheet({'html': '<p>FIRST_MARK</p>', 'key': 'FIRST_ANSWER', 'lines': 3},
+                     {'html': '<p>NEXT_MARK</p>', 'key': 'NEXT_ANSWER', 'pageBreak': True})
+    outputs = project(data)
+    result = page.evaluate("""async ({print:sheet, key}) => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const render = async () => {
+            const pages = await renderPages(document, [sheet], location.origin);
+            const main = document.querySelector('main');
+            const part = document.querySelector('.sheet-question');
+            const size = el => [el.offsetWidth, el.offsetHeight];
+            return {pages, first: main.contains(part),
+                intact: ['INTRO_MARK', 'FIRST_MARK', 'NEXT_MARK'].every(t => document.body.innerText.split(t).length === 2),
+                following: [...document.querySelectorAll('main')].at(-1).innerText.includes('NEXT_MARK'),
+                gap: main.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom,
+                space: [...part.querySelectorAll('.sheet-space')].map(size), image: size(part.querySelector('img')),
+                font: getComputedStyle(part).fontSize, padding: getComputedStyle(part).paddingBlockStart,
+                fits: [...document.querySelectorAll('main')].every(m => m.scrollHeight <= m.clientHeight + 1)};
+        };
+        const item = sheet.questions[0];
+        const prompt = item.html + '<img src="/img/studio/box-plot.png" alt="Box plot">';
+        const out = [];
+        for (const intro of ['INTRO_MARK', '<p>INTRO_MARK</p>']) {
+            sheet.directionsHtml = intro;
+            item.html = prompt;
+            const regular = await render();
+            const sized = async extra => {
+                item.html = prompt + '<div style="height:' + (regular.gap + extra) + 'px">BODY_MARK</div>';
+                return render();
+            };
+            out.push([regular, await sized(21), await sized(54)]);
+        }
+        await renderPages(document, [key], location.origin, {key:true});
+        return {out, text:document.body.innerText};
+    }""", outputs)
+    for regular, near, large in result['out']:
+        assert regular['first'] and near['first'] and not large['first']
+        assert [regular['pages'], near['pages'], large['pages']] == [2, 2, 3]
+        assert regular['padding'] == large['padding'] and near['gap'] >= 0
+        assert len(near['space']) == 3 and near['image'][1] > 0
+        for item in [regular, near, large]:
+            assert item['fits'] and item['following'] and item['intact']
+            for field in ['font', 'image', 'space']:
+                assert item[field] == regular[field]
+    assert 'INTRO_MARK' not in result['text'] and 'FIRST_ANSWER' in result['text'] and 'NEXT_ANSWER' in result['text']
+
+
 def assert_pagination(page):
     # Every item exceeds a full page. Markers let us check sequence and
     # completeness independently of exact local font metrics.
@@ -1745,6 +1793,7 @@ def main():
         print('Passed native scoring, work space, part labels and package reopen checks')
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
+        assert_intro_spacing(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
         assert_private_editor(page)
