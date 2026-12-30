@@ -362,7 +362,7 @@
 	}
 
 	//names by how far they've got, above the score table
-	$stemNeedsGrading = $stemStarted = [];
+	$stemNeedsGrading = $stemStarted = $stemNoDate = [];
 	require_once '../includes/stemprogress.php';
 	$stemLimited = isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
 	if ($aver > 1) {
@@ -386,7 +386,10 @@
 		foreach ($lines as $line) {
 			$stemWhen[$line['userid']] = (int) $line['lastchange'];
 			if (!$stemLimited && $line['thisenddate'] < $now && in_array($line['userid'], $groups['none'])) {
-				$detail[$line['userid']] = _('Missing');
+				$stemNoDate[$line['userid']] = $detail[$line['userid']] = _('Missing');
+			}
+			if (!$line['lastchange'] && $line['score'] > 0 && in_array($line['userid'], $groups['finished'])) {
+				$stemNoDate[$line['userid']] = _('Score entered');
 			}
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
 				$stemScores[$line['userid']] = 100 * $line['score'] / $totalpossible;
@@ -648,7 +651,10 @@
 				echo '<td>&nbsp;</td>';
 			}
 			if ($line['lastchange']==0) {
-				if ($line['starttime']==0) {
+				// A record can exist even when nothing was submitted online. Match the progress list above.
+				if (isset($stemNoDate[$line['userid']])) {
+					echo '<td>', $stemNoDate[$line['userid']], '</td>';
+				} else if ($line['starttime']==0) {
 					echo '<td>', _('Never started'), '</td>';
 				} else {
 					echo '<td>', _('Never turned in'), '</td>';

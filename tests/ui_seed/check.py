@@ -511,7 +511,17 @@ def check_paper_work_not_missing(browser):
             page.locator(".stem-scores > summary").click()
             row = page.locator("#myTable tr", has_text="Whitfield").inner_text()
             assert "Missing" not in row and "15" in row, row
+            assert "Score entered" in row and "Never started" not in row, row
             context.close()
+        # A blank record can exist with no activity. Keep its numerical zero and explain it the same way in both lists.
+        database("UPDATE imas_assessment_records SET score=0 WHERE assessmentid=1 AND userid=8")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "Missing" in page.locator(".stem-who-none li", has_text="Whitfield").inner_text()
+        page.locator(".stem-scores > summary").click()
+        row = page.locator("#myTable tr", has_text="Whitfield")
+        assert "Missing" in row.inner_text() and row.locator("a[href*='uid=8']").first.inner_text().strip() == "0"
+        context.close()
     finally:
         restore()
 
@@ -580,6 +590,9 @@ def check_teacher_screens_lead(browser):
         assert trouble.locator("li").first.locator("span").first.inner_text().startswith("Question ")
         assert page.locator(".stem-gb-key").is_visible()
         first = trouble.locator("li").first
+        page.emulate_media(media="print")
+        assert "Question 1 Slope between two points" in " ".join(first.inner_text().split())
+        page.emulate_media(media="screen")
         first.scroll_into_view_if_needed()
         assert first.evaluate("""row => {
             const r = row.getBoundingClientRect(), hit = document.elementFromPoint(r.right - 8, r.top + 8);
@@ -3898,6 +3911,9 @@ def check_high_contrast(browser):
             menu, by = row.locator(".stem-roster-row-actions > ul").bounding_box(), button.bounding_box()
             assert menu["x"] >= 0 and menu["x"] + menu["width"] <= SIZES[size][0], (size, menu)
             assert min(abs(menu["y"] - by["y"] - by["height"]), abs(menu["y"] + menu["height"] - by["y"])) < 12, (size, menu, by)
+            go(page, "/course/gradebook.php?cid=1&stu=6")
+            first = " ".join(page.locator(".stem-trouble li").first.inner_text().split())
+            assert "Question 1 Slope between two points" in first, first
             context.close()
         context, page = open_page(browser, "laptop", "nalvarez")
         go(page, "/course/course.php?cid=2")

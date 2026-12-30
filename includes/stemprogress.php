@@ -245,11 +245,13 @@ function stemTroubleGroups($missed, $viewUrl, $part)
             $title = $q['name'] === $number ? _('View question') : $q['name'];
             $label = $q['name'] === $number
                 ? ' aria-label="' . Sanitize::encodeStringForDisplay(sprintf(_('View question %d'), $q['n'])) . '"' : '';
-            $out .= '<li><span>' . $number . '</span>'
+            $out .= '<li><span>' . $number . '</span> '
                 . '<a' . $label . ' href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
-                . Sanitize::encodeStringForDisplay($title) . '</a> <span>'
-                . (($q['answer'] ?? '') === '' ? _('View response') : sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>'))
-                . '</span></li>';
+                . Sanitize::encodeStringForDisplay($title) . '</a>';
+            if (($q['answer'] ?? '') !== '') {
+                $out .= ' <span>' . sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>') . '</span>';
+            }
+            $out .= '</li>';
         }
         $out .= '</ul>';
     }
