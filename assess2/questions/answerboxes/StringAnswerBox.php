@@ -58,7 +58,43 @@ class StringAnswerBox implements AnswerBox
         $arialabel = $this->answerBoxParams->getQuestionIdentifierString() .
             (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '');
 
-        if ($answerformat == 'list') {
+        if ($answerformat == 'figuremolecule') {
+            $shorttip = _('Record your molecule answers');
+            $tip = _('Use the model controls or enter six values separated by commas for shape, electron geometry, lone pairs, two atom numbers and angle. Use a dash for each blank.');
+        } else if ($answerformat == 'figureangle') {
+            $shorttip = _('Enter the angle in degrees');
+            $tip = _('Use the protractor or type a whole number from 0 to 180 on the selected scale. The degree sign is optional.');
+        } else if ($answerformat == 'figurepoints' && $displayformat == 'segmentone') {
+            $shorttip = _('Enter one segment');
+            $tip = _('Select one segment or type its two endpoint letters together, in either direction.');
+        } else if ($answerformat == 'figurepoints' && $displayformat == 'segmentmany') {
+            $shorttip = _('Enter the selected segments');
+            $tip = _('Select segments or type each pair of endpoint letters together, in either direction. Separate pairs with commas and use each segment once.');
+        } else if ($answerformat == 'figurepoints') {
+            $shorttip = _('Enter ordered pairs');
+            $tip = _('Plot each letter or enter x,y pairs in order, separated by semicolons. Use a dash for a blank.');
+        } else if ($answerformat == 'figuregrid') {
+            $shorttip = _('Enter the side positions');
+            $tip = _('Move sides or enter row, column, row, column and so on as whole numbers separated by commas.');
+        } else if ($answerformat == 'figuretriangle') {
+            $shorttip = _('Enter the coordinates of B');
+            $tip = _('Move B or enter its horizontal offset from A and its height, separated by a comma. Use up to two decimal places.');
+        } else if ($answerformat == 'isotopemass') {
+            $shorttip = _('Enter the mass number');
+            $tip = _('Type only the mass number after the printed element name.');
+        } else if ($answerformat == 'isotopesymbol') {
+            $shorttip = _('Enter the isotope symbol');
+            $tip = _('Type the mass number, then the element symbol with correct capitalization. For an ion, add its charge at the end, magnitude before sign. Use no spaces.');
+        } else if ($answerformat == 'isotopenuclear') {
+            $shorttip = _('Enter the nuclear symbol');
+            $tip = _('Type ^ and the mass number, then _ and the atomic number, then the element symbol with correct capitalization. For an ion, append its charge, magnitude before sign. Use no spaces.');
+        } else if ($answerformat == 'isotopesuper') {
+            $shorttip = _('Enter the isotope with a superscript mass');
+            $tip = _('Type ^ and the mass number, then the element symbol with correct capitalization. For an ion, append its charge, magnitude before sign. Use no spaces.');
+        } else if ($answerformat == 'isotopeformat') {
+            $shorttip = _('Enter the isotope');
+            $tip = _('Follow the requested isotope notation. Capitalization matters for element symbols.');
+        } else if ($answerformat == 'list') {
             $tip = _('Enter your answer as a list of text separated by commas.  Example:  dog, cat, rabbit.') . "<br/>";
             $shorttip = _('Enter a list of text');
         } else if ($answerformat == 'matrix') {

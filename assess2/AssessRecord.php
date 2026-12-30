@@ -2995,6 +2995,21 @@ class AssessRecord
       $parts_to_score = true;
     }
 
+    // An imported balancing equation counts an unsent coefficient of 1. Save
+    // it only when that raises its score, so it never spends a try for nothing.
+    if (!empty($scoreResult['blankOneParts'])) {
+      require_once __DIR__ . '/../includes/stemstudiobalancefields.php';
+      $triesMax = $this->assess_info->getQuestionSetting($qver['qid'], 'tries_max');
+      foreach (stemStudioBlankOneParts($scoreResult, $parts_to_score) as $pn) {
+        $tries = $qver['tries'][$pn] ?? [];
+        if (count($tries) < $triesMax &&
+            (empty($tries) || $rawparts[$pn] > max(array_column($tries, 'raw') ?: [0]))
+        ) {
+          $parts_to_score[$pn] = true;
+        }
+      }
+    }
+
     // A direct submit skips the entire question's pending autosaves. Older
     // players also list a cleared match for grading. Preserve the clear in
     // either case, except when the question requires scoring all parts.

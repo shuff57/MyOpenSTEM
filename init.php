@@ -23,7 +23,7 @@ if (isset($CFG['hooks']['init'])) {
 	require_once $CFG['hooks']['init'];
 }
 
-$lastvueupdate = '20261231zg';
+$lastvueupdate = '20261231zh';
 
 // setup session stuff
 if (!function_exists('disallowsSameSiteNone')) {

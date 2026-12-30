@@ -1,5 +1,11 @@
 <?php
 
+// Reserve a position in the part heading for the assessment's actual weight.
+// In a paper copy or an ungraded preview the empty span takes up no space.
+function questionPartPointsMarker(int $part): string {
+    return '<span class="question-part-value-' . $part . '"></span>';
+}
+
 /**
  * Validate the point values shared by the quick builder and assessment editor.
  * Return the part values and their whole-number question total.

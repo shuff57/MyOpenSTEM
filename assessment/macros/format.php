@@ -345,7 +345,15 @@ function prettysigfig($aarr, $sigfig, $comma = ',', $choptrailing = false, $orsc
             $sign = '';
         }
         $loga = log10($a);
-        $v = floor(-$loga - 1e-12);
+        // Use the same order of magnitude as roundsigfig(). An epsilon
+        // can round a valid 12-digit answer up to the next power of ten.
+        $v = -1 - floor($loga);
+        if ($v + $sigfig > 308 && preg_match('/^(\d+(?:\.\d+)?)e(-\d+)$/i', json_encode((float)$a), $parts)) {
+            // Scaling past the float exponent range can corrupt the last
+            // digits. Format the coefficient and retain the original scale.
+            $out[] = $sign . prettysigfig($parts[1], $sigfig, $comma, $choptrailing) . 'E' . $parts[2] . $scinot;
+            continue;
+        }
         if ($v + $sigfig <= 0) {
             $multof3 = floor(- ($v + $sigfig) / 3);
             $tmp = round($a / pow(10, $multof3 * 3), $v + $sigfig + $multof3 * 3);
@@ -376,7 +384,7 @@ function prettysigfig($aarr, $sigfig, $comma = ',', $choptrailing = false, $orsc
                 $n = rtrim($n, '0');
                 $n = rtrim($n, '.');
             } else {
-                if (floor(-log10($nv) - 1e-12) != $v) {  //adjust for .009 -> .010 1 sig
+                if (-1 - floor(log10($nv)) != $v) {  //adjust for .009 -> .010 1 sig
                     $n = substr($n, 0, -1);
                 }
                 $n = rtrim($n, '.');

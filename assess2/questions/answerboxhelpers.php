@@ -270,7 +270,25 @@ function rawscoretocolor($sc,$aw) {
 	}
 }
 
-function normalizemathunicode($str) {
+// A copied diagram label can contain thin spaces or tabs. Keep word
+// boundaries before normalizemathunicode removes control characters.
+// The authoring form and both scoring paths share this spelling.
+function figureLabelInput($value): string {
+    // Standalone assessment submissions can contain a JSON number. Keep
+    // its decimal spelling without treating booleans as labels or rounding
+    // a close decimal to a different answer through a PHP string cast.
+    if (is_int($value) || (is_float($value) && is_finite($value))) return json_encode($value);
+    if (!is_string($value)) return '';
+    $text = trim(preg_replace('/[\s\x{feff}]+/u', ' ', $value) ?? '');
+    return mb_strcut($text, 0, 8000, 'UTF-8');
+}
+
+function normalizemathunicode($str, bool $labelWords = false) {
+    // Match printed charges without folding ordinary math or changing
+    // the literal spelling returned to the student's diagram.
+    if ($labelWords) {
+        $str = str_replace(['⁺', '⁻', '&ZeroWidthSpace;'], ['+', '-', ''], $str);
+    }
     $str = preg_replace('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/', '', $str);
     $str = str_replace(array('‒','–','—','―','−'),'-',$str);
     $str = str_replace(array('⁄','∕','⁄ ','÷'),'/',$str);
@@ -306,7 +324,14 @@ function normalizemathunicode($str) {
         'Ψ' => 'Psi',     'ψ' => 'psi',
         'Ω' => 'Omega',   'ω' => 'omega'
     );
-    $str = str_replace(array_keys($greekLetters), array_values($greekLetters), $str);
+    if ($labelWords) {
+        // A standalone symbol or β-actin may use its spelled-out name.
+        // Keep μm distinct from "mum" and never turn νcleus into "nucleus".
+        $str = preg_replace_callback('/(?<!\p{L})[Α-ΡΣ-Ωα-ρσ-ω](?!\p{L})/u',
+            static fn($m) => $greekLetters[$m[0]], $str) ?? '';
+    } else {
+        $str = str_replace(array_keys($greekLetters), array_values($greekLetters), $str);
+    }
 
 	$str = str_replace(
 		array("\xe2\x80\x98", "\xe2\x80\x99", "\xe2\x80\x9c", "\xe2\x80\x9d", "\xe2\x80\x93", "\xe2\x80\x94", "\xe2\x80\xa6"),
