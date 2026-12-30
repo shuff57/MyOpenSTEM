@@ -76,7 +76,9 @@ export default {
         }
 
         if (settings.submitby === 'by_assessment' && settings.allowed_attempts === 1) {
-          out.push({ icon: 'info', str: this.savesSaid() + (this.saysOnce ? '' : ' ' + this.$t('setlist-turn_in_once')) });
+          const when = settings.showscores === 'at_end' && settings.score_on_turn_in && !settings.showwork_after
+            ? ' ' + this.$t('setlist-score_at_end') : '';
+          out.push({ icon: 'info', str: this.savesSaid() + (this.saysOnce ? '' : ' ' + this.$t('setlist-turn_in_once')) + when });
         } else if (settings.submitby === 'by_question' && settings.showscores === 'during' && !settings.showwork_after &&
           !['livepoll', 'drill'].includes(settings.displaymethod)
         ) {

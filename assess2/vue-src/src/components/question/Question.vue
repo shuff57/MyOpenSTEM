@@ -1,5 +1,5 @@
 <template>
-  <div class = "questionwrap questionpane" :class="{ 'one-box': onlyBox, 'own-hint': hint !== '' }" ref="main" tabindex="-1">
+  <div class="questionwrap questionpane" :class="{ 'one-box': onlyBox, 'own-hint': hint !== '', 'math-keys': mathKeys }" ref="main" tabindex="-1">
     <div v-if = "!questionContentLoaded" role="status">
       {{ opensAfter || $t('loading') }}
     </div>
@@ -30,6 +30,7 @@
       @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
     />
+    <span v-if="skip && answerable" class="sr-only reply-status" role="status">{{ announcement }}</span>
     <score-result
       v-if = "showResultLine"
       :qdata = "questionData"
@@ -47,6 +48,8 @@
       :reserve = "skip && !quietNote && !showResultLine"
       :saves = "skip && !quietNote"
       :result = "showResultLine"
+      :settled = "singleAnswer && showResultLine && !changed"
+      :clock-by-button = "!!besideButtons"
       :note = "note"
     />
     <question-helps
@@ -90,7 +93,7 @@
         :role = "b.to ? 'link' : null"
         :data-enter = "b.enter ? '' : null"
         :aria-describedby = "b.pale ? 'scoresays' + qn : null"
-        :disabled = "b.waits && !canSubmit"
+        :disabled = "b.blocked || (b.waits && !canSubmit)"
         @click = "b.press"
       >
         <icons v-if="b.icon" :name="b.icon" alt="" />
@@ -108,8 +111,11 @@
         </button>
         <a v-if="askHref" :href="askHref" target="help">{{ $t('helps-ask_about_question') }}</a>
       </span>
-      <!-- while the answer is on its way, how many tries are left is not known: the words go, and their room stays -->
-      <span v-if="besideButtons" class="submit-says" :class="{ 'not-now': submitting }">{{ besideButtons }}</span>
+      <!-- Keep the space for the try count while waiting. The clock is visual only. -->
+      <span v-if="besideButtons" class="submit-says">
+        <span :class="{ 'not-now': submitting }">{{ besideButtons }}</span>
+        <span v-if="submitting && slowReply" class="answer-waited" aria-hidden="true">{{ $t('answer-waited', { n: waited }) }}</span>
+      </span>
     </div>
     <p v-if="previewGradeAppliedSeed !== null && previewGradeAppliedSeed === questionData.seed" role="status">
       Preview grade applied.
@@ -163,6 +169,7 @@ export default {
       changed: false,
       typingPart: null,
       visitedParts: [],
+      announcement: '',
       note: null, // why a press on the button sent nothing
       unreadableSays: '', // what the only answer box can't read, said on the line under it
       previewGradeAppliedSeed: null,
@@ -215,6 +222,10 @@ export default {
         this.questionData.canretry);
     },
     showSubmit () {
+      // A check already accepted as right has nothing new to send. Editing the answer brings the button back.
+      if (this.singleAnswer && this.checked && this.result === 'correct' && !this.changed && !this.submitting) {
+        return false;
+      }
       return (this.buttonsOk && (
         store.assessInfo.submitby === 'by_question' ||
           store.assessInfo.showscores === 'during' ||
@@ -248,10 +259,24 @@ export default {
     result () {
       return this.status.general;
     },
+    mathKeys () {
+      return this.skip && ['calculated', 'numfunc'].includes(this.onlyBox?.qtype);
+    },
+    singleAnswer () {
+      // Only inputs that report edits (including the math keypad). Separate work and parts can still need resubmission.
+      return this.skip && this.homework && !this.hasSeqNext && !this.hasSubmitAll && !this.canJumpToAnswer &&
+        !Number(this.questionData.showwork) && this.questionData.parts?.length === 1 &&
+        !!this.questionData.parts[0] && !this.questionData.parts[0].req_manual &&
+        (this.mathKeys || ['number', 'string', 'choices', 'multans'].includes(this.onlyBox?.qtype));
+    },
+    revising () {
+      return this.singleAnswer && this.checked && this.changed && this.result === 'correct' && this.buttonsOk;
+    },
     showResultLine () {
       // once the only answer is changed, what was said about the old one no longer holds
-      return this.showScore && this.showResults &&
-        !(this.changed && this.result === 'incorrect' && this.questionData.parts.length === 1);
+      return this.showScore && this.showResults && !this.revising &&
+        !(this.changed && this.questionData.parts.length === 1 &&
+          (this.result === 'incorrect' || (this.singleAnswer && this.result === 'partial')));
     },
     checked () {
       return this.showScore && this.showResults && store.assessInfo.displaymethod !== 'livepoll';
@@ -289,7 +314,7 @@ export default {
         !(this.quiz && this.questionData.tries_max === 1);
     },
     triesLeft () {
-      if (!this.triesApply || !this.questionData.canretry_primary) {
+      if (!this.triesApply || (!this.questionData.canretry_primary && !this.revising)) {
         return '';
       }
       const range = this.questionData.tries_remaining_range;
@@ -301,6 +326,10 @@ export default {
       // what a press does, where it is pressed
       if (!this.skip || !this.active || !this.answerable) {
         return '';
+      }
+      // Editing a correct answer does not withdraw its score or take away the next step.
+      if (this.revising) {
+        return [this.$t('question-unchecked_edit'), this.triesLeft].filter(Boolean).join(' ');
       }
       if (this.finished) {
         // homework ends without a "Turn in", so its last question says that this was all
@@ -318,8 +347,9 @@ export default {
       ].filter(Boolean).join(' ');
     },
     waitsForChange () {
-      // the answer still in the box is the one that was wrong: a press would send nothing and say why
-      return this.showResultLine && this.result === 'incorrect' && !!this.questionData.canretry_primary &&
+      // Another press on the same answer would send nothing and say why.
+      return this.showResultLine && (this.result === 'incorrect' || (this.singleAnswer && this.result === 'partial')) &&
+        !!this.questionData.canretry_primary &&
         this.questionData.parts.length === 1 && !this.submitting &&
         ['number', 'calculated', 'choices', 'multans', 'numfunc', 'string'].includes(this.onlyBox?.qtype);
     },
@@ -329,21 +359,28 @@ export default {
         name: 'check',
         label: this.submitLabel,
         pale: this.waitsForChange,
-        primary: !this.quiz && this.questionData.canretry_primary && !this.finished,
-        enter: !this.quiz && this.questionData.canretry_primary,
+        primary: this.revising || (!this.quiz && this.questionData.canretry_primary && !this.finished),
+        enter: this.revising || (!this.quiz && this.questionData.canretry_primary),
         busy: this.submitting && !store.turningIn,
         waits: true,
         press: this.submitQuestion
       };
       if (this.finished && this.skip) {
         if (this.allFinished) {
-          out.push({ name: 'finish', label: this.$t('question-finish'), primary: true, press: () => actions.gotoSummary() });
+          out.push({
+            name: 'finish',
+            label: this.$t('question-finish'),
+            primary: !this.revising,
+            blocked: this.submitting,
+            press: () => actions.gotoSummary()
+          });
         }
         if (!this.isLast) {
           out.push({
             name: 'next',
             label: this.$t('question-next'),
-            primary: !this.allFinished && !store.turnInBelow,
+            primary: !this.revising && !this.allFinished && !store.turnInBelow,
+            blocked: this.held,
             to: true,
             press: () => this.goTo(this.qn + 1)
           });
@@ -351,14 +388,19 @@ export default {
           out.push({
             name: 'open',
             label: this.$t('question-go_to', { n: this.firstOpen + 1 }),
-            primary: true,
+            primary: !this.revising,
+            blocked: this.held,
             to: true,
             press: () => this.goTo(this.firstOpen)
           });
         }
       }
       if (this.showSubmit) {
-        out.push(check);
+        if (this.revising) {
+          out.unshift(check);
+        } else {
+          out.push(check);
+        }
         if (this.canJumpToAnswer) {
           out.push({ name: 'jump', label: this.$t('question-jump_to_answer'), waits: true, press: this.jumpToAnswer });
         }
@@ -473,6 +515,9 @@ export default {
     slowReply () {
       return store.slowReply;
     },
+    waited () {
+      return store.waited;
+    },
     held () {
       // the student waits for the result, but not for ever: over a slow connection they may go on
       return store.submittingQns.length > 0 && !store.slowReply;
@@ -501,7 +546,7 @@ export default {
       if (this.submitting && !store.turningIn) {
         return this.$t(checks ? 'question-checking' : 'question-sending');
       }
-      if (checks && this.checked && this.questionData.canretry_primary && !this.hasSeqNext && !this.hasSubmitAll &&
+      if (checks && !this.singleAnswer && this.checked && this.questionData.canretry_primary && !this.hasSeqNext && !this.hasSubmitAll &&
         (this.result === 'incorrect' || (this.result === 'partial' && this.status.untried === 0))
       ) {
         return this.$t('question-try_again');
@@ -574,7 +619,10 @@ export default {
         if (now !== this.lastAnswer) {
           this.lastAnswer = now;
           this.note = null;
-          this.changed = this.answerChanged();
+          this.announcement = '';
+          // An empty box isn't a submission, but the earlier verdict no longer describes it.
+          this.changed = this.answerChanged() || (this.singleAnswer && this.checked &&
+            wrap.querySelector('input:is([type=text],[type=hidden])[id^=qn][name^=qn],textarea[name^=qn]')?.value.trim() === '');
         }
       }, 0);
     },
@@ -625,6 +673,39 @@ export default {
       const el = event.target.closest('input[type=text], [id^=mqinput-]');
       this.enteringWrong = el && /ans(red|yel|org)/.test(el.className) &&
         !el.contains(document.activeElement) ? el : null;
+    },
+    readyForCorrection () {
+      // Follow the normal result focus only. Leave the phone keyboard closed and respect a move elsewhere.
+      const score = this.$refs.main?.querySelector('.scoreresult');
+      if (score && this.active && this.skip && document.activeElement !== document.body &&
+        !this.$refs.main.contains(document.activeElement)
+      ) {
+        // The student moved away while waiting. Read the reply without bringing focus back.
+        this.announcement = score.innerText;
+      }
+      if (!this.active || !this.singleAnswer || !this.waitsForChange ||
+        !window.matchMedia('(hover: hover) and (pointer: fine)').matches ||
+        !score || document.activeElement !== score
+      ) {
+        return;
+      }
+      const field = this.$refs.thisqwrap?.querySelector('input[type=text][id^=qn]:enabled');
+      if (field && field.getClientRects().length && field.getBoundingClientRect().bottom > 0 &&
+        field.getBoundingClientRect().top < window.innerHeight) {
+        // Announce the verdict and remaining tries with the selected answer, until the student edits it.
+        const describedBy = field.getAttribute('aria-describedby') || '';
+        field.setAttribute('aria-describedby', (describedBy + ' ' + score.id).trim());
+        field.addEventListener('input', () => {
+          const rest = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id !== score.id);
+          if (rest.join(' ')) {
+            field.setAttribute('aria-describedby', rest.join(' '));
+          } else {
+            field.removeAttribute('aria-describedby');
+          }
+        }, { once: true });
+        field.focus({ preventScroll: true });
+        field.select();
+      }
     },
     selectWrongAnswer () {
       const el = this.enteringWrong;
@@ -694,6 +775,8 @@ export default {
       }
       this.note = null;
       this.pressed = true;
+      this.announcement = '';
+      this.previousTry = Number(this.questionData.try || 0);
       this.focusBack = null;
       const typing = document.activeElement;
       if (this.$refs.thisqwrap.contains(typing) && this.answerChanged()) {
@@ -834,6 +917,9 @@ export default {
       if (comesBackTo) {
         this.changed = this.answerChanged();
         this.lockBoxes();
+      } else if (this.singleAnswer && this.checked) {
+        // The server can restore an edit over a previously checked answer.
+        this.changed = Array.isArray(this.questionData.usedautosave) && this.questionData.usedautosave.includes(0);
       }
       actions.setRendered(this.qn, true);
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
@@ -1041,6 +1127,9 @@ export default {
       this.lockBoxes();
       if (!now) {
         delete sentBoxes[this.qn];
+        if (this.pressed && !store.saveFailed && this.questionData.try > this.previousTry) {
+          this.$nextTick(this.readyForCorrection);
+        }
         this.pressed = false;
         if (this.focusBack && store.saveFailed) {
           this.focusBack.focus({ preventScroll: true }); // nothing came back, so go on where it was

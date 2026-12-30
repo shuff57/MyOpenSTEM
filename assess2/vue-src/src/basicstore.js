@@ -554,8 +554,6 @@ export const actions = {
     window.MQeditor.resetEditor();
     window.imathasAssess.clearTips();
 
-    window.setTimeout(() => this.clearAutosave(qns), 100);
-
     const data = new FormData();
 
     let valstr;
@@ -628,6 +626,8 @@ export const actions = {
       data.append('preview_all', true);
     }
     this.addAutosaveData(data, Object.keys(changedQuestions));
+    // The payload now owns these values. A delayed clear could discard the student's next edit on a fast reply.
+    this.clearAutosave(qns);
 
     window.$.ajax({
       url: store.APIbase + 'scorequestion.php' + store.queryString,
@@ -647,8 +647,7 @@ export const actions = {
           store.saveFailed = response.error !== 'already_submitted';
           this.handleError(response.error);
           if (response.error === 'already_submitted') {
-            response = this.processSettings(response);
-            this.copySettings(response);
+            this.restoreCheckedAnswers(response);
           }
           return;
         } else {
@@ -703,6 +702,11 @@ export const actions = {
               if (!wrapper) {
                 return;
               }
+              // A student may have moved to the header or another control while waiting for this reply.
+              if (store.assessInfo.displaymethod === 'skip' && document.activeElement !== document.body &&
+                !wrapper.parentNode.contains(document.activeElement)) {
+                return;
+              }
               el = wrapper.parentNode.parentNode;
               window.$(el).find('.scoreresult').focus();
             } else {
@@ -728,7 +732,7 @@ export const actions = {
         store.inTransit = false;
         store.submittingQns = [];
         store.turningIn = false;
-        // the 100ms timer has cleared what was just sent; send anything still waiting
+        // Send edits to any other questions that are still waiting.
         this.ensureAutosave();
       });
   },
@@ -741,6 +745,23 @@ export const actions = {
       } else {
         Router.push('/summary');
       }
+    }
+  },
+  restoreCheckedAnswers (response) {
+    response = this.processSettings(response);
+    // A lost reply can surface on Check or on the next autosave. When Vue replaces a box,
+    // compare future edits with the answer the server sent back. Leave other drafts alone.
+    const replaced = Object.keys(response.questions || {}).filter(qn => {
+      const current = store.assessInfo.questions[qn];
+      const received = response.questions[qn];
+      return current?.html !== received.html || current?.seed !== received.seed;
+    });
+    replaced.forEach(qn => this.clearInitValue(qn));
+    this.clearAutosave(replaced);
+    this.copySettings(response);
+    if (replaced.length) {
+      // Only retry the remaining drafts after resolving a conflict. Never repeat a check.
+      this.ensureAutosave();
     }
   },
   doAutosave (qn, partnum, timeactive) {
@@ -931,8 +952,7 @@ export const actions = {
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
           if (response.error === 'already_submitted') {
-            response = this.processSettings(response);
-            this.copySettings(response);
+            this.restoreCheckedAnswers(response);
           }
           return;
         } else if (response.hasOwnProperty('warning')) {

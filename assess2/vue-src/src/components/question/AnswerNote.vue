@@ -4,7 +4,7 @@
       <icons v-if="showsSaved" name="tick" color="currentColor" alt="" class="answer-note-tick" />
       <span role="status">{{ text }}</span>
       <!-- seen only: said aloud, it would be said again every second -->
-      <span v-if="sending && slowReply && waited >= 10" class="answer-waited" aria-hidden="true">{{ ' ' + $t('answer-waited', { n: waited }) }}</span>
+      <span v-if="sending && slowReply && !clockByButton && waited >= 10" class="answer-waited" aria-hidden="true">{{ ' ' + $t('answer-waited', { n: waited }) }}</span>
       <span v-if="sharedHelp && hint && text !== hint" class="answer-format">{{ (text ? ' · ' : '') + hint }}</span>
       <template v-if="offerHelp">
         {{ ' ' }}<button type="button" class="linkbutton answer-more" :aria-expanded="open ? 'true' : 'false'" @click="open = !open" @keydown.esc="open = false">
@@ -44,7 +44,7 @@ export default {
   // unreadable: what the answer box says it can't read, when this line says it for the box
   // noTry: what is in the box has not used a try yet
   components: { Icons },
-  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'partTips', 'sharedHelp', 'unreadable', 'noTry'],
+  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'partTips', 'sharedHelp', 'unreadable', 'noTry', 'settled', 'clockByButton'],
   data: function () {
     return {
       open: false,
@@ -107,7 +107,7 @@ export default {
     },
     savedText () {
       if (!this.saves || this.sending || this.note !== null || this.unsaved || store.unreadable[this.qn] ||
-        this.waiting || this.result || this.otherSending
+        store.somethingDirty || this.waiting || this.result || this.otherSending
       ) {
         return '';
       }
@@ -142,7 +142,8 @@ export default {
         return this.otherSending;
       }
       if (this.saves) {
-        if (this.waiting) {
+        // The server has already marked this answer. Clearing its old autosave can lag by a frame.
+        if (this.waiting && !this.settled) {
           return this.$t('header-work_saving');
         }
         if (this.result || this.showsSaved) {

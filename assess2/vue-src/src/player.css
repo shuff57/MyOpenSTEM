@@ -155,6 +155,16 @@ body:has(#app.assess-player) {
 #app.assess-player .again-says {
   white-space: nowrap;
 }
+/* A blue dot means answered. Only a graded response can earn a tick. */
+#app.assess-player:has(.qstep-written) .answered-count::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: var(--stem-action);
+  content: "";
+}
 #app.assess-player .again-dot {
   display: inline-block;
   width: 9px;
@@ -638,6 +648,29 @@ body:has(#app.assess-player) {
 #app.assess-player .submitbtnwrap .secondarybtn {
   background: var(--ap-surface);
 }
+/* In a narrow desktop window there is no room for the floating keypad beside Check. */
+@media (width < 720px) {
+  body:has(#app.assess-player .skip-question-card .scrollpane > :not(.inactive) > .math-keys .mq-editable-field) > #mqeditor:not(.fixedbottom, .iframeosk) {
+    position: fixed;
+    top: auto !important;
+    bottom: 0;
+    left: 50% !important;
+    translate: -50%;
+  }
+  body:has(> #mqeditor:not(.fixedbottom, .iframeosk, [style*="display: none"])) #app.assess-player .skip-question-card .math-keys {
+    padding-block-end: 11rem;
+  }
+}
+/* A wide single-expression problem has room for the floating keypad beside its controls. */
+@media (min-width: 720px) {
+  #app.assess-player .skip-question-card .math-keys:has(.mq-editable-field) > :is(.submitbtnwrap, .answer-note, .scoreresult) {
+    max-inline-size: min(50%, calc(100% - 420px));
+  }
+  /* The palette stays visible briefly after blur. Keep it off the button until the click is complete. */
+  body:has(#app.assess-player .skip-question-card .scrollpane > :not(.inactive) > .math-keys .mq-editable-field) > #mqeditor:not(.fixedbottom, .iframeosk) {
+    left: min(calc(50% + 16px), calc(100% - 434px)) !important; /* override the editor's inline position below the box */
+  }
+}
 /* "Check answer", "Checking..." and "Try again" are as wide as each other, so nothing beside them moves */
 #app.assess-player .submitbtnwrap .stem-check {
   min-width: 152px;
@@ -650,8 +683,16 @@ body:has(#app.assess-player) {
   color: #6f6b63;
 }
 #app.assess-player .submit-says {
+  display: grid;
+  align-items: center;
   color: var(--ap-muted);
   line-height: 1.4;
+}
+#app.assess-player .submit-says > span {
+  grid-area: 1 / 1;
+}
+#app.assess-player .answer-waited {
+  font-variant-numeric: tabular-nums;
 }
 /* words that do not hold just now keep their room, so nothing under a finger moves */
 #app.assess-player .not-now {
@@ -759,6 +800,12 @@ body:has(#app.assess-player) {
   align-items: center;
   min-height: 44px;
 }
+#app.assess-player .summary-score-total .saved-in-grades {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+}
 /* choices on one line keep apart from each other */
 #app.assess-player .question .inline-choice {
   display: inline-flex;
@@ -780,7 +827,7 @@ body:has(#app.assess-player) {
 #app.assess-player .question ul.nomark > li:has(> input:is([type="radio"], [type="checkbox"]) + label) {
   position: relative;
   margin: 6px 0 0;
-  border: 1px solid var(--ap-border);
+  border: 1px solid var(--stem-control-border, #8a857a);
   border-radius: var(--ap-radius);
 }
 #app.assess-player .question ul.nomark > li:has(> input:checked + label) {
@@ -1391,9 +1438,13 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
     align-items: flex-start;
     min-height: 40px;
   }
+  /* Keep the same tap target through typing, saving and restoring, with space on both sides of a short note. */
+  #app.assess-player .answer-note.reserve.kept {
+    align-items: center;
+  }
   /* what is wrong with an answer, and the way to the help on typing one, take a line more: the button stays under the finger */
   #app.assess-player .answer-note.reserve.helps {
-    min-height: 60px;
+    min-height: max(60px, 3lh);
   }
   #app.assess-player .turn-in-bar {
     margin: 4px -14px -14px;
@@ -1657,6 +1708,12 @@ body.stem-paper-shell #app.assess-player #assess-header.one-line h1::after {
   }
   #app.assess-player #assess-header.one-line .assess-back {
     margin-inline: -12px 0;
+    flex-direction: column;
+    line-height: 1.2;
+    font-size: .875rem;
+  }
+  #app.assess-player .assess-back-word {
+    display: inline;
   }
   #app.assess-player #assess-header.one-line .assess-header-title {
     flex: 1 1 0;

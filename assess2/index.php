@@ -67,6 +67,9 @@ if (!$isdiag && isset($studentid) && !isset($_SESSION['stuview']) && !isset($_SE
 }
 // the finish screen names what is due next, unless this session or course keeps the student on this assignment
 if (!$isdiag && isset($studentid) && !isset($_SESSION['stuview']) && !isset($_SESSION['ltiitemtype']) && empty($lockaid)) {
+  if (!$inTreeReader && !$isltilimited && isset($coursetoolset) && ($coursetoolset & 4) == 0) {
+    $placeinhead .= '<script>window.stemGradesUrl=' . json_encode("$imasroot/course/gradebook.php?cid=$cid", JSON_HEX_TAG) . ';</script>';
+  }
   require_once '../includes/stemstatus.php';
   $next = array_values(array_filter(stemOpenWork($cid, $userid), function ($w) use ($aid) {
     return $w['aid'] != $aid;

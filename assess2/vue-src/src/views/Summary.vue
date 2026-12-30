@@ -10,7 +10,10 @@
         <div class="summary-card summary-score-total">
           <summary-score-total />
           <p v-if="inGrades || teacherHasIt">
-            {{ $t(inGrades ? 'summary-saved_in_grades' : 'summary-teacher_has_it') }}
+            <a v-if="inGrades && gradesUrl" :href="gradesUrl" class="saved-in-grades">
+              {{ $t('summary-saved_in_grades') }} <icons name="right" color="currentColor" alt="" />
+            </a>
+            <template v-else>{{ $t(inGrades ? 'summary-saved_in_grades' : 'summary-teacher_has_it') }}</template>
           </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
@@ -93,12 +96,14 @@ import SummaryReshowQuestions from '@/components/summary/SummaryReshowQuestions.
 import SummaryCategories from '@/components/summary/SummaryCategories.vue';
 import PreviousAttempts from '@/components/PreviousAttempts.vue';
 import VueTabs from '@/components/widgets/VueTabs.vue';
+import Icons from '@/components/widgets/Icons.vue';
 import VueTab from '@/components/widgets/VueTab.vue';
 
 export default {
   name: 'Summary',
   components: {
     SummaryHeader,
+    Icons,
     SummaryScoreTotal,
     SummaryGbScore,
     SummaryScoreList,
@@ -140,6 +145,9 @@ export default {
     inGrades () {
       return !this.ainfo.is_lti && !this.ainfo.is_diag && !this.ainfo.in_practice &&
         this.ainfo.showscores !== 'none' && Number(this.ainfo.cntingb) !== 0;
+    },
+    gradesUrl () {
+      return window.stemGradesUrl || '';
     },
     teacherHasIt () {
       return this.ainfo.submitby === 'by_assessment' && !this.ainfo.can_view_all && !this.ainfo.is_diag;

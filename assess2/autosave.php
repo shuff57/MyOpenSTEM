@@ -143,6 +143,11 @@ if (!$assess_record->checkVerification($verification)) {
   $showscores = $assess_info->showScoresDuring();
   $assessInfoOut['questions'] = array();
   foreach ($qns as $qn=>$parts) {
+    // Refresh only checks that changed since this page loaded. Replacing a different
+    // box with its earlier saved draft would discard the student's newer edit.
+    if ($qn === 'gen' || (isset($verification[$qn]) && $assess_record->checkVerification([$qn => $verification[$qn]]))) {
+      continue;
+    }
     $assessInfoOut['questions'][$qn] = $assess_record->getQuestionObject($qn, $showscores, true, true);
   }
   $assessInfoOut['error'] = "already_submitted";
