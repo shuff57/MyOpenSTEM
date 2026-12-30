@@ -197,7 +197,7 @@ function keyInlines(text) {
         literal(text.slice(start, token.index));
         if (token[0] === '\n') inlines.push({t: 'LineBreak'});
         else if (token[0] === '\t') inlines.push({t: 'RawInline', c: ['openxml', '<w:r><w:tab/></w:r>']});
-        else inlines.push({t: 'Math', c: [{t: 'InlineMath'}, token[1] ?? token[2]]});
+        else inlines.push({t: 'Math', c: [{t: token[2] === undefined ? 'InlineMath' : 'DisplayMath'}, token[1] ?? token[2]]});
         start = token.index + token[0].length;
     }
     literal(text.slice(start));
@@ -229,17 +229,26 @@ export async function teacherWord(sheet, root) {
     }
     const title = ['TEACHER KEY', sheet.label && 'Version ' + sheet.label, points(pointsTotal(sheet)) + ' total'];
     row([bold(title.filter(Boolean).join('  ·  ')), line, bold(sheet.title)], true);
+    const formulaLocations = new Map();
     for (const [i, item] of sheet.questions.entries()) {
         const {text, scoring} = keyDetails(item);
         const content = [bold('Question ' + (i + 1) + '  ·  ' + points(item.points))];
         if (item.heading) content.push({t: 'Str', c: '   '}, ...keyInlines(item.heading));
         if (scoring) content.push(line, {t: 'Str', c: scoring});
-        row([...content, line, ...keyInlines(text)]);
+        content.push(line, ...keyInlines(text));
+        for (const run of content) {
+            if (run.t === 'Math' && !formulaLocations.has(run.c[1])) formulaLocations.set(run.c[1], i + 1);
+        }
+        row(content);
     }
     ast.blocks.push(raw('</w:tbl>'));
     const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx'});
-    if (result.log.some(entry => entry.type === 'CouldNotConvertTeXMath')) {
-        throw new Error('Word could not convert a teacher key equation. Check the notation or print the key instead.');
+    const failed = result.log.find(entry => entry.type === 'CouldNotConvertTeXMath');
+    if (failed) {
+        const number = formulaLocations.get(failed.contents);
+        const location = number ? ' in question ' + number : '';
+        throw new Error('Word could not convert a teacher key equation' + location +
+            '. Check the notation or print the key instead.');
     }
     return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }

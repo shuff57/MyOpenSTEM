@@ -246,7 +246,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         byId('redo').disabled = !redo.length;
     };
 
-    async function output(format, which = version, imageUses = new Map(), previewOnly = false) {
+    async function output(target, which = version, imageUses = new Map(), previewOnly = false) {
+        const format = target === 'key-docx' ? 'key' : target;
         if (!previewOnly && format !== 'json' && format !== 'key' && unverifiedPictures(sheet, library).some(picture =>
             (picture.version === null || picture.version === which) && !reviewed.has(picture.version))) {
             throw new WorksheetFigureWarning('Check the pictures in the student preview before exporting.');
@@ -257,6 +258,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         if (figureTools && format !== 'key') await checkWorksheetFigures(figureTools, sheet, which, format === 'json', imageUses);
         const {worksheet} = await api('checkWorksheet', body);
         if (!worksheet?.questions) throw new Error('Could not verify this worksheet.');
+        // The Word key uses only text, math and scores. A missing prompt
+        // image must not prevent a teacher from downloading the answers.
+        if (target === 'key-docx') return worksheet;
         return resolveMedia(worksheet, format === 'json' || format === 'vershion', format === 'vershion', imageUses);
     }
 
@@ -910,8 +914,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         render();
         return 'Worksheet saved for this assessment.';
     });
-    for (const [name, format] of [['download', 'json'], ['docx', 'docx'], ['key-docx', 'key'], ['vershion', 'vershion']]) {
+    for (const name of ['download', 'docx', 'key-docx', 'vershion']) {
         byId(name).onclick = () => action('Preparing your file…', async () => {
+            const format = name === 'download' ? 'json' : name;
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
@@ -919,7 +924,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }
-            if (format === 'key') {
+            if (format === 'key-docx') {
                 const {teacherWord} = await import('./stemworksheet-word.js?v=12');
                 download(await teacherWord(project, root.dataset.root), fileName + ' - TEACHER KEY.docx');
                 return 'Teacher Word key downloaded. Keep it private and check the answers before use.';

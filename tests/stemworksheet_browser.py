@@ -878,10 +878,7 @@ def assert_picture_reopen(page):
     assert image(again[2]['stem'])['worksheetStudentAlt'] == 'EDITED_WAVE'
 
 
-def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source=None):
-    # Exercise the worksheet editor with a local document. Keep its preview
-    # panel hidden so the test can inspect the exact state sent to PHP.
-    return page.evaluate("""async ([sheet, index, actions, answerText, source]) => {
+WORKSHEET_EDITOR = """
         const {worksheetStudio} = await import('/javascript/stemworksheet.js');
         const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
         const node = (tag, text, parent) => {
@@ -904,6 +901,13 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source
             input.oninput = () => set(input.value);
             return input;
         };
+"""
+
+
+def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source=None):
+    # Exercise the worksheet editor with a local document. Keep its preview
+    # panel hidden so the test can inspect the exact state sent to PHP.
+    return page.evaluate("""async ([sheet, index, actions, answerText, source]) => {""" + WORKSHEET_EDITOR + """
         let attempted = false;
         const api = async (name, body) => {
             if (name === 'worksheetSource' && source) {
@@ -1519,7 +1523,8 @@ def word_archive(page, sheet, *, teacher=False):
     word = page.evaluate("""async ([sheet, teacher]) => {
         const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
         const {studentWord, teacherWord} = await import('/javascript/stemworksheet-word.js');
-        const file = await (teacher ? teacherWord : studentWord)(await resolveMedia(sheet), location.origin);
+        const file = teacher ? await teacherWord(sheet, location.origin)
+            : await studentWord(await resolveMedia(sheet), location.origin);
         return await new Promise((resolve,reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result.split(',')[1]);
@@ -1534,8 +1539,9 @@ def assert_teacher_word(page):
     data = worksheet(
         {'html': '<p>PROMPT_ONLY</p>', 'points': 1, 'parts': [0.3333] * 3,
          'heading': r'Fraction \(x^2\)', 'key': 'Part 1. FIRST_A',
-         'versions': [{'html': '<p>FORM_B</p>', 'points': 1, 'parts': [0.3333] * 3,
-                       'key': 'Part 1. ' + PRIVATE + '\nPart 2. \\(\\frac{5}{8}\\)\nPart 3. <w:br/> & B'}]},
+         'versions': [{'html': '<p>FORM_B</p><img src="/img/studio/box-plot.png">',
+                       'points': 1, 'parts': [0.3333] * 3,
+                       'key': 'Part 1. ' + PRIVATE + '\nPart 2. \\(\\frac{5}{8}\\)\nPart 3. <w:br/> & B \\[x+1\\] END'}]},
         {'html': '<p>Omit</p>', 'key': 'SKIP_A', 'include': False,
          'versions': [{'html': '<p>Omit</p>', 'key': 'SKIP_B', 'points': 4}]},
         {'html': '<p>Lines</p>', 'versions': [{'html': '<p>Line B</p>', 'points': 2,
@@ -1560,7 +1566,8 @@ def assert_teacher_word(page):
         assert all(label.startswith('Question ' + str(i) + ' ') for i, label in enumerate(labels[1:], 1))
         assert PRIVATE in labels[1] and '<w:br/> & B' in labels[1] and 'Fraction' in labels[1]
         assert 'Part 3 · ≈ 0.3333 pts' in labels[1]
-        assert len(rows[1].findall('.//{*}oMath')) == 2 and rows[1].find('.//{*}f') is not None
+        assert len(rows[1].findall('.//{*}oMath')) == 3 and rows[1].find('.//{*}f') is not None
+        assert len(rows[1].findall('.//{*}oMathPara')) == 1 and 'END' in labels[1]
         assert '    a = 1' in labels[2] and 'Part 1.' not in labels[2] and rows[2].find('.//{*}tab') is not None
         assert len(rows[2].findall('.//{*}br')) == 3
         assert 'One score for all parts' in labels[3] and 'Part 1. RED' in labels[3] and 'Part 2. BLUE' in labels[3]
@@ -1575,11 +1582,48 @@ def assert_teacher_word(page):
             assert all(value not in archive.read(name) for value in (PRIVATE.encode(), b'a = 1', b'TEACHER KEY'))
     assert page.evaluate(r"""async data => {
         const {teacherWord} = await import('/javascript/stemworksheet-word.js');
-        data.questions[0].key = '\\(\\notARealMathCommand{2}\\)';
+        const {keyDetails} = await import('/javascript/stemworksheet-pages.js');
+        const value = key => keyDetails({key, parts: []}).text;
+        if (value('Part 1.\n   ') !== 'Teacher review' || value('Part 1.\tYES') !== 'YES' ||
+            value('Part 1.\n    code') !== '    code' || value('Part 1.14') !== 'Part 1.14') return false;
+        data.questions[2].key = '\\(\\notARealMathCommand{2}\\)';
         try { await teacherWord(data, location.origin); }
-        catch (error) { return /teacher key equation/.test(error.message); }
+        catch (error) { return /teacher key equation in question 3/.test(error.message); }
         return false;
     }""", shown['key'])
+    # Missing prompt media cannot affect an answers-only DOCX. Leave the
+    # preview hidden so any attempted image fetch comes from this download.
+    requests = []
+
+    def missing(route):
+        requests.append(route.request.url)
+        route.abort()
+
+    page.route('**/img/studio/box-plot.png', missing)
+    try:
+        with page.expect_download(timeout=5000) as download:
+            page.evaluate("""async data => {""" + WORKSHEET_EDITOR + """
+                root.dataset.root = location.origin;
+                byId('worksheet').hidden = true;
+                const api = async (name, body) => {
+                    if (name !== 'checkWorksheet' || body.output !== 'key' || body.version !== 1)
+                        throw new Error('Wrong key projection');
+                    return {worksheet: data.key};
+                };
+                const editor = worksheetStudio({root, byId, node, field, button, api, run: (_, fn) => fn()});
+                editor.restore({document: data.json, revision: 1});
+                byId('sheet-all-versions').checked = true;
+                byId('sheet-version').value = '1';
+                byId('sheet-version').onchange();
+                await byId('key-docx').onclick();
+                root.remove();
+            }""", shown)
+        assert not requests
+        assert download.value.suggested_filename.endswith(' - B - TEACHER KEY.docx')
+        with zipfile.ZipFile(download.value.path()) as archive:
+            assert PRIVATE.encode() in archive.read('word/document.xml')
+    finally:
+        page.unroute('**/img/studio/box-plot.png', missing)
 
 
 def assert_scoring(page):

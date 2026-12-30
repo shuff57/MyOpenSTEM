@@ -217,7 +217,7 @@ export function keyDetails(item) {
     const scoring = item.parts.length > 1 ? partSummary(item) : item.wholeScoreParts ? 'One score for all parts' : '';
     // Only remove the generated single-part label and its separator.
     // Further indentation and blank lines can be part of an answer.
-    const text = partCount(item) > 1 ? item.key : item.key.replace(/^Part 1\.(?: |$)/, '');
+    const text = partCount(item) > 1 ? item.key : item.key.replace(/^Part 1\.(?:[ \t]?\n|\s|$)/, '');
     return {text: text.trim() ? text : 'Teacher review', scoring};
 }
 
