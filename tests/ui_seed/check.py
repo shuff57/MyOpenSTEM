@@ -3560,6 +3560,55 @@ def check_save_and_hide(browser):
         restore()
 
 
+def check_hide_with_instructions(browser):
+    """Hide-only survives editor normalization and a lost response. Deliberate edits still reach the server."""
+    path = "/course/addassessment2.php?cid=1&id=3"
+    rules = "SELECT scoresingb,extrefs,intro,summary FROM imas_assessments WHERE id=3"
+    work = "SELECT userid,status,score,HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
+    try:
+        database("UPDATE imas_assessments SET intro='<p>Line one<br />Line two</p>',summary='Before class' WHERE id=3")
+        settings, answers = database(ask=rules), database(ask=work)
+        for size, availability in (("phone", 1), ("laptop", 1), ("laptop", 2)):
+            database("UPDATE imas_assessments SET avail=%d WHERE id=3" % availability)
+            context, page = open_page(browser, size, "rrivera")
+            go(page, path)
+            page.wait_for_function("() => window.tinymce?.get('intro')?.initialized && tinymce.get('summary')?.initialized")
+            page.get_by_label("Only me").check()
+            if size == "phone":
+                questions = page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first
+                questions.click()
+                dialog = page.get_by_role("dialog")
+                page.route(re.compile(r"addassessment2\.php"), lambda route: route.abort(), times=1)
+                dialog.get_by_role("button", name="Save and hide").click()
+                page.locator(".stem-save-bar[data-state=failed]").wait_for()
+                assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[1]]
+                questions.click()
+                controls = dialog
+            else:
+                controls = page.locator("#addform .stem-save-bar")
+            with page.expect_navigation():
+                controls.get_by_role("button", name="Save and hide", exact=True).click()
+            assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[0]]
+            assert database(ask=rules) == settings, (size, availability)
+            assert database(ask=work) == answers, (size, availability)
+            context.close()
+
+        database("UPDATE imas_assessments SET avail=1 WHERE id=3")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, path)
+        page.locator(".stem-assessment-rest > summary").click()
+        page.locator(".stem-assessment-description > summary").click()
+        page.frame_locator("#intro_ifr").locator("body").fill("New directions for Wednesday.")
+        page.get_by_label("Only me").check()
+        with page.expect_navigation():
+            page.get_by_role("button", name="Save and hide", exact=True).click()
+        avail, intro = database(ask="SELECT avail,intro FROM imas_assessments WHERE id=3")[0]
+        assert avail == 0 and "New directions for Wednesday." in intro
+        context.close()
+    finally:
+        restore()
+
+
 def check_hidden_after_start(browser):
     """An assignment hidden after students started is not a new draft: it keeps its tabs, its results and its lock."""
     try:

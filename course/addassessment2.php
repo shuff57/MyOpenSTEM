@@ -1100,7 +1100,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var save = bar.querySelector(".primary"), usual = save.textContent;
 	var hideLabel = '.json_encode(_('Save and hide')).';
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
-	var dirty = function () { return !leaving && opened !== null && (typed || held() !== opened); };
+	var uncertain = ""; // a save with no reply may have arrived
+	var dirty = function () { return !leaving && opened !== null && (typed || uncertain !== "" || held() !== opened); };
 	var waiting = function () { return sent !== null && !typed && held() === sent; }; // nothing new since the save on its way
 	var look = function (happened) {
 		setTimeout(function () {
@@ -1114,19 +1115,34 @@ document.addEventListener("DOMContentLoaded", function () {
 	};
 	setTimeout(function () { opened = held(); }, 0); // the form has filled itself in by now
 	["input", "change", "click"].forEach(function (happens) { form.addEventListener(happens, look); });
-	// typing in the summary or intro editor happens in a frame the form never hears from
+	// TinyMCE can reformat even untouched instructions on save. Remember both representations at startup.
+	var editorStarts = new Map();
 	if (window.tinymce) {
-		var watch = function (editor) { editor.on("input change", function () { typed = true; look(); }); };
+		var watch = function (editor) {
+			function remember() {
+				var box = editor.getElement();
+				if (box && box.form === form) {
+					editorStarts.set(box.name, { original: box.value, html: editor.getContent() });
+				}
+			}
+			if (editor.initialized) { remember(); } else { editor.on("init", remember); }
+			editor.on("input change", function () { typed = true; look(); });
+		};
 		tinymce.get().forEach(watch);
 		tinymce.on("AddEditor", function (e) { watch(e.editor); });
 	}
 	// Compare the actual payload, including the editors, for both a form submit and the leave dialog.
 	function markHideOnly(data) {
-		if (typed || opened === null || data.get("avail") !== "0" || !form.querySelector("#stem-hiding")) { return; }
-		var prior = new URLSearchParams(opened);
-		if (prior.get("avail") !== "1") { return; }
-		prior.set("avail", "0");
-		if (prior.toString() === new URLSearchParams(data).toString()) { data.set("hideonly", "1"); }
+		if (typed || uncertain === "full" || opened === null || data.get("avail") !== "0" || !form.querySelector("#stem-hiding")) { return; }
+		var prior = new URLSearchParams(opened), now = new URLSearchParams(data);
+		// Legacy always-visible assignments have neither of the two radio buttons checked at first.
+		if (prior.get("avail") === "0") { return; }
+		prior.delete("avail");
+		now.delete("avail");
+		editorStarts.forEach(function (start, name) {
+			if (prior.get(name) === start.original && now.get(name) === start.html) { now.set(name, start.original); }
+		});
+		if (prior.toString() === now.toString()) { data.set("hideonly", "1"); }
 	}
 	form.addEventListener("submit", function () { leaving = true; });
 	form.addEventListener("formdata", function (e) { if (leaving) { markHideOnly(e.formData); } });
@@ -1152,6 +1168,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			fetch(form.action, { method: "POST", body: data, credentials: "same-origin" }).then(function (answer) {
 				if (!answer.ok || !answer.redirected) { return answer.text().then(function (page) { throw page; }); } // a save sends the browser on to another page
 				opened = sent;
+				uncertain = "";
 				sent = null;
 				look();
 				var more = again && dirty();
@@ -1164,7 +1181,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			}).catch(function (answer) {
 				sent = null;
 				again = false;
-				typed = typed || wrote || answer instanceof Error; // with no answer the save may have arrived all the same
+				typed = typed || wrote;
+				// A lost hide can safely be sent again. A lost edit still needs every field on retry.
+				if (answer instanceof Error) { uncertain = data.has("hideonly") ? "hide" : "full"; }
 				undo.hidden = false;
 				if (!stemSaveBar.signedOut(bar, String(answer))) {
 					stemSaveBar.state(bar, "failed", stemSaveBar.noAnswer(answer) ? bar.dataset.offline : "");
