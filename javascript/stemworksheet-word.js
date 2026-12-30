@@ -100,9 +100,18 @@ function studentWordMath(_, node) {
     const left = tex.slice(0, -1).trimEnd();
     // A sign can itself be the argument of a command. Leave that syntax
     // intact. Ignore spacing commands only when checking the last operand.
-    if (/\\(?:overset|underset|stackrel)(?![a-zA-Z])|\{[<>]\}$/.test(left)) return node;
-    const operand = left.replace(mathSymbol, 'x').replace(/\\[,;:! ]/g, '').trimEnd();
-    if (!/(?:[a-zA-Z0-9)}\]'|!]|\\%|\\right\.)$/.test(operand) || /\\[a-zA-Z]+$/.test(operand)) return node;
+    if (/\{[<>]\}$/.test(left)) return node;
+    // A final "=" can supply the second argument in \overset{?}=.
+    // Only detach it after a complete annotation. Count balanced groups
+    // so a nested accent inside the first argument cannot fool the check.
+    const incomplete = /\\(?:overset|underset|stackrel|[dt]?frac|binom)(?![a-zA-Z]|@@)/;
+    if (incomplete.test(left)) {
+        let groups = left.replace(/@/g, '?').replace(/\\[{}]|\s+/g, '');
+        for (let i = 0; i < 8 && groups.includes('{'); i++) groups = groups.replace(/\{[^{}]*\}/g, '@');
+        if (incomplete.test(groups)) return node;
+    }
+    const operand = left.replace(mathSymbol, ' x').replace(/\\[,;:! ]/g, '').trimEnd();
+    if (!/(?:[\p{L}\p{N})}\]'|!′″]|\\%|\\right\.)$/u.test(operand) || /\\[a-zA-Z]+$/.test(operand)) return node;
     node.c[1] = left;
     return {t: 'Span', c: [['', [], []], [node, {t: 'Str', c: '\u00a0='}]]};
 }
@@ -248,18 +257,29 @@ function keyMath(tex) {
 // as the denominator of \frac{x}{<} as an independent comparison.
 function comparisonLayout(layout) {
     if (!/\{[<>]\}/.test(layout) || layout.includes('@') || layout.includes('{}')) return layout;
-    let reduced = layout.replace(mathSymbol, '@');
-    // Only fold complete atoms. Bound the work even for deeply nested
-    // input, leaving any unrecognised command to the usual strict check.
-    for (let i = 0; i < 8; i++) {
+    let reduced = layout.replace(mathSymbol, '@')
+        .replace(/\\(?:leq?|geq?|neq?)(?![a-zA-Z])/g, '=')
+        .replace(/\\(?:cdot|times|div|pm|angle)(?![a-zA-Z])/g, '*');
+    // Fold only complete atoms. Require both ends of an expression
+    // inside a group, and both arguments of a fraction. Leave unknown
+    // commands, empty operands and excessive nesting to the strict check.
+    for (let i = 0; i < 10; i++) {
         const next = reduced
-            .replace(/\{(?:[a-zA-Z]@?|\d+(?:\.\d+)?|\([+-]?@\)|\|@\||[+-]?@+(?:[-+^_*]@+)*)\}/g, '@')
-            .replace(/\\frac@@|\\(?:sqrt|sin|cos|tan)@/g, '@');
+            .replace(/\{\\(?:sin|cos|tan|log|ln)\}[_^]@@/g, '@')
+            .replace(/@(?:!|\\%)/g, '@')
+            .replace(/\{(?:[a-zA-Z]@?|\d+(?:\.\d+)?|[+-]?@+(?:[-+^_*]@+)*)\}/g, '@')
+            .replace(/\([+-]?@+(?:[-+^_*]@+)*\)|\|[+-]?@+(?:[-+^_*]@+)*\|/g, '@')
+            .replace(/\\(?:frac@@|sqrt(?:\[@\])?@|(?:sin|cos|tan|log|ln|overline|bar|hat|vec)@)/g, '@');
         if (next === reduced) break;
         reduced = next;
     }
     if (reduced.includes('\\')) return layout;
-    return reduced.replace(/@\{([<>])\}(?=[+-]?@)/g, '@$1');
+    // A superscript can cause the source converter to close the left
+    // group after an operator or relation. Only accept this at row start
+    // with a complete expression on the right, never in a script.
+    return reduced
+        .replace(/^(?:\{@\^@[-+]\})*\{[+-]?@+(?:[-+^_*]@+)*\{([<>])\}\}(?=[+-]?@)/, '@$1')
+        .replace(/@\{([<>])\}(?=[+-]?@)/g, '@$1');
 }
 
 function unsupportedKeyMath(tex) {
@@ -276,6 +296,7 @@ function unsupportedKeyMath(tex) {
         (all, phrase) => phrase.trim().length > 1 ? ' T ' : all)
         .replace(/\\\\\*?\s*(?:\[[^\]]*\])?/g, '&')
         .replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
+        .replace(/\\(?:left|right)\./g, '')
         .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
         .replace(/\\[,;:! ]|\\hspace\*?\{[^{}]*\}|[\s~]+/g, '')
         .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')

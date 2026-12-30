@@ -1611,6 +1611,27 @@ def assert_teacher_word(page):
         assert len(root.findall('.//{*}oMath')) == 2 and root.find('.//{*}f') is not None
         assert ''.join(root.itertext()).count('<') == 2 and 'θ' in ''.join(root.itertext())
 
+    # Exercise server-generated style commands immediately before the
+    # symbol, pasted Unicode and complete two-argument TeX annotations.
+    symbols = project(worksheet({
+        'html': r"<p>Find `theta=` ____ and `mu=` ____.</p>"
+                r"<p>\(θ=\) ____ or \(\sin\theta=\) ____ or \(\overset{\to}{v}=\) ____.</p>",
+        'key': '`log(x) lt 2`, `x lt 2*pi`, `|x-2|<5`, `-3<=x<5`, `(x+1)(x-2)>0`, `5!<200`, `root(3)(x)<2`, '
+               '`dy/dx>0`, `log_2(x)<3`, `cos(x)^2 lt sin(x)^2`, `sin(x)^2 + cos(x)^2 > 0`',
+    }))
+    with word_archive(page, symbols['print']) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(m.itertext()) for m in root.findall('.//{*}oMath')]
+        assert len(maths) == 5 and all('=' not in m for m in maths), maths
+        assert all(label in value for label, value in zip(['θ', 'μ', 'θ', 'θ', 'v'], maths))
+        assert ''.join(root.itertext()).count('=') == len(maths)
+    with word_archive(page, symbols['key'], teacher=True) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(''.join(m.itertext()).split()).replace('−', '-') for m in root.findall('.//{*}oMath')]
+        assert maths == ['logx<2', 'x<2⋅π', 'x-2<5', '-3≤x<5', 'x+1x-2>0', '5!<200', '3x<2',
+                         'dydx>0', 'log2x<3', 'cosx2<sinx2', 'sinx2+cosx2>0'], maths
+        assert root.find('.//{*}rad') is not None
+
     # A page-tall non-splitting row can swallow the last line in Writer.
     large = deepcopy(shown['key'])
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
@@ -1642,7 +1663,8 @@ def assert_teacher_word(page):
             '\\begin{array}{c@{=}c}x&y\\end{array}', '\\begin{array}{cc}1&2\\\\\\hline3&4\\end{array}',
             '\\begin{gathered}x+1\\\\=3\\end{gathered}', '\\begin{gathered}x+1\\\\ =3\\end{gathered}',
             '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '{>}{5}', '{x}{<}', '\\frac{x}{>}{5}',
-            '\\frac{}{x}{y}{<}{5}', '\\sqrt{}{x}{<}{5}', '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
+            '\\frac{}{x}{y}{<}{5}', '\\sqrt{}{x}{<}{5}', '\\hat{>}{3}', '\\overset{x}{<}{5}',
+            '\\sin{<}{5}', '\\binom{x}{<}{5}', '\\frac{x}{<}', '{a}^{{b}{>}}{5}', '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }
