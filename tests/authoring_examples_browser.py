@@ -472,16 +472,18 @@ def math_entries(page, root, fixture, layout):
                       f'id="qn{i}" name="qn{i}" aria-label="Value {i}" data-mq="calculated" value=""></span></p>'
                       for i in range(len(answers)))
     fields, _ = mount(page, root, fixture, f'<div class="question">{prompts}</div>', layout, layout)
-    for path in ('mathquill/mathquill-basic.css', 'mathquill/mqeditor.css'):
+    for path in ('mathquill/mathquill-basic.css', 'mathquill/mqeditor.css', 'assess2/vue/css/style.css'):
         page.add_style_tag(url=(root / path).as_uri())
     for path in ('javascript/jquery.min.js', 'mathquill/mathquill.min.js', 'mathquill/mqeditor.js'):
         page.add_script_tag(path=root / path)
+    page.evaluate("MQeditor.setConfig({layoutstyle: 'under', layout: {flow: 'row', contents: [{b: '1'}]}})")
     fields.evaluate_all('''(els, values) => els.forEach((el, i) => {
         el.value = values[i];
         MQeditor.toggleMQ(el, true, true);
     })''', answers)
     editors = page.locator('.stem-entry[data-stem] > .mq-editable-field.ansgrn')
     assert editors.count() == len(answers)
+    assert editors.first.evaluate('el => parseFloat(getComputedStyle(el).paddingRight) >= 17'), layout
     for width in (320, 390, 1280):
         page.set_viewport_size({'width': width, 'height': 900})
         page.evaluate('document.fonts.ready')
@@ -498,6 +500,16 @@ def math_entries(page, root, fixture, layout):
                 assert overflow <= 1, (layout, width, i, overflow)
             if not i:
                 assert alongside, (layout, width, 'short answer controls wrapped')
+        if width == 320:
+            # Longer than the phone. Both ends must be reachable without changing the answer.
+            assert sizes[-1][0] > 0
+            editors.last.click()
+            math = editors.last.locator('.mq-root-block').element_handle()
+            page.keyboard.press('End')
+            page.wait_for_function('el => el.scrollLeft + el.clientWidth >= el.scrollWidth - 1', arg=math)
+            page.keyboard.press('Home')
+            page.wait_for_function('el => el.scrollLeft <= 1', arg=math)
+            page.keyboard.press('Tab')
         assert page.evaluate('Array.from(new FormData(document.forms[0]).values())') == answers
     # Less space than the initial editor width. The buttons can move down.
     page.locator('.question').evaluate("el => el.style.width = '104px'")
@@ -505,6 +517,16 @@ def math_entries(page, root, fixture, layout):
         const box = el.parentElement.getBoundingClientRect();
         return el.getBoundingClientRect().right <= box.right + 1 && el.scrollWidth <= el.clientWidth + 1;
     })'''), layout
+    # Auto-sized tables use the intrinsic width of their cells.
+    page.set_viewport_size({'width': 320, 'height': 900})
+    editors.last.evaluate('''el => {
+        const question = el.closest('.question');
+        question.style.width = '';
+        const row = question.appendChild(document.createElement('table')).insertRow();
+        row.insertCell().textContent = 'Value';
+        row.insertCell().append(el.parentElement);
+    }''')
+    check_width(page, layout + ' table')
 
 
 def check_browser(root, examples):

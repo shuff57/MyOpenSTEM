@@ -1571,11 +1571,12 @@ html.stemui :is(#app.assess-player, .question) .stem-entry[data-stem] > :is(inpu
 }
 /* Leave room for the expression as well as the player's score mark. A
    zero-height block gives short answers a useful starting width without
-   forcing the flex item beyond a narrow column or wrapping its buttons. */
-html.stemui :is(#app.assess-player, .question) .stem-entry[data-stem] > span.mq-editable-field {
+   forcing the flex item beyond a narrow column or wrapping its buttons.
+   In a table, keep the fixed width so a long answer cannot widen the cell. */
+html.stemui :is(#app.assess-player, .question) .stem-entry[data-stem]:not(.question table *) > .mq-editable-field {
   width: auto !important;
 }
-html.stemui .question .stem-entry[data-stem] > .mq-editable-field::before {
+html.stemui .question .stem-entry[data-stem]:not(.question table *) > .mq-editable-field::before {
   content: "";
   display: block;
   width: 14ch;
