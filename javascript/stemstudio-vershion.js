@@ -177,6 +177,9 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
     const directions = sheet.directionsHtml ? instructions(fragmentOf(sheet.directionsHtml)) : answerDocument(sheet.directions);
     const questions = sheet.questions.map((item, index) => {
         const where = 'Question ' + (index + 1);
+        if (item.pictureKeyReview) {
+            throw new Error(where + ' has changed picture choices. Check and confirm the answer under Teacher key before exporting to verSHion.');
+        }
         const write = parrotWriter(sheet.figures, media, notes, where, !!item.wholeScoreParts);
         const body = fragmentOf(item.html);
         body.querySelectorAll('.seqsep, .question-part-points').forEach(node => node.remove());

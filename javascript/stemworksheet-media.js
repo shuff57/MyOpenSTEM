@@ -28,8 +28,8 @@ export function editableContent(element, html, figures) {
 
 export function editedHtml(element) {
     const copy = element.cloneNode(true);
-    for (const img of copy.querySelectorAll('img[data-worksheet-figure]')) {
-        img.setAttribute('src', marker + img.dataset.worksheetFigure);
+    for (const img of copy.querySelectorAll('img')) {
+        if (img.dataset.worksheetFigure) img.setAttribute('src', marker + img.dataset.worksheetFigure);
         delete img.dataset.worksheetFigure;
         delete img.dataset.worksheetOccurrence;
     }

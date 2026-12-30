@@ -56,6 +56,55 @@ function trackChoices(data, partLabel) {
     };
 }
 
+// A pictured choice can have an empty caption, and two choices can even
+// use identical pixels. Follow a complete permutation by editor occurrence.
+// Never infer a new selection from similar captions or a partial move.
+function trackPictureKey(editor, data) {
+    if (data.pictureKeyReview || !data.key || data.key === 'Teacher review' || partCount(data) > 1) return;
+    const list = () => {
+        const lists = editor.querySelectorAll(':is([role="group"], [role="radiogroup"]) > :is(ol, ul)');
+        return lists.length === 1 ? lists[0] : null;
+    };
+    const initial = list();
+    if (!initial?.querySelector('img') || initial.children.length > 26) return;
+    const multiple = initial.parentElement.getAttribute('role') === 'group';
+    const options = () => Array.from(list()?.children || [], option => {
+        const images = Array.from(option.querySelectorAll('img'), img => img.dataset.worksheetOccurrence);
+        return {images: JSON.stringify(images), id: JSON.stringify([images, option.textContent.trim()])};
+    });
+    const before = options();
+    const key = data.key, sets = data.choiceSets;
+    const rows = key.split('\n').map(row => /^([A-Z])(:.*)$/.exec(row));
+    const index = letter => letter.charCodeAt(0) - 65;
+    const keyed = rows.every(row => row && index(row[1]) < before.length) &&
+        (multiple ? sets?.[0]?.length === 1 && sets[0][0] === rows.map(row => row[1]).join('') : rows.length === 1);
+    return () => {
+        const after = options();
+        const same = before.length === after.length;
+        const order = before.map(item => after.findIndex(candidate => candidate.id === item.id));
+        const permutation = same && !order.includes(-1) && new Set(order).size === before.length;
+        const unchanged = same && before.every((item, i) => item.id === after[i].id);
+        if (unchanged || (!permutation && same && before.every((item, i) => item.images === after[i].images))) {
+            if (unchanged && sets) data.choiceSets = sets;
+            delete data.pictureKeyReview;
+            return;
+        }
+        if (keyed && permutation) {
+            const moved = rows.map(([, letter, rest]) => String.fromCharCode(65 + order[index(letter)]) + rest).sort();
+            data.key = moved.join('\n');
+            if (multiple) data.choiceSets = [[moved.map(row => row[0]).join('')]];
+            delete data.pictureKeyReview;
+            return true;
+        } else if (keyed && rows.every(([, letter]) => before[index(letter)].id === after[index(letter)]?.id)) {
+            // Editing an unselected distractor leaves the answer in place.
+            delete data.pictureKeyReview;
+        } else {
+            data.pictureKeyReview = true;
+            delete data.choiceSets;
+        }
+    };
+}
+
 function download(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -334,6 +383,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         // native undo. Neither this index nor the data URL goes into the file.
         const field = pictureFields[property];
         const original = data[field];
+        const images = editable.querySelectorAll('img');
+        images.forEach((img, i) => img.dataset.worksheetOccurrence = i);
         if (original?.length) {
             const labels = node('div', null, parent);
             const describe = pictures => {
@@ -343,9 +394,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 }
             };
             describe(original);
-            const images = editable.querySelectorAll('img');
             if (images.length === original.length) {
-                images.forEach((img, i) => img.dataset.worksheetOccurrence = i);
                 editable.addEventListener('input', () => {
                     const pictures = Array.from(editable.querySelectorAll('img'), img => original[img.dataset.worksheetOccurrence]);
                     if (pictures.length) data[field] = pictures;
@@ -363,6 +412,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             data[property] = editedHtml(editable);
             onChange(editable);
         };
+        return editable;
     }
 
     function editDirections(parent, data, property, label) {
@@ -443,6 +493,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 data.html = p.outerHTML.replaceAll('\n', '<br>');
                 data.key = '';
                 delete data.choiceSets;
+                delete data.pictureKeyReview;
                 delete data.wholeScoreParts;
                 data.issue = '';
                 delete data.diagram;
@@ -451,21 +502,50 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 change(true);
             });
         } else {
-            const checkChoices = trackChoices(data, root.dataset.worksheetPartLabel);
-            editPrompt(parent, data, 'html', 'Question text', () => {
+            let checkChoices, checkPictureKey;
+            const editor = editPrompt(parent, data, 'html', 'Question text', () => {
                 checkChoices();
+                // After a complete move, compare further edits to the new order.
+                if (checkPictureKey?.()) trackOrder();
+                if (answerText.value !== data.key) answerText.value = data.key;
+                showReview();
                 label.textContent = shortText(data);
                 change();
             });
+            function trackOrder() {
+                checkChoices = trackChoices(data, root.dataset.worksheetPartLabel);
+                checkPictureKey = trackPictureKey(editor, data);
+            }
+            trackOrder();
             figureActions({root, tools: figureTools, node, field, button, run, parent, data, figures: sheet.figures,
                 where: 'question ' + (index + 1), change, update: (changes, dialog) => updatePicture(index, changes, dialog)});
             const answer = node('details', null, parent);
             node('summary', 'Teacher key', answer);
-            field(answer, 'Answer for this version', data.key, value => {
+            const answerText = field(answer, 'Answer for this version', data.key, value => {
                 data.key = value;
                 checkChoices();
+                checkPictureKey = trackPictureKey(editor, data);
                 remember();
-            }, {rows: 3}).maxLength = 10000;
+            }, {rows: 3});
+            answerText.maxLength = 10000;
+            let review;
+            function showReview() {
+                if (!data.pictureKeyReview) {
+                    review?.remove();
+                    review = null;
+                } else if (!review) {
+                    answer.open = true;
+                    review = node('div', null, answer);
+                    node('p', 'Picture choices changed. Check the answer letters against the current choices.', review).className = 'ws-warning';
+                    button('Confirm answer for these choices', review, () => {
+                        delete data.pictureKeyReview;
+                        trackOrder();
+                        showReview();
+                        change();
+                    });
+                }
+            }
+            showReview();
         }
         const actions = node('div', null, parent);
         actions.className = 'ws-actions';

@@ -49,6 +49,8 @@ Keep pictures in their own paragraphs, with at most one in the main prompt and o
 
 Studio includes **Circle one** or **Circle all that apply** in the package so students can tell which rule to follow on paper, even when only one checkbox is correct.
 
+When you reorder complete pictured choices, Studio updates the answer letters if it can identify each choice. Moving a picture separately from its caption can make the intended answer unclear. In that case, open **Teacher key**, check the letters and choose **Confirm answer for these choices**. Until then, you can save and print the worksheet. The printed key marks the question for review and the verSHion download waits for confirmation.
+
 Editing the wording above a select-all list keeps its selected letters. Check the key again after editing the choices or the key itself. Studio tracks separate parts independently when it can identify their boundaries. It keeps the selections private when reopening a structured verSHion question, including one with the word “or” as a choice.
 
 For a select-all question with several acceptable sets of answers, Studio keeps the alternatives in the teacher key. The verSHion package uses a written response with the alternatives as its suggested answer. Check the suggested answer when Studio warns that it could not pair choices. If an older file uses an answer letter for the word “or” between choices, the printed key may say **Teacher review**. Compare the original key in the editable file with the assignment and correct it or reload the question before use.

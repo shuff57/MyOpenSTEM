@@ -159,6 +159,7 @@ function stemWorksheetContent(array $item): array {
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
     if ($pictures) $clean['studentPictures'] = $pictures;
     if ($contextPictures) $clean['contextPictures'] = $contextPictures;
+    if (($item['pictureKeyReview'] ?? false) === true) $clean['pictureKeyReview'] = true;
     // A teacher-only list of accepted letter sets for each select-all part.
     // Keep the printed key editable. The exporter checks both against the
     // current choices before transferring any machine-readable selection.
@@ -285,6 +286,7 @@ function stemWorksheetKeySections(string $key, string $heading, int $count): arr
 // An older snapshot could encode an alternative separator as a selected
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): string {
+    if (!empty($form['pictureKeyReview'])) return _('Teacher review');
     $key = $form['key'];
     // Only new snapshots have this count. They always transfer as a single
     // manually graded answer. Even a numbered explanation containing "B: or"
@@ -364,7 +366,8 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
         if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);
         if ($output === 'vershion') {
-            if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
+            if (!empty($form['pictureKeyReview'])) $item['pictureKeyReview'] = true;
+            elseif (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
             $item['id'] = $question['id'];
             $item['title'] = $item['heading'];
         }
