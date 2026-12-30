@@ -204,14 +204,34 @@ function keyInlines(text) {
     return inlines;
 }
 
+// Keep pasted minus and degree signs editable inside equations. Leave
+// text arguments alone, including nested braces and escaped delimiters.
+function keyMath(tex) {
+    // A text command with its opening brace is the only token longer
+    // than two characters. Escaped braces do not change the nesting.
+    let literal = 0;
+    return tex.replace(/\\(?:text[a-z]*|mbox|hbox|operatorname)\*?\s*\{|\\.|[{}−°]/g, token => {
+        if (token.length > 2 || (literal && token === '{')) literal++;
+        if (literal) {
+            if (token === '}') literal--;
+            return token;
+        }
+        if (token === '−') return '-';
+        if (token === '°') return '\\text{°}';
+        return token;
+    });
+}
+
 function unsupportedKeyMath(tex) {
     // The converter can omit labels, rules and colour without a warning.
     if (/\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)\b/.test(tex) ||
-        /\\begin\s*\{[dt]?array\}\s*\{[^}]*\|/.test(tex)) return true;
+        /\\begin\s*\{[dt]?array\}\s*\{[^}]*[|:]/.test(tex)) return true;
+    // A superscript on an empty base prints an editable placeholder.
+    if (/\{\s*\}\s*[\^_]/.test(tex)) return true;
     // Writer can print alignment marks and replace a relation at the
     // boundary of a matrix cell with an error glyph.
     return /\\begin\s*\{(?:align(?:ed)?(?:at)?|flalign|split)\*?\}/.test(tex) ||
-        (/\\begin\s*\{/.test(tex) && /&\s*[=<>]|[=<>]\s*&/.test(tex));
+        (/\\begin\s*\{/.test(tex) && /&\s*(?:[=<>]|\\[gl]t\b)|(?:[=<>]|\\[gl]t)\s*&/.test(tex));
 }
 
 // Use the server's key projection for one version. Never include the
@@ -260,7 +280,8 @@ export async function teacherWord(sheet, root) {
         content.push(line, ...keyInlines(text));
         for (const run of content) {
             if (run.t !== 'Math') continue;
-            const tex = run.c[1];
+            const tex = keyMath(run.c[1]);
+            run.c[1] = tex;
             if (unsupportedKeyMath(tex)) throw equationError(i + 1);
             if (!formulaLocations.has(tex)) formulaLocations.set(tex, i + 1);
         }

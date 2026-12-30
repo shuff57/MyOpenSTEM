@@ -1580,12 +1580,15 @@ def assert_teacher_word(page):
     large = deepcopy(shown['key'])
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
     large['questions'][2]['key'] = 'W' * 9997 + 'END'
+    large['questions'][3]['key'] = r'\(5−3\), \(60°\), \(−5°\text{C}\), \(\text{60°}\)'
     large['questions'][4]['key'] = r'\(\begin{pmatrix}1&2\\3&4\end{pmatrix}\)'
     with word_archive(page, large, teacher=True) as archive:
         rows = ElementTree.fromstring(archive.read('word/document.xml')).findall('.//{*}tr')
         assert rows[1].find('.//{*}cantSplit') is None and 'P38' in ''.join(rows[1].itertext())
         assert rows[2].find('.//{*}cantSplit') is not None
         assert rows[3].find('.//{*}cantSplit') is None and 'END' in ''.join(rows[3].itertext())
+        assert len(rows[4].findall('.//{*}oMath')) == 4
+        assert ''.join(rows[4].itertext()).count('°') == 3
         assert len(rows[5].findall('.//{*}mr')) == 2
     with word_archive(page, shown['docx']) as archive:
         assert b'FORM_B' in archive.read('word/document.xml')
@@ -1599,7 +1602,8 @@ def assert_teacher_word(page):
             value('Part 1.\n    code') !== '    code' || value('Part 1.14') !== 'Part 1.14') return false;
         for (const tex of ['\\notARealMathCommand{2}', 'x\\tag{1}', '\\color{red}{x}',
             '\\begin{array}{c|c}a & b\\end{array}', 'a \\hline b',
-            '\\begin{aligned}x&=2\\\\y&=4\\end{aligned}', '\\begin{array}{cr}x&=2\\end{array}']) {
+            '\\begin{aligned}x&=2\\\\y&=4\\end{aligned}', '\\begin{array}{cr}x&=2\\end{array}',
+            '\\begin{array}{c:c}x&y\\end{array}', '\\begin{matrix}x&\\lt 3\\end{matrix}', '90{}^{\\circ}']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }
