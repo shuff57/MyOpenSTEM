@@ -1,5 +1,5 @@
 import {partCount} from './stemworksheet-parts.js?v=7';
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=10';
+import {formatPrompt, keyDetails, points, pointsTotal} from './stemworksheet-pages.js?v=11';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -81,12 +81,16 @@ function directions(parent, html) {
     return section;
 }
 
+async function wordWriter(root) {
+    const base = root + '/javascript/weavon/';
+    const {createWeavon} = await import(base + 'weavon.js');
+    return createWeavon(fetch(base + 'weavon_wasm.wasm'));
+}
+
 // Convert only the student projection. Weavon preserves native Word math,
 // table cells and list structure. Inject actual Word page and response rules.
 export async function studentWord(sheet, root) {
-    const base = root + '/javascript/weavon/';
-    const {createWeavon} = await import(base + 'weavon.js');
-    const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
+    const weavon = await wordWriter(root);
     const doc = document.implementation.createHTMLDocument();
     const body = doc.body;
     add(body, 'h1', sheet.title + (sheet.label ? ' · Version ' + sheet.label : ''));
@@ -178,5 +182,126 @@ export async function studentWord(sheet, root) {
     });
     if (ending) ast.blocks.push(...read(ending.innerHTML).blocks);
     const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
+    return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+
+// Key text can contain indented programs, literal markup and equations.
+// Build inlines directly. The only raw markup is fixed Word layout.
+function keyInlines(text) {
+    const inlines = [];
+    let start = 0;
+    const literal = value => {
+        if (value) inlines.push({t: 'Str', c: value});
+    };
+    for (const token of text.matchAll(/\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]|\n|\t/g)) {
+        literal(text.slice(start, token.index));
+        if (token[0] === '\n') inlines.push({t: 'LineBreak'});
+        else if (token[0] === '\t') inlines.push({t: 'RawInline', c: ['openxml', '<w:r><w:tab/></w:r>']});
+        else inlines.push({t: 'Math', c: [{t: token[2] === undefined ? 'InlineMath' : 'DisplayMath'}, token[1] ?? token[2]]});
+        start = token.index + token[0].length;
+    }
+    literal(text.slice(start));
+    return inlines;
+}
+
+// Keep pasted minus and degree signs editable inside equations. Leave
+// text arguments alone, including nested braces and escaped delimiters.
+function keyMath(tex) {
+    // A text command with its opening brace is the only token longer
+    // than two characters. Escaped braces do not change the nesting.
+    let literal = 0;
+    return tex.replace(/\\(?:text[a-z]*|mbox|hbox|operatorname)\*?\s*\{|\\.|[{}−°]/g, token => {
+        if (token.length > 2 || (literal && token === '{')) literal++;
+        if (literal) {
+            if (token === '}') literal--;
+            return token;
+        }
+        if (token === '−') return '-';
+        if (token === '°') return '\\text{°}';
+        return token;
+    });
+}
+
+function unsupportedKeyMath(tex) {
+    // The converter can silently omit tags, colours, table rules or
+    // material inserted by a custom array column specification.
+    if (/\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)(?![a-zA-Z])/.test(tex) ||
+        /\\begin\s*\{[dt]?array\}(?!\s*\{[lcr\s]+\})/.test(tex) ||
+        /\\begin\s*\{(?:align(?:ed)?(?:at)?|flalign|split)\*?\}/.test(tex)) return true;
+    // Writer prints error glyphs for a bare relation at either end
+    // of a row, cell or group, and placeholders for baseless scripts.
+    // A literal phrase such as \text{>5} stays together. A relation
+    // by itself in the same command still needs operands in Writer.
+    const layout = tex.replace(/\\(?:text[a-z]*|mbox|hbox)\s*\{([^{}]*)\}/g,
+        (all, phrase) => phrase.trim().length > 1 ? 'T' : all)
+        .replace(/\\\\\*?\s*(?:\[[^\]]*\])?/g, '&')
+        .replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
+        .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
+        .replace(/\\[,;:! ]|\\hspace\*?\{[^{}]*\}|[\s~]+/g, '')
+        .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
+        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}')
+        .replace(/\{\}/g, '');
+    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(layout);
+}
+
+// Use the server's key projection for one version. Never include the
+// worksheet, source data, prompt media or inactive versions as attachments.
+export async function teacherWord(sheet, root) {
+    const invalid = text => /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(text);
+    if (invalid(sheet.title) || sheet.questions.some(item => invalid(item.heading) || invalid(item.key))) {
+        throw new Error('Remove unsupported control characters from the worksheet title, headings or teacher key.');
+    }
+    const weavon = await wordWriter(root);
+    const ast = JSON.parse(weavon.convert({input: '', from: 'html', to: 'json'}));
+    const bold = text => ({t: 'Strong', c: [{t: 'Str', c: text}]});
+    const line = {t: 'LineBreak'};
+    // A repeating table header keeps the private label on continued pages.
+    // Writer can drop the last lines of a page-tall unsplittable row.
+    // Limit that layout to short entries and let longer answers flow.
+    ast.blocks.push(raw('<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' +
+        '<w:tblBorders><w:insideH w:val="single" w:sz="4" w:color="B8C6CF"/></w:tblBorders>' +
+        '<w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/></w:tblCellMar>' +
+        '</w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>'));
+    function row(inlines, header = false, together = true) {
+        const repeat = header ? '<w:tblHeader/>' : '';
+        const keep = together ? '<w:cantSplit/>' : '';
+        ast.blocks.push(raw('<w:tr><w:trPr>' + keep + repeat + '</w:trPr>' +
+            '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>'),
+            {t: 'Para', c: inlines}, raw('</w:tc></w:tr>'));
+    }
+    const title = ['TEACHER KEY', sheet.label && 'Version ' + sheet.label, points(pointsTotal(sheet)) + ' total'];
+    row([bold(title.filter(Boolean).join('  ·  ')), line, bold(sheet.title)], true);
+    function equationError(number) {
+        const location = number ? ' in question ' + number : '';
+        return new Error('Word could not convert a teacher key equation' + location +
+            '. Check the notation or print the key instead.');
+    }
+    const shortLimit = 640;
+    const formulaLocations = new Map();
+    for (const [i, item] of sheet.questions.entries()) {
+        const {text, scoring} = keyDetails(item);
+        const content = [bold('Question ' + (i + 1) + '  ·  ' + points(item.points))];
+        if (item.heading) content.push({t: 'Str', c: '   '}, ...keyInlines(item.heading));
+        if (scoring) {
+            // A long score breakdown can span pages. Start it on the
+            // question line so the label doesn't end a page by itself.
+            content.push(!item.heading && scoring.length > shortLimit ? {t: 'Str', c: '   '} : line, {t: 'Str', c: scoring});
+        }
+        content.push(line, ...keyInlines(text));
+        for (const run of content) {
+            if (run.t !== 'Math') continue;
+            const tex = keyMath(run.c[1]);
+            run.c[1] = tex;
+            if (unsupportedKeyMath(tex)) throw equationError(i + 1);
+            if (!formulaLocations.has(tex)) formulaLocations.set(tex, i + 1);
+        }
+        const entry = [item.heading, scoring, text].join('\n');
+        const brief = entry.length <= shortLimit && (entry.match(/[\n\t]|\\\\|\\\[/g) || []).length <= 12;
+        row(content, false, brief);
+    }
+    ast.blocks.push(raw('</w:tbl>'));
+    const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx'});
+    const failed = result.log.find(entry => entry.type === 'CouldNotConvertTeXMath');
+    if (failed) throw equationError(formulaLocations.get(failed.contents));
     return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
