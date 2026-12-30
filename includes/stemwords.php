@@ -106,7 +106,13 @@ function stemNoteDueTime($cid, $before, $due)
 /** The same distinction as on the teacher's assignment page. Older assessments have other modes. */
 function stemWorkKind($line)
 {
-    return $line['ver'] > 1 ? ($line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework')) : '';
+    if ($line['ver'] <= 1 || !isset($line['submitby'])) {
+        return '';
+    }
+    if (($line['displaymethod'] ?? '') === 'drill') {
+        return _('Drill');
+    }
+    return $line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework');
 }
 
 /** The day alone, for something that has no time worth reading: "Fri, Dec 25" */
