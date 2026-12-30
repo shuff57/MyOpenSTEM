@@ -555,7 +555,7 @@ def check_teacher_screens_lead(browser):
                                                    "Inequalities homework"], work
         trouble = page.locator(".stem-trouble")
         assert trouble.locator("li").count() == 8 and trouble.locator("li:visible").count() == 5
-        assert trouble.locator("h3").count() == 2, "each question group should name its assignment"
+        assert trouble.locator("h3:visible").count() == 2, "each question group should name its assignment"
         assert trouble.locator("li").first.locator("span").first.inner_text().startswith("Question ")
         assert page.locator(".stem-gb-key").is_visible()
         first = trouble.locator("li").first
@@ -566,6 +566,9 @@ def check_teacher_screens_lead(browser):
         }"""), "the response end of a row does not open the problem"
         trouble.locator("summary").click()
         assert trouble.locator("li:visible").count() == 8 and overflow(page) <= 0
+        assert trouble.locator("h3:visible").count() == 3
+        assert trouble.locator("details h3").inner_text() == "Linear equations practice"
+        assert trouble.locator("details li > span:first-child").all_inner_texts() == ["Question 3", "Question 4", "Question 5"]
         trouble.get_by_role("link", name="Match slope and y-intercept to an equation").click()
         page.wait_for_url("**/gbviewassess.php?*uid=6*#qwrap3")
         page.locator("#qwrap3").wait_for()
@@ -3713,6 +3716,8 @@ def check_roster(browser):
         go(page, "/course/listusers.php?cid=1")
         assert page.locator("h1").inner_text() == "Students (8)", page.locator("h1").inner_text()
         assert "below 60%" in page.locator(".stem-gb-key").inner_text()
+        assert "in progress or waiting for a grade" in page.locator(".stem-gb-key").inner_text()
+        assert not page.locator("#myTable tr", has_text="Nair").locator(".stem-roster-grade.stem-low").count()
         assert "or unfinished" in page.locator("#myTable thead").inner_text()
         rows = {row[1].strip(): row for row in page.evaluate(
             "[...document.querySelectorAll('#myTable tbody tr')].map(row => [row.cells[0].innerText, row.cells[1].querySelector('a').innerText,"

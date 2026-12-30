@@ -407,7 +407,7 @@
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
-			. _('Scores and grading options') . '</summary>';
+			. ($isteacher || ($istutor && ($tutoredit&1) == 1) ? _('Scores and grading options') : _('All scores')) . '</summary>';
 	}
 
 	if ($hasUA > 0) {

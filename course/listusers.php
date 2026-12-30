@@ -885,6 +885,7 @@ if ($overwriteBody==1) {
 		<tbody>
 <?php
 			$phone = function ($words) { return '<span class="stem-roster-word">'.$words.'</span>'; }; // the headings are gone there
+			$hasLowGrade = false;
 			foreach ($defaultUserList as $line) {
 				$uid = Sanitize::onlyInt($line['userid']);
 				$fullname = Sanitize::encodeStringForDisplay($line['FirstName'].' '.$line['LastName']);
@@ -939,8 +940,9 @@ if ($overwriteBody==1) {
 						$words[] = sprintf(_('%d not finished'), $begun);
 					}
 					$grade = $grades[$uid] ?? null;
-					$low = $grade !== null && $grade[0] < .6 * $grade[1];
-					echo '<td class="c stem-roster-grade', $grade === null ? ' stem-roster-none' : ($low && empty($unsettled[$uid]) ? ' stem-low' : ''), '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
+					$low = $grade !== null && $grade[0] < .6 * $grade[1] && empty($unsettled[$uid]);
+					$hasLowGrade = $hasLowGrade || $low;
+					echo '<td class="c stem-roster-grade', $grade === null ? ' stem-roster-none' : ($low ? ' stem-low' : ''), '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
 						$grade === null ? '–' : stemPercent($grade[0], $grade[1]).(!empty($togradeby[$uid]) ? ' <small class="stem-note">'.sprintf(_('%d to grade'), $togradeby[$uid]).'</small>' : ''), '</td>';
 					echo '<td class="', $words ? '' : 'stem-roster-none', '" data-sort="', $missing + $begun / 100, '">',
 						$words ? implode(', ', $words) : ($islocked ? '–<span class="sr-only"> '._('locked out').'</span>' : _('None')), '</td>';
@@ -957,7 +959,7 @@ if ($overwriteBody==1) {
 		</tbody>
 	</table>
 	</div>
-	<?= $showwork ? stemScoreKey(_('grade so far below 60%')) : '' ?>
+	<?= $showwork && !empty($hasLowGrade) ? stemScoreKey(_('below 60% with no work in progress or waiting for a grade')) : '' ?>
 	<?= stemRosterBar($cid, $canMessage, $numstu != $numunlocked) ?>
 	<script type="text/javascript">
 		initSortTable('myTable',Array(false,<?= implode(',', array_column($columns, 1)) ?>,false),false);

@@ -225,6 +225,7 @@ function stemTroubleList($missed, $viewUrl)
         . '<p>' . _('Open a question to see the full problem and the student’s work.') . '</p>';
     $i = 0;
     foreach ($byAssignment as $questions) {
+        usort($questions, fn($a, $b) => $a['n'] <=> $b['n']);
         foreach ($questions as $n => $q) {
             if ($i === $shown) {
                 if ($n > 0) {
@@ -232,11 +233,11 @@ function stemTroubleList($missed, $viewUrl)
                 }
                 $out .= '<details><summary>' . sprintf(_('%d more questions'), count($missed) - $shown) . '</summary>';
             }
-            if ($n === 0) {
-                $out .= '<h3>' . Sanitize::encodeStringForDisplay($q['assignment']) . '</h3>';
-            }
             if ($n === 0 || $i === $shown) {
-                $out .= '<ul aria-label="' . Sanitize::encodeStringForDisplay($q['assignment']) . '">';
+                // Repeat the heading when the fold splits an assignment.
+                $heading = 'stem-trouble-group-' . $i;
+                $out .= '<h3 id="' . $heading . '">' . Sanitize::encodeStringForDisplay($q['assignment']) . '</h3>'
+                    . '<ul aria-labelledby="' . $heading . '">';
             }
             $out .= '<li><span>' . sprintf(_('Question %d'), $q['n']) . '</span>'
                 . '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
