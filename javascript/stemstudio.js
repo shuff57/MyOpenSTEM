@@ -1,6 +1,6 @@
 'use strict';
 
-import {worksheetStudio} from './stemworksheet.js?v=24';
+import {worksheetStudio} from './stemworksheet.js?v=25';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=8';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
@@ -130,14 +130,24 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     }
 
     function message(text, error = false, status = 'message') {
-        byId(status).textContent = text;
-        byId(status).classList.toggle('studio-error', error);
+        const target = byId(status);
+        target.textContent = text;
+        target.classList.toggle('studio-error', error);
+        if (status === 'sheet-feedback') {
+            // The visible toolbar is inert during a request. Announce the
+            // same result outside the panels while the controls are locked.
+            byId('sheet-update').textContent = text;
+            if (text && getComputedStyle(byId('sheet-bar')).position === 'static') {
+                target.scrollIntoView({block: 'nearest'});
+            }
+        }
     }
 
     async function run(progress, action, status = 'message') {
         if (state.busy) return;
         state.busy = true;
         gradeRequest++;
+        const source = status === 'sheet-feedback' ? document.activeElement : null;
         const panels = root.querySelectorAll('.studio-panel:not(#studio-ai), #studio-settings, #studio-grade-controls');
         panels.forEach(panel => {
             panel.inert = true;
@@ -155,6 +165,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
                 panel.inert = false;
                 panel.removeAttribute('aria-busy');
             });
+            if (source?.isConnected && document.activeElement === document.body) source.focus({preventScroll: true});
             scheduleGradePoll();
         }
     }

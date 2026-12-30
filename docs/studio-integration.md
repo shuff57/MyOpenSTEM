@@ -39,6 +39,14 @@ pdfinfo "$PRIVATE/worksheet/student.pdf"
 pdftotext -layout "$PRIVATE/worksheet/student.pdf" "$PRIVATE/worksheet/student.txt"
 ```
 
+## Move between editing and preview
+
+Open **Worksheet** and choose **Load questions or open a file** to start or replace a copy. Open a question to edit it. The preview follows its printed number and page, including when an earlier item is excluded. The move buttons use the position in the full list. **Undo** and **Redo** are available during the current editing session. Use **Save worksheet** to keep a private copy with the assessment.
+
+On a phone or tablet, switch between **Edit** and **Preview**. **Show on page** opens the selected question. Choose a page above the preview or a question number below it to return to editing. Use **Fit page** for pagination, **Fit width** for reading, or **Actual size** to inspect details.
+
+Open **Print & export** for student copies. **Teacher files** contains the key and editable files. If a picture answer needs review, choose the review button to open the flagged question and version. Check each flagged version before printing all keys. The letter on the Word and verSHion buttons identifies the single version they export.
+
 ## Inspect the result
 
 - Use **Preview as student** on a location, comparison or plant cell activity. Check keyboard selection, clearing the response and returning to the draft. Preview responses are temporary. If the local activity script cannot load, Studio labels the preview as static and points to the practice controls. The assignment link opens the assigned version. Include `assessment/libs/figureviews.js` with its PHP library when updating the app.

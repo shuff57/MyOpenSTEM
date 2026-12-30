@@ -1,5 +1,5 @@
 import {addChoiceHints, choiceInstruction, numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
-import {formatPrompt} from './stemworksheet-pages.js?v=7';
+import {formatPrompt} from './stemworksheet-pages.js?v=8';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=9';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.

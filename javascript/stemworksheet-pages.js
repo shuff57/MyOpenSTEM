@@ -317,7 +317,7 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
     doc.title = sheets[0].title + (key ? ' - TEACHER KEY' : ' - Student worksheet') +
         (sheets.length === 1 && sheets[0].label ? ' - ' + sheets[0].label : '');
     if (popup) add(doc.body, 'div', 'sheet-toolbar', 'Preparing pages…');
-    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=2'), styles(doc, root + '/katex/katex.min.css')]);
+    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=3'), styles(doc, root + '/katex/katex.min.css')]);
     let count = 0;
     for (const sheet of sheets) {
         const stage = add(doc.body, 'div', 'sheet-page');
