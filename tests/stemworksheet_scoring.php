@@ -100,12 +100,24 @@ foreach (['<svg><circle/></svg>', '<img src="/img/studio/box-plot.png">', '<butt
 }
 foreach (['<span aria-hidden="true">5 ft</span><span class="sr-only">five feet</span>',
     '<pre role="img" aria-hidden="true">A | ***</pre>',
+    '<details><summary>Watch</summary><video src="lesson.mp4"></video></details>',
+    '<div popover><canvas></canvas></div>', '<label>Upload<input type="file" style="opacity:0"></label>',
+    '<div aria-hidden="true"><div style="width:40px;height:90px;background:red"></div></div>',
+    '<div aria-hidden="true" role=" img "></div>',
+    '<table><tr><td>Mass</td><td aria-hidden="true">12</td></tr></table>',
+    '<ol><li aria-hidden="true">5 ft</li></ol>',
     '<table aria-hidden="true"><tr><td>12</td></tr></table>'] as $given) {
     $graph['text'] = 'Use this ' . $given . ' to calculate. $answerbox';
     $missing = stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4);
     checkPaper($missing['issue'] === 'interactive' && $missing['key'] === '' &&
         !preg_match('/5 ft|five feet|12|\*\*\*/', $missing['html']), 'Withhold the task when a given could be lost');
 }
+$spacer = '<table><tr><td rowspan="2">A</td><td>B</td></tr><tr aria-hidden="true"><td>&nbsp;</td></tr>' .
+    '<tr><td>C</td><td>D</td></tr></table>';
+$spaced = stemStudioWorksheetHtml($spacer, origin: 'native');
+checkPaper(substr_count($spaced, '<tr>') === 3 && str_contains($spaced, 'rowspan="2"') &&
+    !str_contains($spaced, 'aria-hidden') && !str_contains($spaced, 'worksheet-unsupported'),
+    'Keep the blank row under a spanning cell');
 foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>', '<!-- <video></video> -->',
     '<canvas style="display:none"></canvas>', '<input type="file" hidden>',
     '<table><tr aria-hidden="true"><td>&nbsp;</td></tr></table>',

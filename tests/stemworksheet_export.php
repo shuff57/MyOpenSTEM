@@ -213,6 +213,9 @@ foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . 
     '<svg aria-hidden="true"><text>' . $private . '</text></svg>',
     '<span aria-hidden="true">' . $private . '</span>',
     '<pre role="img" aria-hidden="true">' . $private . '</pre>',
+    '<table><tr><td>Mass</td><td aria-hidden="true">' . $private . '</td></tr></table>',
+    '<ol><li aria-hidden="true"><img src="/img/studio/box-plot.png"></li></ol>',
+    '<details><summary>Help</summary><video src="activity"></video></details>',
     '<select><option>One <span aria-hidden="true">' . $private . '</span></option></select>',
     '<select><option>Two <canvas></canvas></option></select>',
     '<div aria-hidden="true"><img src="/img/studio/box-plot.png" alt="' . $private . '"></div>',
@@ -230,7 +233,7 @@ foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . 
     $checked = stemStudioValidateWorksheet($case);
     verifyStudio(!str_contains(json_encode($checked), $private) && $checked['questions'][0]['issue'] === 'interactive',
         'Script, scoped visibility and unsupported media cannot become student text');
-    foreach (['print', 'docx'] as $format) {
+    foreach (['print', 'docx', 'key', 'vershion'] as $format) {
         verifyStudio($blocked($case, $format), 'Unsupported imports stay blocked on reopen');
         verifyStudio($blocked($paper + ['directionsHtml' => $unprintable], $format), 'Directions cannot drop interactive content');
         verifyStudio($blocked($paper + ['endingHtml' => $unprintable], $format), 'End notes cannot drop interactive content');

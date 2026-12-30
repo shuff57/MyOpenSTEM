@@ -34,10 +34,12 @@ function stemWorksheetImagePath(string $url): ?string {
 
 function stemWorksheetHidden(DOMElement $node): bool {
     $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+    // A transparent upload field can sit over a visible custom label.
+    if ($node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'file') {
+        return $node->hasAttribute('hidden') || preg_match('/(?:^|;)display:none(?:!important)?(?:;|$)/', $styles);
+    }
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
         $node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'hidden' ||
-        $node->hasAttribute('popover') ||
-        in_array($node->tagName, ['details', 'dialog'], true) && !$node->hasAttribute('open') ||
         preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
         preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
             $node->getAttribute('class'));
@@ -84,12 +86,6 @@ function stemWorksheetSafeFormatting(DOMElement $node): bool {
 
 function stemWorksheetUnavailable(): string {
     return '<span class="worksheet-unsupported">' . htmlspecialchars(_('Paper replacement needed')) . '</span>';
-}
-
-function stemWorksheetFlagMedia(DOMElement $node): void {
-    $warning = $node->ownerDocument->createElement('span', _('Paper replacement needed'));
-    $warning->setAttribute('class', 'worksheet-unsupported');
-    $node->parentNode->replaceChild($warning, $node);
 }
 
 // The engine can arrange the same choices in a row, inline or in multiple
@@ -186,18 +182,26 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
-    // aria-hidden excludes content from screen readers. It can still be a
-    // visible given, graph or control. Withhold it and flag the loss. Truly
-    // hidden descendants are gone, and blank spacer rows need no warning.
+    // A closed disclosure may still offer an activity on screen. Do not
+    // expose its contents on paper or let the activity disappear silently.
+    $needsPaper = false;
+    foreach ($xp->query('//body//*[@popover] | //details[not(@open)] | //dialog[not(@open)]') as $node) {
+        if ($xp->query('.//iframe | .//object | .//embed | .//canvas | .//applet | .//audio | .//video | .//svg | ' .
+            './/img | .//button | .//input | .//select | .//textarea', $node)->length) $needsPaper = true;
+        $node->parentNode->removeChild($node);
+    }
+    // aria-hidden content can still be visible to a sighted student. Preserve
+    // plain blank cells and spacer rows (including their spans) but never
+    // reveal a value or drop a potential diagram without warning.
     foreach ($xp->query('//body//*[@aria-hidden]') as $node) {
         if (strtolower(trim($node->getAttribute('aria-hidden'))) !== 'true') continue;
         if (preg_match('/\S/u', $node->textContent) ||
-            $xp->query('descendant-or-self::*[@role="img" or self::svg or self::img or self::embed or self::canvas or ' .
-            'self::math or self::iframe or self::object or self::applet or self::audio or self::video or ' .
-            'self::button or self::input or self::select or self::textarea]', $node)->length) {
-            stemWorksheetFlagMedia($node);
-        } else {
+            $xp->query('descendant-or-self::*[not(self::tr or self::td or self::th or self::div or self::span) or ' .
+                '@*[not(name()="aria-hidden" or name()="rowspan" or name()="colspan")]]', $node)->length) {
+            $needsPaper = true;
             $node->parentNode->removeChild($node);
+        } else {
+            $node->removeAttribute('aria-hidden');
         }
     }
     foreach ($xp->query('//body//*[@style]') as $node) {
@@ -254,11 +258,12 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     // Check the DOM after invisible content and comments are gone. Keep a
     // durable marker so reopening the sanitized project stays blocked.
     foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")] | //input[translate(@type,"FILE","file")="file"]') as $node) {
-        stemWorksheetFlagMedia($node);
+        $needsPaper = true;
+        $node->parentNode->removeChild($node);
     }
-    // Flattening controls into text must not erase a nested warning.
-    if ($xp->query('//*[' . sprintf($class, ' worksheet-unsupported ') .
-        '][ancestor::button or ancestor::select or ancestor::textarea]')->length) return stemWorksheetUnavailable();
+    // A marker inside a table, list or control may vanish during cleanup.
+    // Check for one already in the project before flattening controls.
+    if ($xp->query('//*[' . sprintf($class, ' worksheet-unsupported ') . ']')->length) $needsPaper = true;
     $bank = null;
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {
         if ((!$native && $origin !== 'preview') || !$xp->query('ancestor::*[' . sprintf($class, ' studio-diagram ') . ']', $label)->length) {
@@ -364,5 +369,6 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         while ($node->attributes->length) $node->removeAttributeNode($node->attributes->item(0));
         foreach ($attrs as $key => $value) $node->setAttribute($key, $value);
     }
-    return Sanitize::incomingHtml(stemWorksheetBody($doc), true);
+    $result = Sanitize::incomingHtml(stemWorksheetBody($doc), true);
+    return $needsPaper && !str_contains($result, 'worksheet-unsupported') ? $result . stemWorksheetUnavailable() : $result;
 }
