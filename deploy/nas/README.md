@@ -86,6 +86,14 @@ Rebuild the app and start the full stack including `studio-documents`. That serv
 
 The packaged launcher divides 840 seconds among document pages, capped at 330 seconds per page. The teacher importer allows another minute to save results. Rebuild the runtime whenever the launcher or patch changes. Run `sh tests/stemstudio_runtime.sh /path/to/verSHion deploy/nas/vershion-runtime` from the project root to test the launcher and coordinate handling offline. Optionally append the private baseline benchmark directory to replay the original geometry failure. At the model-call deadline, the engine can retain a source crop for teacher review. A separate process timeout limits the entire run. Use smaller page ranges for complex graphics. Original file previews stay in the current tab. Server-side import recovery retains only the most recent converted draft for that teacher and assessment.
 
+### Checking a worksheet release
+
+Build the document converter and the editable figure renderer from the inputs above. The converter also needs the import and reference patches, the worksheet Rust files and the licensed font under `deploy/nas/fonts`. Keep the two runtime directories separate. Run the launcher tests and the figure package check before testing a disposable assignment.
+
+Import a worksheet with a shared prompt, illustrated choices and a labeled diagram. Check the question count, the blanks in the student preview and the answers after saving and reopening. Verify that the library and assignment reject any unapproved question. Change a label, confirm that the previous check disappears, then review and approve it again. Preserve stored question images when updating either runtime.
+
+Recorded model responses apply only to an identical request, including the exact image bytes. When changing the renderer, compare the new output with the source and repeat affected checks before relying on a prior benchmark. Keep scans, answer keys, model replies and private evidence outside the repository and runtime packages.
+
 ### Optional worksheet routing
 
 Use the worksheet overlay only for the teacher importer. It sends Terra High and Sol High to OpenAI directly and the independent DeepSeek check to Cheaper Inference. On an explicit OpenAI quota or billing-limit response it tries the same OpenAI model once through Cheaper Inference with ZDR off. An ordinary rate limit, authentication failure, timeout or server error does not trigger that handoff. Alternate model availability depends on the account. Verify both model IDs with public samples before enabling real uploads.

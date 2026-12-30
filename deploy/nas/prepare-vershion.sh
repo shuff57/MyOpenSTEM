@@ -15,13 +15,33 @@ patch -d "$build" -p1 < "$(dirname "$0")/vershion-holdout.patch"
 patch -d "$build" -p1 < "$(dirname "$0")/vershion-vision.patch"
 # PC2 feat/science-figures through e2bf140a427a0dee085c1de63c4bcd44e090db32
 patch -d "$build" -p1 < "$(dirname "$0")/vershion-science.patch"
+patch -d "$build" -p1 --fuzz=0 < "$(dirname "$0")/vershion-reference.patch"
+patch -d "$build" -p1 --fuzz=0 < "$(dirname "$0")/vershion-import.patch"
+cp "$(dirname "$0")/fonts/NotoSans-Variable.ttf" "$build/assets/fonts/"
+cp "$(dirname "$0")/worksheet-pages.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-exports.rs" "$build/src/ai/"
 cp "$(dirname "$0")/worksheet-cache.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-reference.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-triangle.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-angles.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-field.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-box.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-panel.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-trajectory.rs" "$build/src/ai/"
+cp "$(dirname "$0")/worksheet-venn.rs" "$build/src/ai/"
 target=${CARGO_TARGET_DIR:-"$build/target"}
+# Optimize the image and PDF passes while retaining the dev profile's
+# overflow checks, assertions and panic handling.
+CARGO_PROFILE_DEV_OPT_LEVEL=2 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false \
 cargo build --manifest-path "$build/Cargo.toml" --locked --target-dir "$target" --bin vershion
 mkdir -m 755 "$out"
 install -s -m755 "$target/debug/vershion" "$out/engine"
-cp -L /lib64/ld-linux-x86-64.so.2 /lib64/libc.so.6 /lib64/libm.so.6 /lib64/libgcc_s.so.1 "$out/"
-cp "$src/LICENSE" "$out/"
+# The builder can have a private umask. The web worker runs as a different
+# user and must be able to load the entire read-only runtime.
+install -m755 /lib64/ld-linux-x86-64.so.2 /lib64/libc.so.6 /lib64/libm.so.6 /lib64/libgcc_s.so.1 "$out/"
+install -m644 "$src/LICENSE" "$out/LICENSE"
+printf '\n\nNoto Sans worksheet font subset\n\n' >> "$out/LICENSE"
+cat "$(dirname "$0")/fonts/OFL-NotoSans.txt" >> "$out/LICENSE"
 cat > "$out/vershion" <<'EOF'
 #!/bin/sh
 dir=$(dirname "$0")
