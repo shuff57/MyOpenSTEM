@@ -185,20 +185,25 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             foreach ($xp->query('.//*[@class="sr-only"]', $chart) as $alternative) $alternative->removeAttribute('class');
         }
     }
+    // A visible label can launch the picker even when the field or its
+    // wrapper is hidden. Remember both forms of association while intact.
+    $files = '//body//input[translate(@type,"FILE","file")="file"]';
+    $fileIds = $fileLabels = [];
+    foreach ($xp->query($files) as $upload) {
+        if ($upload->getAttribute('id') !== '') $fileIds[$upload->getAttribute('id')] = true;
+        $label = $xp->query('ancestor::label[1]', $upload)->item(0);
+        if ($label) $fileLabels[] = $label;
+    }
     foreach ($xp->query('//body//*') as $node) {
-        if ($node->tagName === 'input' && strtolower($node->getAttribute('type')) === 'file') continue;
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
-    // A label can open a file picker even if the field is off screen,
-    // clipped or transparent. Inspect uploads before removing visual helpers.
     $needsPaper = false;
-    $labels = [];
-    foreach ($xp->query('//body//label[@for]') as $label) $labels[$label->getAttribute('for')] = true;
-    foreach ($xp->query('//body//input[translate(@type,"FILE","file")="file"]') as $upload) {
-        $id = $upload->getAttribute('id');
-        if (!stemWorksheetHidden($upload) || ($id !== '' && isset($labels[$id])) ||
-            $xp->query('ancestor::label', $upload)->length) $needsPaper = true;
+    foreach ($xp->query($files) as $upload) {
+        $needsPaper = true;
         $upload->parentNode->removeChild($upload);
+    }
+    foreach ($xp->query('//body//label') as $label) {
+        if (isset($fileIds[$label->getAttribute('for')]) || in_array($label, $fileLabels, true)) $needsPaper = true;
     }
     foreach ($xp->query('//body//*[@style or @class]') as $node) {
         if (stemWorksheetVisuallyHidden($node)) $node->parentNode->removeChild($node);

@@ -108,6 +108,8 @@ foreach (['<span aria-hidden="true">5 ft</span><span class="sr-only">five feet</
     '<label>Upload<input type="file" style="opacity:0;color:transparent"></label>',
     '<label>Upload<input type="file" style="position:absolute;left:-9999px"></label>',
     '<label>Upload<span class="visually-hidden"><input type="file"></span></label>',
+    '<label for="answer">Upload</label><div style="display:none"><input id="answer" type="file"></div>',
+    '<label>Upload<span class="d-none"><input type="file"></span></label>',
     '<label for="answer">Upload</label><input type="file" id="answer" hidden>',
     '<div popover><canvas></canvas></div>', '<label>Upload<input type="file" style="opacity:0"></label>',
     '<div aria-hidden="true"><div style="width:40px;height:90px;background:red"></div></div>',
@@ -128,6 +130,8 @@ checkPaper(substr_count($spaced, '<tr>') === 3 && str_contains($spaced, 'rowspan
     'Keep the blank row under a spanning cell');
 foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>', '<!-- <video></video> -->',
     '<canvas style="display:none"></canvas>', '<input type="file" hidden>',
+    '<label hidden>Upload<input type="file"></label>',
+    '<div style="display:none"><input id="u" type="file"><label for="u">Upload</label></div>',
     '<input type="file" class="d-none">', '<input type="file" inert>', '<input type="file" style="visibility:hidden">',
     '<div style="opacity:0"><input type="file" hidden></div>',
     '<table><tr aria-hidden="true"><td>&nbsp;</td></tr></table>',
