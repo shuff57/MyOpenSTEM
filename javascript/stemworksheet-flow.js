@@ -204,20 +204,21 @@ export function splitPageSection(section, main) {
     }
     // A table and graph may each fit on a fresh page but not together.
     // In that case let the table split before detaching it from the graph.
-    function isolatedFigure() {
-        const context = body.querySelector('.sheet-context');
+    function waitingForPrompt() {
         const prompt = body.querySelector('.sheet-prompt');
-        if (context?.textContent.trim() || prompt?.textContent.trim() || prompt?.querySelector('table, hr')) return false;
+        if (prompt?.textContent.trim() || prompt?.querySelector('table, hr')) return false;
         const original = source.querySelector('.sheet-prompt');
-        if (context?.querySelector('img')) return original && !prompt?.querySelector('img');
-        return prompt?.querySelector('img') && original?.textContent.trim();
+        return original && (original.textContent.trim() || !prompt?.querySelector('img')) &&
+            body.querySelector('.sheet-context img, .sheet-prompt img');
     }
-    if (isolatedFigure()) {
+    if (waitingForPrompt()) {
         if (cut !== cuts[low]) {
             cut = cuts[low];
             showPrefix(cut);
         }
-        if (main.childElementCount > 1 && isolatedFigure()) {
+        // Try a new sheet only for a picture without any accompanying
+        // text. Never displace an illustrated reading passage.
+        if (main.childElementCount > 1 && waitingForPrompt() && !body.querySelector('.sheet-context')?.textContent.trim()) {
             body.replaceChildren(source);
             return section;
         }

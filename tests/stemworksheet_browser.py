@@ -2401,6 +2401,22 @@ def assert_paper_groups(page):
                 throw Error('Did not keep the initial group intact on a fresh page');
             }
         }
+        // A short caption does not substitute for directions. Two images
+        // (one in the context, one in the prompt) can also share a page.
+        for (const captioned of [true, false]) {
+            const graphic = '<img width="80" height="' + (captioned ? 130 : 65) + '" alt="Chart">';
+            main.innerHTML = '<section><div class="sheet-context">' + graphic +
+                (captioned ? '<p>Figure 1</p>' : '') + '</div><div class="sheet-prompt">' +
+                (captioned ? '' : graphic) + '<p>USE THE GRAPH</p><table>' +
+                '<tr><td>ROW</td></tr>'.repeat(6) + '</table></div></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            const rows = first.querySelectorAll('tr').length;
+            if (!first.textContent.includes('USE THE GRAPH') || !rows || rows + next.querySelectorAll('tr').length !== 6 ||
+                first.querySelectorAll('img').length !== (captioned ? 1 : 2) || next.querySelector('img')) {
+                throw Error('Stranded illustrated introduction, captioned=' + captioned);
+            }
+        }
         // Don't strand a picture by itself under a preceding question.
         main.innerHTML = '<div style="height:100px">EARLIER</div><section>' +
             '<div class="sheet-context"><img width="100" height="110" alt="Chart" /></div>' +
