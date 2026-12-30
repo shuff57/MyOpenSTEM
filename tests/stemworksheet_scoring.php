@@ -320,6 +320,68 @@ if (in_array('--point-plot', $argv, true)) {
     exit;
 }
 
+// A paper plot is a separate scale, never data extracted from the key.
+$rise = '<div class="stem-scatter" data-x="0|1" data-ymin="-5" data-ymax="20" data-step="1" ' .
+    'data-xlabel="Trial" data-ylabel="Height (m)"><div>Start $answerbox[0]</div><div>End $answerbox[1]</div></div>';
+$plotQuestion = ['text' => '<p>Mark each height.</p>' . $rise] + $calculation;
+$plotFixture = new $plotClass('', $plotQuestion);
+$oldPaper = stemWorksheetForms($DBH, 1, 2, [], false, '', $plotFixture, 0, 2);
+$blankPlots = [];
+$newPaper = stemWorksheetForms($DBH, 1, 2, [], false, '', $plotFixture, 0, 2, blankPlots: $blankPlots);
+$oldPaper['questions'][0]['id'] = $newPaper['questions'][0]['id'];
+$oldPaper['questions'][0]['versions'][0]['id'] = $newPaper['questions'][0]['versions'][0]['id'];
+checkPaper($newPaper === $oldPaper && count($blankPlots) === 2 && array_column($blankPlots, 'version') === [0, 1] &&
+    $blankPlots[0]['panels'] === $blankPlots[1]['panels'] && $blankPlots[0]['panels'][0]['x'] === [0.0, 1.0] &&
+    !preg_match('/7723|PRIVATE|answer|qn[0-9]|<|>/', json_encode($blankPlots)) &&
+    !str_contains(json_encode($newPaper), 'pendingBlankPlot'), 'Blank graph settings are public, per version and transient');
+
+$blank = static function (string $content, string $origin = 'native'): array {
+    $scale = [];
+    $input = '<input type="text" value="" aria-label="PRIVATE_FIXTURE_MARKER">';
+    $html = str_replace(['$answerbox[0]', '$answerbox[1]'], $input, $content);
+    $prompt = stemStudioWorksheetHtml($html, origin: $origin, blankPlot: $scale);
+    checkPaper($prompt === stemStudioWorksheetHtml($html, origin: $origin), 'Plot extraction must not rewrite the task');
+    return $scale['panels'] ?? [];
+};
+$numberLine = '<div class="stem-axis" data-min="-4" data-max="6" data-step="0.5" data-precision="1" ' .
+    'data-orientation="vertical" data-marker="0"><div>$answerbox[0]</div></div>';
+$interval = '<div class="stem-interval" data-min="-1.25" data-max="3.75" data-step="0.25">' .
+    '<div>Left $answerbox[0]</div><div>Right $answerbox[1]</div></div>';
+$lineTask = '<div class="stem-graph" data-type="line" data-labels="0|1" data-min="0" data-max="8" data-step="1">' .
+    '<div class="stem-boxes">$answerbox[0] $answerbox[1]</div></div>';
+$second = str_replace('Height (m)', 'Length (m)', $rise);
+$fromDefaults = str_replace(' data-min="0" data-max="8" data-step="1"', '', $lineTask);
+$defaultLine = $blank($fromDefaults)[0];
+checkPaper($defaultLine['min'] === 0.0 && $defaultLine['max'] === 10.0 && $defaultLine['step'] === 1.0 &&
+    $defaultLine['xlabel'] === '' && $defaultLine['ylabel'] === '', 'Use line defaults without inventing axis names');
+$plainAxis = '<div class="stem-axis" data-min="0" data-max="9">$answerbox[0]</div>';
+checkPaper($blank($plainAxis)[0]['step'] === 1.0, 'Plain axis defaults to unit steps');
+$observe = [];
+stemStudioWorksheetHtml(str_replace('data-x=', 'data-y="2|3" data-x=', $rise), origin: 'native', blankPlot: $observe);
+checkPaper($observe === ['review' => true], 'Ask for a paper review without exporting the supplied series');
+checkPaper($blank($numberLine)[0]['marker'] === 0.0 && $blank($numberLine)[0]['vertical'] &&
+    !isset($blank($interval)[0]['marker']) && $blank($interval)[0]['min'] === -1.25 &&
+    $blank($lineTask)[0]['max'] === 8.0 && count($blank($rise . $second)) === 2,
+    'Keep vertical orientation, reference marks, unmarked scales and paired grids');
+foreach (['preview', 'file', 'directions'] as $origin) checkPaper(!$blank($rise, $origin), 'Native plots only');
+foreach ([
+    $rise . $rise, str_replace('data-min="0"', 'data-min="-6"', $lineTask),
+    str_replace('data-step="1"', 'data-step=""', $lineTask),
+    $rise . str_replace('data-ymax="20"', 'data-ymax="10"', $second),
+    $rise . $numberLine, $rise . $rise . $rise, '<table><tr><td>' . $rise . '</td></tr></table>',
+    '<div hidden>' . $rise . '</div>', '<div aria-hidden="true">' . $rise . '</div>',
+    str_replace('data-x=', 'data-y="31|32" data-x=', $rise), str_replace('data-x=', 'data-slope="3" data-x=', $rise),
+    str_replace('data-x=', 'data-from="other" data-x=', $rise), str_replace('0|1', '1|1', $rise),
+    str_replace('data-max="6"', 'data-max="nan"', $numberLine), str_replace('0.25', '0.001', $interval),
+    str_replace('$answerbox[0]', '<input type="text" value="77231">', $numberLine),
+    str_replace('$answerbox[0]', '<input type="text" disabled>', $numberLine),
+    str_replace('$answerbox[1]', '', $lineTask), str_replace('data-type="line"', 'data-type="bars"', $lineTask),
+] as $unsupported) checkPaper(!$blank($unsupported), 'Decline a hidden, ambiguous or supplied-data scale');
+if (in_array('--blank-plot', $argv, true)) {
+    echo json_encode(['worksheet' => stemStudioValidateWorksheet($newPaper), 'blankPlots' => $blankPlots], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 // A graph can be visible on screen but use a separate text alternative.
 // Removing both the graph and its collapsed alternative would lose the task.
 $graph = ['type' => 'calculated', 'description' => 'Fixture', 'control' => '$answer = 77231',

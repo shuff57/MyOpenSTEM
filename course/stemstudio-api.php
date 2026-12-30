@@ -424,8 +424,10 @@ try {
             break;
         case 'worksheetSource':
             $drawings = ($body['drawings'] ?? null) === 1 ? [] : null;
-            $result = ['worksheet' => stemWorksheetSource($DBH, $cid, $aid, $body, $canGradeAxes, $assessment['name'], $drawings)];
+            $plots = ($body['blankPlots'] ?? false) === true ? [] : null;
+            $result = ['worksheet' => stemWorksheetSource($DBH, $cid, $aid, $body, $canGradeAxes, $assessment['name'], $drawings, $plots)];
             if ($drawings) $result['drawings'] = $drawings;
+            if ($plots) $result['blankPlots'] = $plots;
             break;
         case 'openWorksheet':
             if (($body['format'] ?? '') === 'myopenstem/worksheet' && in_array($body['version'] ?? null, [1, 2], true) &&
