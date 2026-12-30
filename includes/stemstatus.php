@@ -502,7 +502,7 @@ function stemTodoList($work, $root, $classes = [], $missed = [], $title = '')
         if ($w['status']['state'] !== 'none') {
             $meta[] = stemStatusWords($w['status']);
             if ($w['status']['state'] === 'started' && ($w['status']['submitby'] ?? '') === 'by_assessment'
-                    && !empty($w['status']['answered']) && $w['status']['answered'] < ($w['status']['total'] ?? 0)) {
+                    && (empty($w['status']['answered']) || $w['status']['answered'] < ($w['status']['total'] ?? 0))) {
                 $meta[] = _('Not turned in');
             }
         } else if (!empty($w['questions'])) {

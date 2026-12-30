@@ -410,6 +410,32 @@ def check_todo_list(browser):
         context.close()
 
 
+def check_due_today_is_prominent(browser):
+    """Today's work stands out on both To do lists, including when font and colour rules compete."""
+    zone = ZoneInfo("America/Los_Angeles")
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "jprice")
+            for path in ("/index.php", "/course/course.php?cid=1"):
+                now = datetime.now(zone)
+                end = int(now.replace(hour=23, minute=59, second=59).timestamp())
+                database("UPDATE imas_assessments SET enddate=%d WHERE id=3" % end)
+                go(page, path)
+                due = page.locator(".stem-todo-work .stem-due-today")
+                assert due.count() == 1 and "(today)" in due.inner_text(), (path, size)
+                assert due.evaluate("""d => {
+                    const s = getComputedStyle(d), sample = document.createElement('span');
+                    sample.style.color = 'var(--stem-danger)';
+                    d.append(sample);
+                    const danger = getComputedStyle(sample).color;
+                    sample.remove();
+                    return s.getPropertyValue('--stem-danger').trim() && s.color === danger && Number(s.fontWeight) >= 600;
+                }"""), (path, size)
+            context.close()
+    finally:
+        restore()
+
+
 def check_status_words(browser):
     """The class page says in words where each assignment stands."""
     expected = {"jprice": ["80%", "4 questions"],

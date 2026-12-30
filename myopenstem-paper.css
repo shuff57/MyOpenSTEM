@@ -808,7 +808,7 @@ body.stem-guide {
     }
 }
 
-.stem-due-today {
+.stem-todo-meta.stem-due-today {
     color: var(--stem-danger);
     font-weight: 600;
 }
@@ -2041,6 +2041,7 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > th > a:only-child { display: inline; min-block-size: 0; margin: 0; font-weight: 600; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 3 / auto; text-align: end; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td.stem-grade-date { grid-area: 2 / 1; color: var(--stem-quiet); font-size: .9375rem; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-stu tbody tr > th { align-self: start; }
     .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td[data-label="Score"] { grid-row-end: 2; }
     .stem-paper-shell .midwrapper table#myTable.gbstu.stem-stu tbody tr > td.stem-grade-date { grid-column-end: 3; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > .stem-row-act { grid-area: 1 / 3 / 3 / auto; }
