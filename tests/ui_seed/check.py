@@ -3309,6 +3309,12 @@ def check_question_picker(browser):
             page.locator("#stem-tick-first").click()
             assert boxes.count() == page.locator("#selq tbody input:checked").count()
             page.locator("#stem-tick-none").click()
+            first = page.locator("#stem-tick-first")
+            assert first.inner_text() == "Select all %d" % boxes.count()
+            first.press("Enter")
+            assert page.locator("#stem-tick-none:focus").count() == 1
+            page.keyboard.press("Space")
+            assert page.locator("#stem-tick-first:focus").count() == 1 and not page.locator("#selq tbody input:checked").count()
 
             rows.first.locator(".dropdown-toggle").click()
             menu = rows.first.locator(".dropdown-menu").bounding_box()
@@ -3445,6 +3451,7 @@ def check_group_points(browser):
             total = page.locator("#pttotal")
             go(page, "/course/addquestions2.php?cid=1&aid=3")
             assert total.inner_text() == "40" and page.locator(".stem-qname").count() == 4, "the list is not there"
+            assert "different questions from a group" in page.locator(".stem-list-note").inner_text()
             page.get_by_role("button", name="Change points").click()
             first, second = page.get_by_label("Slope between two points"), page.get_by_label("Find the y-intercept")
             assert (first.input_value(), second.input_value()) == ("20", "10")
@@ -3466,6 +3473,7 @@ def check_group_points(browser):
 
             go(page, "/course/addquestions2.php?cid=1&aid=4")  # nobody has started this one
             assert total.inner_text() == "40" and page.locator(".questions-in-assessment .stem-qname").count() == 3
+            assert "work through these questions together" in page.locator(".stem-list-note").inner_text()
             page.wait_for_timeout(500)
             assert points(4) == [9999, 20, 9999], "opening the page changed the points: %s" % points(4)
             assert overflow(page) <= 0, size
@@ -3487,6 +3495,34 @@ def check_group_points(browser):
             assert overflow(page) <= 0, "%s: a group is wider than the screen" % size
             assert points(4) == [7, 7, 7], points(4)
             restore()
+            context.close()
+    finally:
+        restore()
+
+
+def check_save_and_hide(browser):
+    """Both ways to hide started work say what will happen and keep all student answers and scores."""
+    try:
+        work = "SELECT userid,status,score,HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
+        before = database(ask=work)
+        assert before
+        for size in ("phone", "laptop"):
+            database("UPDATE imas_assessments SET avail=1 WHERE id=3")
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addassessment2.php?cid=1&id=3")
+            page.get_by_label("Only me").check()
+            if size == "phone":
+                page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+                controls = page.get_by_role("dialog")
+                stay = controls.get_by_role("button", name="Keep editing")
+                stay.wait_for()
+                assert stay.evaluate("button => button === document.activeElement")
+            else:
+                controls = page.locator("#addform .stem-save-bar")
+            with page.expect_navigation():
+                controls.get_by_role("button", name="Save and hide", exact=True).click()
+            assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[0]]
+            assert database(ask=work) == before, "hiding the assignment changed a record"
             context.close()
     finally:
         restore()

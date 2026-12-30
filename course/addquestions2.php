@@ -491,9 +491,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         // says so or, while a new assignment is put together, how much it holds, with the way to the next step
         function stemPicks() { return $("#selq tbody input[type=checkbox]:checked"); }
         function stemAddWords(n) { return n === 1 ? _("Add 1 question") : _("Add %d questions").replace("%d", n); }
-        function stemTick(all) {
+        function stemTick(all, trigger) {
+            var moveFocus = trigger && document.activeElement === trigger;
             $("#selq tbody input[type=checkbox]").prop("checked", all);
             stemAddbarState();
+            // The control that was just pressed is now hidden. Keep the reverse action in reach.
+            if (moveFocus) {
+                var next = document.getElementById(all ? "stem-tick-none" : "stem-tick-first");
+                if (next.hidden) { next = document.querySelector("#selq tbody input[type=checkbox]"); }
+                if (next) { next.focus(); }
+            }
         }
         function stemAddbarState() {
             var boxes = $("#selq tbody input[type=checkbox]"), ticked = stemPicks().length;
@@ -502,12 +509,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked).text(ticked ? stemAddWords(ticked) : _("Add questions"));
             $("#addbar .splitbtn li:not(:has(#stem-tick-all)), #stem-tick-none").prop("hidden", !ticked);
             $("#addbar .splitbtn > .dropdown-toggle").prop("hidden", !ticked);
-            $("#stem-tick-first").prop("hidden", boxes.length === 0 || ticked > 0 || held[0] > 0);
+            var selectAll = _("Select all %d").replace("%d", boxes.length);
+            $("#stem-tick-first").text(selectAll).prop("hidden", boxes.length === 0 || ticked > 0 || held[0] > 0);
             $("#stem-next-assign").prop("hidden", !held[0]);
             var said = ticked ? _("%d picked").replace("%d", ticked) : !held[0] ? _("No questions picked")
                 : (held[0] === 1 ? _("1 question") : _("%d questions").replace("%d", held[0])) + " · " + (held[1] === 1 ? _("1 point") : _("%d points").replace("%d", held[1]));
             if ($("#stem-ticked").text() !== said) { $("#stem-ticked").text(said); }
-            $("#stem-tick-all").text(_("Select all %d").replace("%d", boxes.length)).parent().prop("hidden", ticked === boxes.length);
+            $("#stem-tick-all").text(selectAll).parent().prop("hidden", ticked === boxes.length);
             boxes.each(function () { this.closest("tr").classList.toggle("stem-ticked", this.checked); });
         }
         $(function() {
@@ -844,8 +852,8 @@ if ($overwriteBody==1) {
         </ul>
     </div>
     <a class="abutton primary" id="stem-next-assign" href="#stem-assign" hidden><?= _('Next: assign') ?></a>
-    <button type="button" class="linkbutton" id="stem-tick-first" onclick="stemTick(true)" hidden><?= _('Select all') ?></button>
-    <button type="button" class="linkbutton" id="stem-tick-none" onclick="stemTick(false)" hidden><?= _('Clear') ?></button>
+    <button type="button" class="linkbutton" id="stem-tick-first" onclick="stemTick(true, this)" hidden><?= _('Select all') ?></button>
+    <button type="button" class="linkbutton" id="stem-tick-none" onclick="stemTick(false, this)" hidden><?= _('Clear') ?></button>
 </div>
 
 <script type="text/javascript">

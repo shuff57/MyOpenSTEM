@@ -2133,7 +2133,12 @@ function generateTable() {
     }
     html += "</tbody></table>";
     if (allsame) {
-        html += '<p class="stem-list-note">' + _("Everyone gets the same numbers, so you can work through these questions together.") + '</p>';
+        var subset = itemarray.some(function (item) {
+            return item[0] != "text" && item.length < 6 && item[0] < item[2].length;
+        });
+        html += '<p class="stem-list-note">' + (subset
+            ? _("Each question uses the same numbers, but students may get different questions from a group.")
+            : _("Everyone gets the same numbers, so you can work through these questions together.")) + '</p>';
     }
     html += '<div class="stem-list-actions">'; // Add instructions is in the page's More menu
     if (text_segment_count > 1) {
