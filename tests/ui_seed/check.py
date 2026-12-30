@@ -7116,6 +7116,11 @@ def check_stacked_number_help(browser):
             boxes.last.fill("6")
             answer_button(page).first.click()
             page.locator(".scoreresult:visible", has_text="Partially correct").first.wait_for()
+            assert more.is_visible(), "the returned score removed help before the first retry"
+            if extra:
+                more.press("Enter")
+                assert "Part 2" in said(page) and "integer" in said(page)
+                more.press("Escape")
             boxes.nth(1).focus()
             assert more.is_visible() and not page.locator("#ehdd").is_visible()
             if extra:

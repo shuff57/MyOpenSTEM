@@ -593,6 +593,10 @@ export default {
         bad.textContent = '';
       }
     },
+    resetTypingHelp () {
+      this.typingPart = null;
+      this.visitedParts = [];
+    },
     partLabel (id) {
       return this.$t('gradebook-part_n', { n: Number(id) % 1000 + 1 });
     },
@@ -1016,10 +1020,10 @@ export default {
     actions.setRendered(this.qn, false);
   },
   watch: {
+    // A scored retry has new HTML for the same question. Its instructions
+    // still apply, even before the student goes back to an answer field.
+    'questionData.seed': 'resetTypingHelp',
     'questionData.html': function () {
-      // a new copy of the question, holding the answer the server has
-      this.typingPart = null;
-      this.visitedParts = [];
       this.changed = false;
     },
     errorMsg: {
@@ -1068,6 +1072,7 @@ export default {
       }
     },
     qn: function (newVal, oldVal) {
+      this.resetTypingHelp();
       actions.setRendered(oldVal, false);
     },
     seed: function (newVal, oldVal) {
