@@ -24,24 +24,24 @@ function compactGroups(body, height) {
             if (!hint?.matches?.('.sheet-choice-hint') &&
                 !(hint?.nodeName === 'P' && /^Circle (?:one|all that apply)\.\s+Answer\s+_{8,}$/.test(hint.textContent.trim()))) continue;
             start = hint;
-            // Native choices can be inside wrappers. Reopened choices
-            // follow their instruction as a sibling of the prompt.
-            while (start.parentNode !== body && !previous(start)) start = start.parentNode;
-            const prompt = previous(start);
-            if (prompt?.nodeName === 'P' && !prompt.querySelector('img,.afterquestion') && !/_{3}/.test(prompt.textContent)) {
-                start = prompt;
-            } else {
-                // A short run of inline text and math can also be the stem.
-                for (let node = prompt; node && !blocks.test(node.nodeName); node = previous(node)) {
-                    if (node.nodeName === 'BR' || node.matches?.('.afterquestion') || /_{3}/.test(node.textContent)) break;
-                    start = node;
-                }
+        }
+        // Native prompts and tables may be wrapped in several divs.
+        // Reopened choice lists instead follow a written instruction.
+        while (start.parentNode !== body && !previous(start)) start = start.parentNode;
+        const prompt = previous(start);
+        if (prompt?.nodeName === 'P' && !prompt.querySelector('img,.afterquestion') && !/_{3}/.test(prompt.textContent)) {
+            start = prompt;
+        } else {
+            for (let node = prompt; node && !blocks.test(node.nodeName); node = previous(node)) {
+                if (node.nodeName === 'BR' || node.matches?.('.afterquestion') || /_{3}/.test(node.textContent)) break;
+                start = node;
             }
         }
         const range = body.ownerDocument.createRange();
         range.setStartBefore(start);
         range.setEndAfter(block);
         if (range.getBoundingClientRect().height <= height * .65) groups.push({start, block});
+        else if (block.getBoundingClientRect().height <= height * .65) groups.push({start: block, block});
     }
     return groups;
 }
@@ -144,12 +144,19 @@ export function splitPageSection(section, main) {
         const span = doc.createRange();
         span.setStartBefore(start);
         span.setEndAfter(block);
-        return {start, span};
+        return span;
     });
+    // Test the actual cut, not position zero inside the following node.
+    // The latter can sit inside a group when a wrapper starts with it.
+    const point = doc.createRange();
     let preferred = low;
     while (preferred >= 0) {
         const {node, offset} = cuts[preferred];
-        if (!ranges.some(({start, span}) => (node !== start || offset) && span.isPointInRange(node, offset || 0))) break;
+        if (offset) point.setStart(node, offset);
+        else point.setStartBefore(node);
+        point.collapse(true);
+        if (!ranges.some(span => span.compareBoundaryPoints(Range.START_TO_START, point) < 0 &&
+            span.compareBoundaryPoints(Range.END_TO_END, point) > 0)) break;
         preferred--;
     }
     if (preferred < 0 && main.childElementCount > 1) {

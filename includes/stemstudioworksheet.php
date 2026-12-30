@@ -11,10 +11,15 @@ require_once __DIR__ . '/questionpartpoints.php';
 // longer expressions the author controls precedence with parentheses.
 function stemWorksheetFormula(AMtoTeX $converter, string $expression): string {
     $formula = trim($expression);
-    if (preg_match('~^(d[a-zA-Z])\h*/\h*(d[a-zA-Z])$~uD', $formula, $parts)) {
-        $expression = '(' . $parts[1] . ')/(' . $parts[2] . ')';
-    } elseif (preg_match("~^([a-zA-Z]')\\h*/\\h*([a-zA-Z])$~uD", $formula, $parts)) {
-        $expression = '(' . $parts[1] . ')/' . $parts[2];
+    if (preg_match('~^(d[a-zA-Z])\h*/\h*(d[a-zA-Z])$~uD', $formula, $parts) ||
+        (str_contains($formula, "'") && preg_match(
+            "~^([a-zA-Z]'{0,3}|[0-9]+)\\h*/\\h*([a-zA-Z]'{0,3}|[0-9]+)$~uD", $formula, $parts
+        ))) {
+        // dx, dy, dz and dt already have definitions in AMtoTeX. Keep the
+        // original grouping for these and other single ASCIIMath tokens.
+        $operand = static fn(string $s): string =>
+            preg_match('~^(?:d[xyzt]|[a-zA-Z]|[0-9]+)$~D', $s) ? $s : '(' . $s . ')';
+        $expression = $operand($parts[1]) . '/' . $operand($parts[2]);
     }
     return $converter->convert($expression);
 }

@@ -2301,6 +2301,24 @@ def assert_paper_groups(page):
                 results.push([head, next.textContent, fits && !overflows(main)]);
             }
         }
+        // The cut before a wrapper is outside its first element. Leading
+        // whitespace must not change where a compact group starts.
+        const small = '<table><tr><th>ASK</th></tr><tr><td>ALPHA</td></tr><tr><td>BETA</td></tr><tr><td>GAMMA</td></tr></table>';
+        for (const content of [
+            '<p>ASK</p><div role="radiogroup">' + hint + choices + '</div>',
+            '<p>ASK</p><p><em>Circle one.</em><em> Answer __________</em></p>' + choices,
+            small, '<div>' + small + '</div>', '<p>LEAD</p><div>' + small + '</div>'
+        ]) {
+            for (const prefix of ['', ' ']) {
+                main.innerHTML = '<section><div class="sheet-context" style="height:176px">PRIOR</div>' +
+                    '<div class="sheet-prompt">' + prefix + content + '</div></section>';
+                const first = main.firstChild;
+                const next = splitPageSection(first, main);
+                if (first.textContent.trim() !== 'PRIOR' || !next.textContent.includes('ASK')) {
+                    throw Error('Split wrapped group: ' + first.textContent);
+                }
+            }
+        }
         // A break before the group's first element need not be a cut
         // inside this question. The preceding question can occupy the page.
         for (const block of [
@@ -2339,15 +2357,18 @@ def assert_paper_groups(page):
 def assert_rate_fractions(page):
     # The letters on both sides must be inside the editable fraction. A
     # matching plain-text reading can hide a detached d or prime.
-    text = "`ds/dR`, `r'/r`, `ds / dR` and `r' / r`"
+    text = "`ds/dR`, `r'/r`, `ds / dR`, `r' / r`, `f'/g'`, `r''/r`, `1/r'` and `du/dx`"
     converted = project(worksheet({'html': '<p>' + text + '</p>', 'key': text}))
     for form in ['docx', 'key']:
         with word_archive(page, converted[form], teacher=form == 'key') as archive:
             xml = ElementTree.fromstring(archive.read('word/document.xml'))
             def side(node, name):
-                return ''.join(node.find('{*}' + name).itertext()).replace('′', "'").replace(' ', '')
+                text = ''.join(node.find('{*}' + name).itertext())
+                return text.replace('′', "'").replace('″', "''").replace(' ', '')
             fractions = [(side(f, 'num'), side(f, 'den')) for f in xml.findall('.//{*}f')]
-            assert fractions == [('ds', 'dR'), ("r'", 'r')] * 2, fractions
+            assert fractions == [('ds', 'dR'), ("r'", 'r')] * 2 + [
+                ("f'", "g'"), ("r''", 'r'), ('1', "r'"), ('du', 'dx')
+            ], fractions
 
 
 def assert_pagination(page):

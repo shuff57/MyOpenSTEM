@@ -34,7 +34,7 @@ checkPaper(str_contains($rates['directionsHtml'], $topRate) &&
     str_contains($rate['key'], $topRate) && str_contains($rate['key'], $primeRate),
     'Complete numerator and denominator in worksheet rates');
 $ordinary = new AMtoTeX();
-foreach (['a/b', 'cds/dR', 'ds/dR+1', 'ds/dR^2', 's/t/u', '"ds/dR"', 'dr / (ds+1)', "a+b'/b", "r'/r^2"] as $expression) {
+foreach (['dy/dx', 'dt/dz', 'a/b', 'cds/dR', 'ds/dR+1', 'ds/dR^2', 's/t/u', '"ds/dR"', 'dr / (ds+1)', "a+b'/b", "r'/r^2"] as $expression) {
     $result = stemStudioWorksheetWithTex(['directions' => '', 'questions' => [['html' => '`' . $expression . '`']]]);
     checkPaper(str_contains(html_entity_decode($result['questions'][0]['html']), $ordinary->convert($expression)),
         'Keep ordinary ASCIIMath grouping for ' . $expression);
