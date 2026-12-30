@@ -1059,7 +1059,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
                         $words = stemOwnScore($line);
                     }
-                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits([$words]), $does, 'stem-card-name', 0, true);
+                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits(array_filter([stemWorkKind($line), $words])), $does, 'stem-card-name', 0, true);
                     continue;
                 }
             }

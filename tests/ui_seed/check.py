@@ -403,6 +403,7 @@ def check_todo_list(browser):
                 card = page.locator(".stem-card", has=page.get_by_role("link", name="Read feedback"))
                 said = card.locator(".stem-card-name").all_inner_texts()
                 assert said == ["Linear equations practice"], "%s: %s" % (path, said)
+                assert "Homework" in card.locator(".stem-todo-meta").inner_text(), path
             assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
         page.locator(".stem-todo li a").first.click()
         page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first.wait_for()
@@ -1143,6 +1144,36 @@ COVERED = """root => [...root.querySelectorAll('a[href], button, summary')].filt
         [r.left + 3, (r.left + r.right) / 2, r.right - 3].map(x => document.elementFromPoint(x, (r.top + r.bottom) / 2))
             .filter(hit => !e.contains(hit)).map(hit => e.innerText + ' is under ' + (hit ? hit.outerHTML.slice(0, 90) : 'nothing')));
 })"""
+
+
+def check_grades_keep_assignment_types(browser):
+    """A grade keeps its type after work leaves To do. A saved quiz is not a submission."""
+    try:
+        context, page = open_page(browser, "phone", "pnair")
+        go(page, "/course/gradebook.php?cid=1")
+        quiz = page.locator("table.stem-own tbody tr", has_text="Slope and intercept quiz")
+        assert "Not turned in" in quiz.inner_text() and "2 of 4 answered" in quiz.inner_text(), quiz.inner_text()
+        context.close()
+
+        # Put completed work in a folder that has closed and excuse another assignment.
+        folder = ('a:10:{s:4:"name";s:6:"Week 1";s:2:"id";i:1;s:9:"startdate";i:0;s:7:"enddate";i:1;'
+                  's:5:"avail";i:1;s:2:"SH";s:2:"HO";s:6:"colors";s:0:"";s:11:"fixedheight";i:0;'
+                  's:10:"grouplimit";a:0:{}s:5:"items";a:1:{i:0;i:1;}}')
+        database("UPDATE imas_courses SET blockcnt=1,itemorder='a:5:{i:0;%si:1;i:2;i:2;i:3;i:3;i:4;i:4;i:5;}' WHERE id=1" % folder,
+                 "UPDATE imas_assessments SET displaymethod='drill' WHERE id=4",
+                 "INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (4,1,'A',4,UNIX_TIMESTAMP())")
+        context, page = open_page(browser, "phone", "jprice")
+        go(page, "/course/gradebook.php?cid=1")
+        rows = page.locator("table.stem-own tbody tr")
+        closed = rows.filter(has_text="Linear equations practice")
+        excused = rows.filter(has_text="Inequalities homework")
+        assert closed.is_visible() and closed.locator(".stem-gb-kind").inner_text() == "Homework"
+        assert "Excused" in excused.inner_text() and excused.locator(".stem-gb-kind").inner_text() == "Drill"
+        assert excused.locator(".stem-todo-go").count() == 0
+        assert overflow(page) <= 0
+        context.close()
+    finally:
+        restore()
 
 
 def check_own_grades(browser):

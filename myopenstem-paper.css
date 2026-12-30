@@ -790,6 +790,7 @@ body.stem-guide {
     inline-size: 1.25rem;
     block-size: 1.25rem;
     font-size: .8rem;
+    line-height: 1;
 }
 
 /* On the first visit keep the welcome and the count together. The heading still names the full class. */

@@ -1002,7 +1002,17 @@ function gbstudisp($stu) {
 		require_once '../includes/stemstatus.php';
 		$stemMissed = [];
 		$stemSkip = null;
-		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650, $stemProgress, $stemKinds), null, 'aid');
+		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650), null, 'aid');
+		// Grades includes excused and closed work that does not appear on To do. Use only its assessment columns.
+		$stemIds = array_column(array_filter($gbt[0][1], fn($col) => $col[6] == 0 && $col[15] > 1), 7);
+		if ($includeduedate && $stemIds) {
+			$ph = Sanitize::generateQueryPlaceholders($stemIds);
+			$stm = $DBH->prepare("SELECT id,ver,submitby,displaymethod FROM imas_assessments WHERE courseid=? AND id IN ($ph)");
+			$stm->execute(array_merge([$cid], $stemIds));
+			while ($assignment = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$stemKinds[$assignment['id']] = stemWorkKind($assignment);
+			}
+		}
 		foreach ($stemMissed as $m) {
 			if ($m['url'] !== '') {
 				$stemPractice[$m['aid']] = $m['url'];
@@ -1320,7 +1330,9 @@ function gbstudisp($stu) {
 				if ($stemUnscored && $stemZero) {
 					echo '<span class="stem-to-grade">', $stemOwn ? _('Not graded yet') : _('To grade'), '</span>';
 				} else if ($stemOwn && $stu > 0 && $stemState == 2 && $stemZero && $stemPart !== '') {
-					echo _('Started'); // and how far, in the note after it
+					$work = $stemOpen[$gbt[0][1][$i][7]]['status'] ?? [];
+					echo ($work['submitby'] ?? '') === 'by_assessment' && $work['answered'] < $work['total']
+						? _('Not turned in') : _('Started'); // and how far, in the note after it
 					$stemState = 0;
 				} else if ($stemState == 2 && $stemZero && $stemPart !== '') {
 					echo $stemPart; // nothing is scored yet, so how far it got says more than the 0

@@ -235,9 +235,8 @@ function stemDueWords($end, $now)
  * The class page globals it needs are set for the call and put back afterwards.
  * $progress gets how much of all that has opened so far is 'done', of the 'total'. What was due before a student joined is
  * left out of it for the rest of that visit, as in stemMissedList. It is only shown: no grade reads it.
- * Pass an empty array for $kinds to get the same assignment types for Grades, including completed work.
  */
-function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comments = null, $pastDays = 14, &$progress = null, &$kinds = null)
+function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comments = null, $pastDays = 14, &$progress = null)
 {
     global $DBH;
     $names = ['cid', 'studentid', 'studentinfo', 'exceptions', 'excused', 'courseenddate'];
@@ -247,7 +246,7 @@ function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comm
             $saved[$n] = $GLOBALS[$n];
         }
     }
-    $work = stemOpenWorkFor($courseid, $uid, $preview, $missed, $comments, $pastDays, $progress, $kinds);
+    $work = stemOpenWorkFor($courseid, $uid, $preview, $missed, $comments, $pastDays, $progress);
     foreach ($names as $n) {
         if (array_key_exists($n, $saved)) {
             $GLOBALS[$n] = $saved[$n];
@@ -258,7 +257,7 @@ function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comm
     return $work;
 }
 
-function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastDays, &$progress, &$kinds = null)
+function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastDays, &$progress)
 {
     global $DBH;
     // here, not at the top: it declares getpts, which some pages that only need status words declare themselves
@@ -322,9 +321,6 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
             }
         }
         $line['cid'] = $courseid;
-        if (is_array($kinds)) {
-            $kinds[$line['id']] = stemWorkKind($line);
-        }
         if ($line['enddate'] <= $now - $pastDays * 86400) {
             $older[] = $line;
         } else if ($line['enddate'] <= $now) {
@@ -385,6 +381,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
                 $scoreSaid = $line['ptsposs'] > 0 && isset($line['ptsearned']) && ($states[$line['id']]['state'] ?? '') === 'done'
                     && stemScoreShown($line, $now, $stu['latepasshrs'], $stu['enddate']);
                 $comments[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'],
+                    'kind' => stemWorkKind($line),
                     'score' => $scoreSaid ? stemOwnScore($line) : '',
                     'url' => "assess2/gbviewassess.php?cid=$courseid&aid={$line['id']}&uid=$uid"];
             }
@@ -567,7 +564,7 @@ function stemCommentList($comments, $root, $classes = [])
     $out = '<section class="stem-todo stem-comments" aria-labelledby="stem-comments-heading"><h2 id="stem-comments-heading">'
         . _('Feedback from your teacher') . '</h2><ul>';
     foreach ($comments as $c) {
-        $meta = array_filter([$classes[$c['cid']] ?? '', $c['score'] ?? '']);
+        $meta = array_filter([$classes[$c['cid']] ?? '', $c['kind'] ?? '', $c['score'] ?? '']);
         $out .= stemWorkRow($c['name'], $meta ? stemBits($meta) : '',
             [[$root . $c['url'], _('Read feedback')]], 'stem-card-name', 0, !empty($c['score']));
     }
