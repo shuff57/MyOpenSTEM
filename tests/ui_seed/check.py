@@ -3310,6 +3310,7 @@ def check_question_picker(browser):
             boxes.first.check()
             page.get_by_role("button", name="More for the selected questions").click()
             page.locator("#stem-tick-all").click()
+            assert page.locator("#stem-tick-none:focus").count() == 1
             assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
             page.locator("#addbar").get_by_role("button", name="Clear").click()
             assert page.locator("#selq tbody input:checked").count() == 0 and add.is_disabled()
@@ -3501,6 +3502,13 @@ def check_group_points(browser):
             assert total.inner_text() == "7" and page.locator(".questions-in-assessment .stem-qname").count() == 3
             assert overflow(page) <= 0, "%s: a group is wider than the screen" % size
             assert points(4) == [7, 7, 7], points(4)
+
+            # With replacement or more picks than questions, students can see different sets.
+            for picks in ("3|1|~11~12~13", "4|0|~11~12~13"):
+                database("UPDATE imas_assessments SET itemorder='%s' WHERE id=4" % picks)
+                go(page, "/course/addquestions2.php?cid=1&aid=4")
+                assert "different questions from a group" in page.locator(".stem-list-note").inner_text(), (picks, size)
+                assert points(4) == [7, 7, 7], (points(4), picks)
             restore()
             context.close()
     finally:

@@ -188,10 +188,12 @@ $vueData = array(
 		<label v-for="type in types" :key="type.value"><input type="radio" v-model="subtype" :value="type.value">
 			<span><strong>{{ type.name }}</strong> <span class="stem-type-note">{{ type.note }}</span> <span class="stem-type-note" v-if="type.more">{{ type.more }}</span></span></label>
 	</div>
-	<p v-else class="stem-field-note" role="status">
-		<?= _('Type and grading settings come from') ?> <strong><bdi>{{ assessmentName(copyfrom) }}</bdi></strong>.
-		<?= _('Change the source in More settings.') ?>
-	</p>
+	<div role="status">
+		<p v-if="copyfrom > 0" class="stem-field-note">
+			<?= _('Type and grading settings come from') ?> <strong><bdi>{{ assessmentName(copyfrom) }}</bdi></strong>.
+			<?= _('Change the source in More settings.') ?>
+		</p>
+	</div>
 	<div class="stem-takes" v-if="takesHere">
 		<label class="form" for="defregens"><?php echo _('Times they can take it'); ?></label>
 		<span class="formright"><input type="number" min="1" max="999" required id="defregens" name="defregens" v-model.number="defregens"></span><br class="form">

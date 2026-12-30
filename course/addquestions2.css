@@ -409,6 +409,7 @@ td.qinassess .stem-added {
 /* a library's name over its questions, and their type over each kind of them */
 .stem-pick :is(td, th)[colspan] {
     width: auto;
+    text-align: start;
 }
 .stem-paper-shell .midwrapper :is(.stem-pick, .questions-in-assessment) > thead > tr > th {
     vertical-align: middle;

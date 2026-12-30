@@ -833,7 +833,7 @@ if ($overwriteBody==1) {
             <span class="sr-only"><?php echo _('More for the selected questions'); ?></span>
         </button>
         <ul class="dropdown-menu dropdown-menu-right">
-            <li><a href="#" role="button" id="stem-tick-all" onclick="stemTick(true); return false;"></a></li>
+            <li><a href="#" role="button" id="stem-tick-all" onclick="stemTick(true, this); return false;"></a></li>
             <li><a href="#" role="button" onclick="addusingdefaults(true); return false;">
                 <?php echo _('Add as a group'); ?>
             </a></li>
