@@ -160,9 +160,15 @@ window.stemChemistry = function (ui) {
     }
   }
 
-  function balance({data, model, numbers}) {
-    const terms = equation(data.equation);
-    if (!terms || terms.length !== numbers.length) { return; }
+  // A single □ stands for a product the student picks from the radio group in
+  // the same wrapper. Its atoms come from that choice, right or wrong.
+  function balance({data, model, numbers, choices, selects}) {
+    const terms = equation((data.equation || '').replace(/→\s*□\s*$/, '→ H'));
+    if (!terms || terms.length !== numbers.length || selects.length) { return; }
+    const open = /→\s*□\s*$/.test(data.equation) ? terms[terms.length - 1] : null;
+    if (!!open !== !!choices.length || (open && choices.some(f =>
+      f.type !== 'radio' || f.name !== choices[0].name || !composition(optionLabel(f))))) { return; }
+    const candidates = choices.map(f => ({atoms:composition(optionLabel(f))}));
     const compare = data.display === 'compare';
     const caption = panel(model, t('Atom balance'), t('Choose a formula and change its coefficient. The subscripts stay fixed.'));
     let active = 0;
@@ -171,16 +177,17 @@ window.stemChemistry = function (ui) {
       separator(strip, terms, i);
       const pick = button(strip, '', () => { active = i; sync(); }, 'sc-term');
       const count = add(pick, 'span', 'sc-coefficient');
-      add(pick, 'span', '', term.formula);
-      return {pick, count};
+      const name = add(pick, 'span', '', term.formula);
+      return {pick, count, name};
     });
     const step = counter(model, t('Coefficient'), () => numbers[active], 1);
     const chart = add(model, 'div', 'sc-ledger');
     const legend = add(chart, 'div', 'sc-sides');
     add(legend, 'span', '', t('Reactants'));
     add(legend, 'span', '', t('Products'));
-    const elements = symbols(terms).filter(e => e !== 'charge');
-    if (terms.some(term => term.atoms.charge)) { elements.push('charge'); }
+    const printed = terms.filter(term => term !== open).concat(candidates);
+    const elements = symbols(printed).filter(e => e !== 'charge');
+    if (printed.some(term => term.atoms.charge)) { elements.push('charge'); }
     const rows = elements.map(element => {
       const row = add(chart, 'div', 'sc-row');
       const left = add(row, 'span', 'sc-n');
@@ -195,7 +202,13 @@ window.stemChemistry = function (ui) {
     function sync() {
       const values = numbers.map(f => integer(f, 1, 999));
       const filled = values.filter(v => v !== null).length;
-      const complete = filled === numbers.length;
+      const chosen = open && choices.find(f => f.checked);
+      if (open) {
+        open.formula = open.term = chosen ? optionLabel(chosen) : t('Product');
+        open.atoms = chosen ? composition(open.formula) : null;
+        text(tokens[terms.length - 1].name, open.formula);
+      }
+      const complete = filled === numbers.length && (!open || !!chosen);
       tokens.forEach(({pick, count}, i) => {
         const empty = !numbers[i].value.trim();
         const v = values[i] ?? (empty ? '□' : '?');
@@ -208,6 +221,7 @@ window.stemChemistry = function (ui) {
       rows.forEach(({element, row, left, lbar, rbar, right}) => {
         const totals = [0, 0], known = [true, true];
         terms.forEach(({atoms, side}, i) => {
+          if (!atoms) { known[side] = false; return; }
           if (!atoms[element]) { return; }
           if (values[i] === null) { known[side] = false; }
           else { totals[side] += atoms[element] * values[i]; }
@@ -231,6 +245,7 @@ window.stemChemistry = function (ui) {
       text(caption, filled + ' / ' + numbers.length);
       text(summary, numbers.some((f, i) => f.value.trim() && values[i] === null) ?
         t('Use positive whole coefficients up to 999 for this model.') :
+        open && !chosen ? t('Choose the product below to compare atoms.') :
         !complete ? t('Include a 1 for any unchanged formula.') :
         equal ? t('Both sides agree. Check the smallest whole-number ratio.') : t('The two sides still differ.'));
     }
@@ -241,7 +256,7 @@ window.stemChemistry = function (ui) {
 
   // Highlight complete element symbols in an equation without disclosing
   // the requested atom totals. A selected equation can itself be incorrect.
-  function trace({data, model, numbers, choices}) {
+  function trace({data, model, numbers, choices, selects}) {
     const elements = list(data.elements);
     const sides = data.display === 'sides';
     const fixed = list(data.equation);
@@ -258,6 +273,7 @@ window.stemChemistry = function (ui) {
       t('Pick an equation below. Highlight a symbol and record your count for one side.') :
       sides ? t('Switch equations and follow one symbol. Record your counts for the unequal pair.') :
       numbers.length ? t('Follow a symbol from left to right. Tally the atoms on one side.') :
+        selects.length ? t('Pick a symbol and compare its place on both sides of the arrow. Then answer below.') :
         t('Pick a symbol to follow its atoms through the change. Use the printed coefficients in your explanation.'));
     if (checklist) {
       model.classList.add('sc-checklist');
@@ -781,7 +797,7 @@ window.stemChemistry = function (ui) {
       else if (['Delete', 'Backspace'].includes(e.key)) { enter(c.field, null); }
       else if (e.key === 'Home') { send(c, c.lo); }
       else if (e.key === 'End') { send(c, c.hi); }
-      else if (steps[e.key]) { send(c, (read(c.field) ?? c.lo) + steps[e.key] * c.step); }
+      else if (steps[e.key]) { send(c, (read(c.field) ?? c.start ?? c.lo) + steps[e.key] * c.step); }
       else { return; }
       e.preventDefault();
       e.stopPropagation();
@@ -794,7 +810,7 @@ window.stemChemistry = function (ui) {
     const fine = group(edit, t('Fine adjustment'), 'sc-fine');
     function stepBy(delta) {
       const c = config();
-      const v = (read(c.field) ?? c.lo) + delta * c.step;
+      const v = (read(c.field) ?? c.start ?? c.lo) + delta * c.step;
       enter(c.field, clamp(v, c.lo, c.hi).toFixed(c.digits));
     }
     const minus = button(fine, '−', () => stepBy(-1));
@@ -1949,7 +1965,290 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  // Break an ion into its body, charge and sign. Keep polyatomic groups whole.
+  function ionParts(raw) {
+    const match = valid(raw) && raw.match(/^([A-Z][A-Za-z₀-₉0-9]*)([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])$/);
+    const atoms = match && composition(raw);
+    return atoms ? {name:raw, body:match[1], sign:match[3], charge:Math.abs(atoms.charge),
+      group:match[1].replace(/[a-z]/g, '').length > 1} : null;
+  }
+
+  function subscript(n) { return [...String(n)].map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join(''); }
+
+  // Pair a cation with an anion. With checkboxes each pair toggles the salt
+  // that has the same ions. With radio choices the counts are only a sketch,
+  // so never compare the sketch with the choices or say whether it is neutral.
+  function ionExchange({data, model, numbers, choices, selects}) {
+    const ions = list(data.ions).map(ionParts);
+    const several = choices.length > 0 && choices[0].type === 'checkbox';
+    if (ions.length !== 4 || ions.some((ion, i) => !ion || ion.sign !== (i % 2 ? '⁻' : '⁺') || ion.charge > 4) ||
+        new Set(ions.map(ion => ion.name)).size !== 4 || numbers.length || selects.length || choices.length < 2 ||
+        choices.some(f => f.type !== choices[0].type || f.name.split('[')[0] !== choices[0].name.split('[')[0])) { return; }
+    const part = (ion, n) => n === 1 ? ion.body : (ion.group ? '(' + ion.body + ')' : ion.body) + subscript(n);
+    const salts = [];
+    if (several) {
+      for (const cation of [ions[0], ions[2]]) {
+        for (const anion of [ions[1], ions[3]]) {
+          let divisor = cation.charge;
+          while (anion.charge % divisor || cation.charge % divisor) { divisor--; }
+          const formula = part(cation, anion.charge / divisor) + part(anion, cation.charge / divisor);
+          salts.push({cation, anion, field:choices.find(f => optionLabel(f) === formula)});
+        }
+      }
+      if (choices.length !== 4 || salts.some(salt => !salt.field)) { return; }
+    }
+    const caption = panel(model, t('Swap partners'), several ?
+      t('Pick a positive ion and a negative ion to mark that salt. Pick the same pair again to remove it.') :
+      t('Pick a positive ion and a negative ion. Change how many of each you use and compare the charges.'));
+    const beakers = add(model, 'div', 'sc-beakers');
+    let cation = null, anion = null;
+    const picks = ions.map((ion, i) => {
+      if (i % 2 === 0) {
+        const tray = group(beakers, t('Solution') + ' ' + (i / 2 + 1), 'sc-beaker');
+        add(tray, 'strong', '', t('Solution') + ' ' + (i / 2 + 1));
+      }
+      return button(beakers.lastChild, ion.name, () => {
+        if (i % 2) { anion = anion === ion ? null : ion; }
+        else { cation = cation === ion ? null : ion; }
+        if (several && cation && anion) {
+          const {field} = salts.find(salt => salt.cation === cation && salt.anion === anion);
+          cation = anion = null;
+          if (!locked(field)) { field.click(); }
+        }
+        sync();
+      }, 'sc-ion-pick ' + (i % 2 ? 'sc-anion' : 'sc-cation'));
+    });
+    const board = add(model, 'div', 'sc-charge-board');
+    board.hidden = several;
+    const formula = add(board, 'div', 'sc-built');
+    formula.setAttribute('role', 'status');
+    // Each pair keeps its own counts while the student compares both swaps.
+    const sketches = new Map();
+    const rows = several ? [] : ['⁺', '⁻'].map(sign => {
+      const row = add(board, 'div', 'sc-charge-row');
+      const field = make('input');
+      field.type = 'text';
+      const change = counter(row, '', () => field, 1, 6);
+      row.querySelector('.sc-clear').hidden = true;
+      const marks = add(row, 'div', 'sc-charges ' + (sign === '⁺' ? 'sc-cation' : 'sc-anion'));
+      marks.setAttribute('aria-hidden', 'true');
+      field.addEventListener('input', () => {
+        if (cation && anion) { sketches.get(cation.name + anion.name)[sign] = integer(field, 1, 6) || 1; }
+        sync();
+      });
+      return {sign, row, field, change, marks};
+    });
+    if (!several) { add(model, 'div', 'sc-note', t('This is scratch work and is not submitted. Choose your answer below.')); }
+    function sync() {
+      const shut = choices.every(locked);
+      picks.forEach((pick, i) => {
+        pick.disabled = several && shut;
+        pressed(pick, ions[i] === cation || ions[i] === anion);
+      });
+      const count = choices.filter(f => f.checked).length;
+      text(caption, several ? count + ' ' + t('selected') : t('Scratch work'));
+      if (several) { return; }
+      const ready = cation && anion;
+      if (ready && !sketches.has(cation.name + anion.name)) { sketches.set(cation.name + anion.name, {'⁺':1, '⁻':1}); }
+      const sketch = ready ? sketches.get(cation.name + anion.name) : null;
+      rows.forEach(({sign, row, field, change, marks}) => {
+        const ion = sign === '⁺' ? cation : anion;
+        row.hidden = !ready;
+        if (!ready) { return; }
+        field.value = sketch[sign];
+        change(ion.name);
+        const total = sketch[sign] * ion.charge;
+        if (marks.children.length !== total) {
+          marks.replaceChildren(...Array.from({length:total}, () => make('span', '', sign === '⁺' ? '+' : '−')));
+        }
+      });
+      text(formula, ready ? part(cation, sketch['⁺']) + part(anion, sketch['⁻']) :
+        cation || anion ? t('Now pick an ion with the opposite charge.') : t('Pick one ion of each charge.'));
+    }
+    return sync;
+  }
+
+  // The choices combine a proton move with an arrow. Read both from the
+  // printed equations and select one only after the student has set both.
+  function protonTransfer({data, model, numbers, choices, selects}) {
+    if (numbers.length || selects.length || choices.length !== 4 || !valid(data.acid) ||
+        choices.some(f => f.type !== 'radio' || f.name !== choices[0].name)) { return; }
+    const options = choices.map(field => {
+      const match = optionLabel(field).match(/^(\S+)\(aq\) \+ H₂O\(l\) ([⇌→]) (\S+)\(aq\) \+ (H₃O⁺|OH⁻)\(aq\)$/);
+      return match && match[1] === data.acid ?
+        {field, arrow:match[2], left:match[3], right:match[4], donor:match[4] === 'H₃O⁺' ? 0 : 1} : null;
+    });
+    if (options.some(o => !o) || new Set(options.map(o => o.arrow + o.donor)).size !== 4 ||
+        [0, 1].some(d => new Set(options.filter(o => o.donor === d).map(o => o.left)).size !== 1)) { return; }
+    const caption = panel(model, t('Move a proton'),
+      t('Pick the molecule that gives up H⁺. Then pick an arrow for how far the reaction goes.'));
+    let donor = null, arrow = null;
+    function commit() {
+      const match = options.find(o => o.donor === donor && o.arrow === arrow);
+      if (match && !match.field.checked && !locked(match.field)) { match.field.click(); }
+      sync();
+    }
+    const givers = group(model, t('Gives up H⁺'), 'sc-givers');
+    const molecules = [data.acid, 'H₂O'].map((name, i) => {
+      const pick = button(givers, '', () => { donor = i; commit(); }, 'sc-molecule-pick');
+      add(pick, 'span', '', name);
+      add(pick, 'span', 'sc-proton', 'H⁺').setAttribute('aria-hidden', 'true');
+      label(pick, t('Take H⁺ from') + ' ' + name);
+      return pick;
+    });
+    const arrows = group(model, t('Reaction arrow'), 'sc-arrows');
+    const directions = [['→', t('One way')], ['⇌', t('Both ways')]].map(([mark, name]) => {
+      const pick = button(arrows, mark + ' ' + name, () => { arrow = mark; commit(); });
+      return {pick, mark};
+    });
+    const result = add(model, 'div', 'sc-equation');
+    result.setAttribute('role', 'status');
+    function sync() {
+      const chosen = options.find(o => o.field.checked);
+      if (chosen) { donor = chosen.donor; arrow = chosen.arrow; }
+      const shut = choices.some(locked);
+      molecules.forEach((pick, i) => { pressed(pick, donor === i); pick.disabled = shut; });
+      directions.forEach(({pick, mark}) => { pressed(pick, arrow === mark); pick.disabled = shut; });
+      const after = options.find(o => o.donor === donor);
+      text(result, data.acid + ' + H₂O ' + (arrow || '…') + ' ' + (after ? after.left + ' + ' + after.right : '□ + □'));
+      text(caption, chosen ? t('Selected') : donor === null && arrow === null ? '' : t('Choose both'));
+    }
+    return sync;
+  }
+
+  // A tally of the student's own count. Electron marks repeat that number and
+  // never come from an oxidation state or a neighboring answer.
+  function electrons({data, model, numbers, choices, selects}) {
+    const names = distinctLabels(data, numbers.length);
+    if (!names || numbers.length > 4 || choices.length || selects.length) { return; }
+    panel(model, t('Count electrons'), numbers.length > 1 ?
+      t('Add one electron at a time or type a number below. Set each count separately.') :
+      t('Add one electron at a time or type a number below.'));
+    const rows = names.map((name, i) => {
+      const row = add(model, 'div', 'sc-electron-row');
+      const change = counter(row, name, () => numbers[i], 0, 60, true);
+      const marks = add(row, 'div', 'sc-electrons');
+      marks.setAttribute('aria-hidden', 'true');
+      const note = add(row, 'div', 'sc-note');
+      return () => {
+        change();
+        const n = integer(numbers[i], 0, 60);
+        if (marks.children.length !== (n || 0)) {
+          marks.replaceChildren(...Array.from({length:n || 0}, () => make('span', '', 'e⁻')));
+        }
+        text(note, n === null && numbers[i].value.trim() ? t('Outside the drawing range. The typed response is kept.') : '');
+      };
+    });
+    return () => rows.forEach(sync => sync());
+  }
+
+  // An element can end up in two products. "H₂O + CO₂" shows both of them.
+  function atomsIn(species, element) {
+    const parts = species.split(/\s*\+\s*/).map(formula => valid(formula) && composition(formula)?.[element]);
+    return parts.every(Boolean) ? parts.reduce((a, b) => a + b, 0) : 0;
+  }
+
+  // One signed scale for one atom. The range is the same for every element.
+  // Show the student's value on each printed atom without adding the values.
+  function oxidationLine(parent, config) {
+    const item = add(parent, 'div', 'sc-beam sc-state');
+    const name = add(item, 'strong');
+    const printed = add(item, 'div', 'sc-state-formula');
+    const atoms = add(item, 'div', 'sc-state-atoms');
+    atoms.setAttribute('aria-hidden', 'true');
+    const surface = add(item, 'div', 'sc-surface sc-ruler');
+    const svg = svgFrame(surface, 336, 66, 'sc-apparatus');
+    const x = v => 168 + 18 * v;
+    line(svg, x(-8), 28, x(8), 28);
+    for (let v = -8; v <= 8; v++) {
+      line(svg, x(v), 28, x(v), v % 4 ? 34 : 39, v ? 'sc-tick' : 'sc-mark');
+      if (v % 4 === 0) { word(svg, x(v), 57, v < 0 ? '−' + -v : v); }
+    }
+    const thumb = draw(svg, 'circle', {cy:28, r:9, class:'sc-thumb'});
+    const range = () => {
+      const c = config();
+      // Step away from zero, never from the end of the scale.
+      return {...c, unit:'', lo:-8, hi:8, start:0, step:1, digits:0, map:point => (point.x - 168) / 18};
+    };
+    const tools = add(item, 'div', 'sc-tools sc-beam-edit');
+    const adjust = adjustments(tools, range);
+    const zero = button(tools.querySelector('.sc-fine'), '0', () => enter(range().field, 0));
+    tools.querySelector('.sc-clear').before(zero);
+    const note = add(item, 'div', 'sc-note');
+    let last = '';
+    return instrument(surface, svg, range, (c, v, display, outside) => {
+      const known = v !== null && !outside && Number.isInteger(v);
+      const shown = display.trim().replace(/^-/, '−');
+      text(name, c.title);
+      const key = c.species + '/' + c.element + '/' + (known ? v : '');
+      if (key !== last) {
+        printed.replaceChildren();
+        c.species.split(/([A-Z][a-z]?[₀-₉0-9]*)/).filter(Boolean).forEach(piece => {
+          add(printed, tokenSymbol(piece) === c.element ? 'mark' : 'span', '', piece);
+        });
+        atoms.replaceChildren(...Array.from({length:atomsIn(c.species, c.element)}, () => {
+          const atom = make('span', 'sc-state-atom');
+          add(atom, 'span', '', c.element);
+          add(atom, 'span', 'sc-state-value', known ? (v < 0 ? '−' + -v : v) : '□');
+          return atom;
+        }));
+        last = key;
+      }
+      thumb.setAttribute('visibility', v === null || outside ? 'hidden' : 'visible');
+      if (v !== null) { thumb.setAttribute('cx', x(v)); }
+      adjust(c, v, shown);
+      label(zero, t('Set to zero') + ' · ' + c.title);
+      zero.disabled = locked(c.field) || v === 0;
+      text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+    });
+  }
+
+  // One field per printed species, or before and after pairs for an element.
+  function oxidation({data, model, numbers, choices, selects}) {
+    const species = list(data.species), elements = list(data.elements), change = data.display === 'change';
+    const size = change ? 2 : 1, count = numbers.length / size;
+    if (choices.length || selects.length || !numbers.length || numbers.length > 12 || !Number.isInteger(count) ||
+        !['', 'change'].includes(data.display || '') ||
+        species.length !== numbers.length || elements.length !== numbers.length ||
+        species.some((s, i) => !/^[A-Z][a-z]?$/.test(elements[i]) ||
+          atomsIn(s, elements[i]) < 1 || atomsIn(s, elements[i]) > 12) ||
+        (change && elements.some((e, i) => e !== elements[i - i % 2]))) { return; }
+    const titles = species.map((s, i) => elements[i] + ' ' + t('in') + ' ' + s);
+    const names = change ? elements.filter((e, i) => i % 2 === 0) : titles;
+    if (new Set(names).size !== count) { return; }
+    const caption = panel(model, t('Oxidation state per atom'), change ?
+      t('Pick an element. Set the state of one atom before and after the reaction.') :
+      t('Set the state of one atom of the marked element. Zero and blank are different answers.'));
+    let active = 0;
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    const tabs = count > 1 ? group(model, change ? t('Elements') : t('Species'), 'sc-samples') : null;
+    const picks = tabs ? names.map((name, i) => button(tabs, name, () => select(i))) : [];
+    const pair = add(model, 'div', 'sc-beams');
+    const updates = Array.from({length:size}, (_, offset) => oxidationLine(pair, () => {
+      const i = active * size + offset;
+      const when = change ? (offset ? t('After') : t('Before')) + ' · ' : '';
+      return {field:numbers[i], species:species[i], element:elements[i], title:when + titles[i]};
+    }));
+    function sync() {
+      text(caption, names[active]);
+      picks.forEach((pick, i) => {
+        pressed(pick, i === active);
+        const done = numbers.slice(i * size, (i + 1) * size).every(f => f.value.trim());
+        pick.classList.toggle('sc-answered', done);
+        label(pick, names[i] + (done ? ' · ' + t('answered') : ''));
+      });
+      updates.forEach(update => update());
+    }
+    numbers.forEach((field, i) => {
+      const activate = () => select(Math.floor(i / size));
+      field.addEventListener('focus', activate);
+      field.addEventListener('input', activate);
+    });
+    return sync;
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'ion-exchange':ionExchange, 'proton-transfer':protonTransfer, electrons, oxidation,
     'formula-count':formulaCount, 'formula-mass':formulaMass, 'mole-conversion':moleConversion,
     'mole-ratio':moleRatio, 'reactant-comparison':reactionScales, yield:reactionScales,
     'reactant-roles':reactantRoles, 'particle-pairs':particlePairs,

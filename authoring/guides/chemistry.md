@@ -202,6 +202,114 @@ $abstolerance = 0.05
 </div>
 ```
 
+### Swap ions between solutions
+
+Use `ion-exchange` when two dissolved salts can trade partners. List the ions in `data-ions` as cation, anion, cation, anion in the order of the printed solutions. Around **four checkboxes** the four formulas must be the four neutral salts those ions can make. Picking a positive and a negative ion then marks or clears that salt. Around a **single choice** question the ion counts are scratch work. They are not saved, and the model never says whether a sketch is neutral or matches a choice. Keep a solubility guide visible in the prompt. The model does not judge which salt is a solid.
+
+```control ion-exchange
+$anstypes = array("multans","choices")
+$questions = array(array("RbNO₃","CsCl","RbCl","CsNO₃"),array("Both new salts stay dissolved.","RbNO₃ precipitates.","CsCl precipitates."))
+$answers[0] = "0,1"
+$answer[1] = 0
+```
+
+```qtext ion-exchange
+<p>Solutions of RbCl and CsNO₃ are mixed. Nitrate salts are soluble, and so are salts of Rb⁺ and Cs⁺. Select both salts the ions could form after trading partners.</p>
+<div class="stem-chem" data-kind="ion-exchange" data-ions="Rb⁺|Cl⁻|Cs⁺|NO₃⁻">$answerbox[0]</div>
+<p>What happens to the new salts?</p>
+$answerbox[1]
+```
+
+### Move a proton to water
+
+Use `proton-transfer` around one radio group for an acid in water. Give the printed acid in `data-acid`. The four choices combine a proton from the acid or from water with → or ⇌. Write each one in full as acid(aq) + H₂O(l), an arrow, then two aqueous products with H₃O⁺ or OH⁻ last. A choice is selected after the student sets both the donor and the arrow. Ask why the arrow fits in a separate part.
+
+```control proton-transfer
+$anstypes = array("choices")
+$questions[0] = array("HClO₂(aq) + H₂O(l) ⇌ ClO₂⁻(aq) + H₃O⁺(aq)","HClO₂(aq) + H₂O(l) → ClO₂⁻(aq) + H₃O⁺(aq)","HClO₂(aq) + H₂O(l) ⇌ HClO₂(aq) + OH⁻(aq)","HClO₂(aq) + H₂O(l) → HClO₂(aq) + OH⁻(aq)")
+$answer[0] = 0
+```
+
+```qtext proton-transfer
+<p>HClO₂ is a weak acid. Show how it reacts with water.</p>
+<div class="stem-chem" data-kind="proton-transfer" data-acid="HClO₂">$answerbox[0]</div>
+```
+
+### Balance with a chosen product
+
+When students also pick the product, end `data-equation` with □ and put the radio group of complete formulas inside the same `balance` wrapper before the coefficients. The bars use the atoms of the chosen formula, even when it is wrong. Charge totals stay hidden.
+
+```control chosen-product
+$anstypes = array("choices","number","number","number")
+$questions[0] = array("PbI₂(s)","PbI₂(aq)","PbI(s)")
+$answer = array(0,1,2,1)
+$abstolerance = 0.00001
+```
+
+```qtext chosen-product
+<p>Write the net equation for Pb²⁺ and I⁻. PbI₂ is poorly soluble. Choose the product and use the smallest whole numbers. Include 1.</p>
+<div class="stem-chem" data-kind="balance" data-equation="Pb²⁺(aq) + I⁻(aq) → □">
+  <p>Product</p>
+  $answerbox[0]
+  <p>Pb²⁺ $answerbox[1] I⁻ $answerbox[2] Product $answerbox[3]</p>
+</div>
+```
+
+### Set an oxidation state
+
+Use `oxidation` for the oxidation state of one atom. Give one printed species and one element per answer box in `data-species` and `data-elements`. Every scale runs from −8 to 8, so the range is not a hint. The student's value appears on each atom of that element. The model never adds the values or reports the charge. Accept digits alone for positive values, and treat zero and blank as different answers.
+
+For a reaction add `data-display="change"` and give the boxes in before and after pairs. If an element ends up in two products, write both as `H₂O + CO₂`. Ask for oxidized, reduced and unchanged elements in a separate matching part.
+
+```control oxidation
+$anstypes = array("number","number","number","number")
+$answer = array(0,1,0,-1)
+$abstolerance = 0.000001
+```
+
+```qtext oxidation
+<p>Find the oxidation state per atom in 2Li + F₂ → 2LiF. Use a minus sign for a negative value and digits alone for a positive value.</p>
+<div class="stem-chem" data-kind="oxidation" data-display="change" data-species="Li|LiF|F₂|LiF" data-elements="Li|Li|F|F">
+  <p>Li before $answerbox[0] after $answerbox[1]</p>
+  <p>F before $answerbox[2] after $answerbox[3]</p>
+</div>
+```
+
+### Count transferred electrons
+
+Use `electrons` for one to four whole-number counts from 0 to 60. Name each count in `data-labels`. Electrons lost and gained are separate answers, so one count never fills in the other.
+
+```control electrons
+$anstypes = array("number","number")
+$answer = array(2,2)
+$abstolerance = 0.000001
+```
+
+```qtext electrons
+<p>For 2Li + F₂ → 2LiF, count the electrons lost by all the lithium and gained by all the fluorine.</p>
+<div class="stem-chem" data-kind="electrons" data-labels="Lost by Li|Gained by F">
+  <p>Lost by Li $answerbox[0]</p>
+  <p>Gained by F $answerbox[1]</p>
+</div>
+```
+
+### Compare reactions before matching
+
+Matching parts already have choices to tap. To help students compare the equations, put `trace` around one or more matching parts and list the printed equations in `data-equation`. Use the A, B, C order of the prompt. Highlighting an element shows where it starts and ends. It does not name the pattern or the change.
+
+```control reaction-match
+$anstypes = array("matching")
+$questions[0] = array("A","B")
+$answers[0] = array("Combination","Decomposition","Single displacement")
+$matchlist[0] = "0,1"
+$noshuffle[0] = "answers"
+```
+
+```qtext reaction-match
+<p>Name the pattern of each reaction. A is 2Li + F₂ → 2LiF. B is 2HgO → 2Hg + O₂.</p>
+<div class="stem-chem" data-kind="trace" data-equation="2Li + F₂ → 2LiF|2HgO → 2Hg + O₂">$answerbox[0]</div>
+```
+
 ### Count a group in a formula
 
 Use `formula-count` around one whole-number answer. Give the formula as printed, including parentheses. Set `data-group` to the text inside one pair of parentheses or use `data-element="O"` to count one element. A tap adds **one** to the student's tally, even on a symbol with a subscript. Keep the second count independent.
@@ -478,6 +586,8 @@ $answer = array(2)
 For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a single submitted value for each measurement. Label the units, precision, chemical species and order explicitly. Balance whole coefficients in formula order, including ones. Use distinct fields for bond order, neighbors, central lone pairs and domain count when requested. For gas questions keep each prediction independent, including separate coefficient and exponent fields when required. Check charges, atom counts, central atoms, reciprocal-volume ordering and absolute temperatures. Keep all keys and intermediate results out of the prompt. Use the supplied draft schema. The interactive drawings are added in the HTML question editor or the book authoring workflow.
 
 For moles and molar mass, preserve formula subscripts and group multipliers. Pair each atom count with its own mass contribution in u and ask for the total separately. Distinguish one particle in u, molar mass in g/mol, sample mass in g and amount in mol. Name the entities counted and supply the Avogadro constant when needed. State the intermediate rounding rule and final significant figures. Preserve independent answers and teacher-graded reasoning.
+
+For reaction types, print each equation with its states and charges. For a precipitate, name both solutions and give a solubility guide, then ask for the exchanged salts, the solid and the spectator ions separately. For a weak acid, show the proton donor, the products and the equilibrium arrow in every choice. Ask for the oxidation state of one atom with a signed integer, digits alone for positive values, and 0 for a free element. Keep the states before and after, the oxidized and reduced elements, the oxidizing and reducing agents and the electron counts as separate answers. A reaction pattern alone does not establish electron transfer.
 
 For reaction stoichiometry, print the balanced equation. Ask for a mole ratio in the requested direction with separate numerator and denominator fields. Compare amounts in moles divided by each coefficient before choosing a limiting reactant. For one-to-one pairs, keep product count, excess species and leftover count independent. Distinguish measured and theoretical yield. Allow percent yield above 100% when interpreting experimental results. Never calculate or preselect another graded answer from a student's prediction.
 

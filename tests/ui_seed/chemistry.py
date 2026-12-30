@@ -122,6 +122,33 @@ def fixture():
             {number(67)}
           </div>
         </div>
+        <div class="stem-chem" id="swap" data-kind="ion-exchange" data-ions="NH₄⁺|CrO₄²⁻|Ba²⁺|F⁻">
+          {choices(140, ['BaCrO₄', 'NH₄F', 'No solid'])}
+        </div>
+        <div class="stem-chem" id="salts" data-kind="ion-exchange" data-ions="NH₄⁺|CrO₄²⁻|Al³⁺|F⁻">
+          {choices(141, ['AlF₃', '(NH₄)₂CrO₄', 'Al₂(CrO₄)₃', 'NH₄F'], 'checkbox')}
+        </div>
+        <div class="stem-chem" id="proton" data-kind="proton-transfer" data-acid="HClO₂">
+          {choices(142, ['HClO₂(aq) + H₂O(l) → HClO₂(aq) + OH⁻(aq)', 'HClO₂(aq) + H₂O(l) ⇌ ClO₂⁻(aq) + H₃O⁺(aq)',
+                         'HClO₂(aq) + H₂O(l) → ClO₂⁻(aq) + H₃O⁺(aq)', 'HClO₂(aq) + H₂O(l) ⇌ HClO₂(aq) + OH⁻(aq)'])}
+        </div>
+        <div class="stem-chem" id="chosen" data-kind="balance" data-equation="Bi³⁺(aq) + S²⁻(aq) → □">
+          {choices(143, ['BiS', 'Bi₂S₃'])} {number(144)} {number(145)} {number(146)}
+        </div>
+        <div class="stem-chem" id="states" data-kind="oxidation" data-species="V₂O₇⁴⁻|K₂MoO₄" data-elements="V|Mo">
+          {number(147)} {number(148)}
+        </div>
+        <div class="stem-chem" id="change" data-kind="oxidation" data-display="change"
+             data-species="Li₂CO₃|H₂O + CO₂|HF|H₂O" data-elements="O|O|H|H">
+          {number(149)} {number(150)} {number(151)} {number(152)}
+        </div>
+        <div class="stem-chem" id="electrons" data-kind="electrons" data-labels="Lost|Gained">
+          {number(153)} {number(154)}
+        </div>
+        <div class="stem-chem" id="matching" data-kind="trace" data-equation="2Li + F₂ → 2LiF|2HgO → 2Hg + O₂">
+          <select name="qn155-0" id="qn155-0"><option value="-">-</option><option value="0">a</option></select>
+          <label for="qn155-0">A</label>
+        </div>
         <div class="stem-chem" id="count-group" data-kind="formula-count" data-formula="Fe(NO₃)₃" data-group="NO₃">
           {number(101)}
         </div>
@@ -166,6 +193,12 @@ def fixture():
             <li><span class="matchletter">b.</span> Limiting</li></ul></div>
         </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="oxidation" data-species="NO₂" data-elements="S">{number(160)}</div>
+          <div class="stem-chem" data-kind="oxidation" data-display="change" data-species="NO|O₂" data-elements="N|O">
+            {number(161)} {number(162)}</div>
+          <div class="stem-chem" data-kind="electrons" data-labels="A|A">{number(163)} {number(164)}</div>
+          <div class="stem-chem" data-kind="balance" data-equation="H₂ + O₂ → □">
+            {number(165)} {number(166)} {number(167)}</div>
           <div class="stem-chem" data-kind="formula-count" data-formula="Ca(NO₃)₂" data-group="O₃">{number(117)}</div>
           <div class="stem-chem" data-kind="formula-count" data-formula="Cl₂" data-element="C">{number(118)}</div>
           <div class="stem-chem" data-kind="formula-mass" data-formula="C(OH" data-labels="C"
@@ -495,6 +528,101 @@ def moles(page):
     assert values(convert) == ['32.00', '', '20.00', '0.2500']
 
 
+def classification(page):
+    chosen = "els => els.filter(e => e.checked).map(e => e.labels[0].textContent)"
+    swap = page.locator('#swap')
+    picks = swap.locator('.sc-ion-pick')
+    picks.nth(0).tap()
+    expect(swap.locator('.sc-built')).to_have_text('Now pick an ion with the opposite charge.')
+    picks.nth(1).tap()
+    expect(swap.locator('.sc-built')).to_have_text('NH₄CrO₄')
+    swap.get_by_role('button', name='Increase NH₄⁺').press('Enter')
+    expect(swap.locator('.sc-built')).to_have_text('(NH₄)₂CrO₄')
+    expect(swap.locator('.sc-charges.sc-cation span')).to_have_count(2)
+    picks.nth(2).tap()
+    expect(swap.locator('.sc-built')).to_have_text('BaCrO₄')
+    picks.nth(0).tap()
+    expect(swap.locator('.sc-built')).to_have_text('(NH₄)₂CrO₄')
+    # The sketch never touches the submitted choice or comments on it.
+    assert swap.locator('input[name]').evaluate_all(chosen) == []
+    expect(swap.locator('.sc-note')).to_contain_text('not submitted')
+
+    salts = page.locator('#salts')
+    boxes = salts.locator('input[name]')
+    for pair, expected in [((2, 1), ['Al₂(CrO₄)₃']), ((3, 0), ['Al₂(CrO₄)₃', 'NH₄F']), ((1, 2), ['NH₄F'])]:
+        for index in pair:
+            salts.locator('.sc-ion-pick').nth(index).tap()
+        assert boxes.evaluate_all(chosen) == expected
+    boxes.evaluate_all('els => els.forEach(e => { e.disabled = true; })')
+    expect(salts.locator('.sc-ion-pick').first).to_be_disabled()
+
+    proton = page.locator('#proton')
+    options = proton.locator('input[name]')
+    proton.get_by_role('button', name='Both ways').tap()
+    expect(proton.locator('.sc-caption')).to_have_text('Choose both')
+    assert options.evaluate_all(chosen) == []
+    proton.get_by_role('button', name='Take H⁺ from HClO₂').press('Enter')
+    assert options.evaluate_all(chosen) == ['HClO₂(aq) + H₂O(l) ⇌ ClO₂⁻(aq) + H₃O⁺(aq)']
+    proton.get_by_role('button', name='Take H⁺ from H₂O').tap()
+    assert options.evaluate_all(chosen) == ['HClO₂(aq) + H₂O(l) ⇌ HClO₂(aq) + OH⁻(aq)']
+    options.nth(2).check()
+    expect(proton.get_by_role('button', name='One way')).to_have_attribute('aria-pressed', 'true')
+    expect(proton.get_by_role('button', name='Take H⁺ from HClO₂')).to_have_attribute('aria-pressed', 'true')
+    options.evaluate_all('els => els.forEach(e => { e.disabled = true; })')
+    expect(proton.get_by_role('button', name='Both ways')).to_be_disabled()
+
+    open_product = page.locator('#chosen')
+    for index, count in enumerate(('2', '3', '1')):
+        open_product.locator('input.text').nth(index).fill(count)
+    expect(open_product.locator('.sc-note')).to_have_text('Choose the product below to compare atoms.')
+    open_product.get_by_label('BiS').check()
+    expect(open_product.locator('.sc-note')).to_have_text('The two sides still differ.')
+    open_product.get_by_label('Bi₂S₃').check()
+    expect(open_product.locator('.sc-term').last).to_contain_text('Bi₂S₃')
+    expect(open_product.locator('.sc-note')).to_contain_text('Both sides agree')
+    assert open_product.locator('input.text').evaluate_all('els => els.map(e => e.value)') == ['2', '3', '1']
+
+    states = page.locator('#states')
+    line = states.get_by_role('slider')
+    states.get_by_role('button', name='Decrease').tap()
+    assert values(states) == ['-1', '']
+    expect(states.locator('.sc-state-value')).to_have_text(['−1', '−1'])
+    states.get_by_role('button', name='Set to zero').tap()
+    assert values(states) == ['0', '']
+    line.press('End')
+    states.locator('.sc-samples button').last.tap()
+    expect(line).to_have_attribute('aria-valuetext', 'Unset')
+    expect(states.locator('.sc-state-value')).to_have_text('□')
+    states.locator('input').last.fill('12')
+    expect(states.locator('.sc-note')).to_contain_text('Outside')
+    states.locator('input').last.fill('6')
+    assert values(states) == ['8', '6']
+    line.press('Delete')
+    assert values(states) == ['8', '']
+
+    change = page.locator('#change')
+    expect(change.locator('.sc-state').last.locator('.sc-state-atom')).to_have_count(3)
+    change.get_by_role('slider').last.press('ArrowDown')
+    change.locator('.sc-samples button').last.tap()
+    change.get_by_role('slider').first.press('ArrowUp')
+    assert values(change) == ['', '-1', '1', '']
+    change.locator('input').nth(3).evaluate('e => e.disabled = true')
+    expect(change.get_by_role('slider').last).to_have_attribute('aria-disabled', 'true')
+
+    electrons = page.locator('#electrons')
+    electrons.get_by_role('button', name='Increase Gained').tap()
+    electrons.locator('input').last.fill('12')
+    expect(electrons.locator('.sc-electrons').last.locator('span')).to_have_count(12)
+    electrons.get_by_role('button', name='Set to zero · Lost').tap()
+    assert values(electrons) == ['0', '12']
+
+    matching = page.locator('#matching')
+    matching.locator('.sc-tools button', has_text='B').first.tap()
+    matching.get_by_role('button', name='Hg', exact=True).tap()
+    expect(matching.locator('mark')).to_have_text(['Hg', 'Hg'])
+    expect(matching.locator('select')).to_have_value('-')
+
+
 def reactions(page):
     ratio = page.locator('#ratio')
     ratio.get_by_role('button', name='Increase mol B').tap()
@@ -684,9 +812,9 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(38)
+    expect(page.locator('.sc-model')).to_have_count(46)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(30)
+    expect(page.locator('#invalid input:visible')).to_have_count(38)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -697,6 +825,7 @@ def run(page, path, student):
     gases(page)
     stoichiometry(page)
     moles(page)
+    classification(page)
     reactions(page)
     aqueous(page)
     for width in (1280, 320):

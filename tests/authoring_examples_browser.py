@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 WIDTHS = (1280, 320)
 STYLES = ('imascore.css', 'myopenstem-theme.css', 'myopenstem-paper.css', 'myopenstem-frame.css',
@@ -112,7 +112,13 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.set_viewport_size({'width': width, 'height': 900})
         check_width(page, case)
         assert page.locator('.question input[type="text"][name^="qn"]:visible').count() == numbers, case
-    if page.locator('.stem-chem[data-kind=balance]').count():
+    if 'chosen-product' in case:
+        expect(page.locator('.sc-note')).to_have_text('Choose the product below to compare atoms.')
+        page.get_by_label('PbI(s)').check()
+        page.locator('.sc-counter').get_by_role('button', name='Increase').press('Space')
+        assert page.locator('.sc-term').last.inner_text().endswith('PbI(s)'), case
+        assert page.locator('input.text[name^=qn]').evaluate_all('els => els.map(e => e.value)') == ['1', '', ''], case
+    elif page.locator('.stem-chem[data-kind=balance]').count():
         page.locator('.sc-term').nth(1).press('Space')
         page.locator('.sc-counter button').nth(1).click()
         assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '1', ''], case
@@ -125,6 +131,34 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-surface').press('ArrowUp')
         assert fields.input_value() == '0.01', case
         assert page.locator('.stem-editor').is_visible(), case
+    if page.locator('.stem-chem[data-kind=ion-exchange]').count():
+        picks = page.locator('.sc-ion-pick')
+        picks.nth(0).press('Space')
+        picks.nth(3).press('Enter')
+        checked = "els => els.filter(e => e.checked).map(e => e.labels[0].textContent.trim())"
+        assert fields.evaluate_all(checked) == ['RbNO₃'], case
+        picks.nth(3).click()
+        picks.nth(0).click()
+        assert fields.evaluate_all(checked) == [], case
+    if page.locator('.stem-chem[data-kind=proton-transfer]').count():
+        page.locator('.sc-molecule-pick').first.press('Space')
+        assert not page.locator('input:checked').count(), case
+        page.locator('.sc-arrows button').last.press('Enter')
+        assert page.locator('input:checked').evaluate('e => e.labels[0].textContent') == \
+            'HClO₂(aq) + H₂O(l) ⇌ ClO₂⁻(aq) + H₃O⁺(aq)', case
+    if page.locator('.stem-chem[data-kind=oxidation]').count():
+        page.locator('.sc-samples button').last.press('Space')
+        page.locator('.sc-state .sc-ruler').last.press('ArrowLeft')
+        page.locator('.sc-state').first.get_by_role('button', name='Set to zero').click()
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '0', '-1'], case
+    if page.locator('.stem-chem[data-kind=electrons]').count():
+        page.locator('.sc-electron-row').last.get_by_role('button', name='Increase').press('Space')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '1'], case
+        assert page.locator('.sc-electrons span').count() == 1, case
+    if 'reaction-match' in case:
+        page.locator('.sc-tools button', has_text='B').first.click()
+        assert page.locator('.sc-trace').inner_text().replace('\n', '').startswith('2HgO'), case
+        assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
     if page.locator('.stem-chem[data-kind=formula-count]').count():
         page.locator('.sc-formula button').press('Space')
         assert fields.evaluate_all('els => els.map(e => e.value)') == ['1', ''], case

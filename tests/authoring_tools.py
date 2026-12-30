@@ -377,6 +377,47 @@ Synthetic fixture
     check(wet, '$answer = 92')
     check(wet.replace('"3"', '"95"'), '$answer = 92', error='invalid stem-chem gas-collection')
 
+    states = ('<div class="stem-chem" data-kind="oxidation" data-species="MoO₄²⁻|PH₄⁺" data-elements="Mo|P">'
+              '$answerbox[0] $answerbox[1]</div>')
+    signed = '$anstypes = array("number","number")\n$answer = array(6,-3)'
+    check(states, signed, 'multipart')
+    change = states.replace('data-species', 'data-display="change" data-species')
+    check(change.replace('MoO₄²⁻|PH₄⁺', 'CO₃²⁻|H₂O + CO₂').replace('Mo|P', 'O|O'), signed, 'multipart')
+    for invalid in [change, states.replace('Mo|P', 'Mo|O'), states.replace('Mo|P', 'Mo'), states.replace('MoO₄²⁻|PH₄⁺', 'N₂|N₂'),
+                    states.replace('data-species', 'data-display="sum" data-species')]:
+        check(invalid, signed, 'multipart', error='invalid stem-chem oxidation')
+    check(states, signed.replace('6,', '9,'), 'multipart', error='reachable scale')
+    check(states, signed.replace('6,', '2.5,') + '\n$abstolerance = 0', 'multipart', error='reachable scale')
+    moved = '<div class="stem-chem" data-kind="electrons" data-labels="Lost|Gained">$answerbox[0] $answerbox[1]</div>'
+    check(moved, pair.replace('70', '12'), 'multipart')
+    check(moved, pair, 'multipart', error='reachable scale')
+    check(moved.replace('Lost|Gained', 'Lost|Lost'), pair, 'multipart', error='invalid stem-chem electrons')
+    swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
+    solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'
+    check(swap, solids, 'choices')
+    check(swap, '$questions = array("Cs₂CrO₄","CsF","BaCrO₄","BaF₂")\n$answers = "1,2"', 'multans')
+    check(swap, '$questions = array("CsCrO₄","CsF","BaCrO₄","BaF₂")\n$answers = "1,2"', 'multans',
+          error='invalid stem-chem ion-exchange')
+    for old, new in [('F⁻', 'F⁺'), ('|F⁻', ''), ('Ba²⁺', 'Cs⁺'), ('Ba²⁺', 'Ba')]:
+        check(swap.replace(old, new), solids, 'choices', error='invalid stem-chem ion-exchange')
+    proton = '<div class="stem-chem" data-kind="proton-transfer" data-acid="HClO₂">$answerbox</div>'
+    moves = ('$questions = array("HClO₂(aq) + H₂O(l) ⇌ ClO₂⁻(aq) + H₃O⁺(aq)","HClO₂(aq) + H₂O(l) → ClO₂⁻(aq) + H₃O⁺(aq)",'
+             '"HClO₂(aq) + H₂O(l) ⇌ HClO₂(aq) + OH⁻(aq)","HClO₂(aq) + H₂O(l) → HClO₂(aq) + OH⁻(aq)")\n$answer = 0')
+    check(proton, moves, 'choices')
+    check(proton.replace('"HClO₂"', '"HCl"'), moves, 'choices', error='invalid stem-chem proton-transfer')
+    check(proton, moves.replace('→ HClO₂', '⇌ HClO₂'), 'choices', error='invalid stem-chem proton-transfer')
+    product = ('<div class="stem-chem" data-kind="balance" data-equation="Pb²⁺ + I⁻ → □">'
+               '$answerbox[0] $answerbox[1] $answerbox[2] $answerbox[3]</div>')
+    picked = ('$anstypes = array("choices","number","number","number")\n$questions[0] = array("PbI₂","PbI")\n'
+              '$answer = array(0,1,2,1)')
+    check(product, picked, 'multipart')
+    check(product, picked.replace('"PbI"', '"nothing"'), 'multipart', error='invalid stem-chem balance')
+    check(product.replace('□', 'PbI₂'), picked, 'multipart', error='invalid stem-chem balance')
+    rows = '$questions = array("A","B")\n$answers = array("Yes","No")\n$matchlist = "0,1"'
+    follow = '<div class="stem-chem" data-kind="trace" data-equation="H₂ + F₂ → 2HF">$answerbox</div>'
+    check(follow, rows, 'matching')
+    check(follow.replace('data-equation="H₂ + F₂ → 2HF"', ''), rows, 'matching', error='invalid stem-chem trace')
+
     tally = '<div class="stem-chem" data-kind="formula-count" data-formula="Fe(NO₃)₃" data-group="NO₃">$answerbox</div>'
     check(tally, '$answer = 3')
     check(tally.replace('data-group="NO₃"', 'data-element="O"'), '$answer = 9')
