@@ -34,11 +34,11 @@
 	// ---- the new passwords ----
 	var page = document.querySelector('.stem-signins');
 	if (page) {
-		var kept = false;
+		var kept = false, triedPrint = false;
 		var print = page.querySelector('.stem-signins-print'), copyAll = page.querySelector('.stem-signins-copy');
 		var notice = page.querySelector('.stem-signins-keep'), next = page.querySelector('.stem-signins-next');
 		var keep = function (words, sure) {
-			kept = true;
+			kept = sure;
 			notice.textContent = words;
 			notice.classList.toggle('stem-why', !sure);
 			notice.classList.toggle('stem-done', sure);
@@ -48,8 +48,9 @@
 		};
 		print.addEventListener('click', function () {
 			window.print();
+			triedPrint = true;
 			say(print, notice.dataset.again); // the browser does not tell whether anything was printed
-			keep(notice.dataset.printed, notice.classList.contains('stem-done')); // a copy made before still stands
+			if (!kept) { keep(notice.dataset.printed, false); } // a copy made before still stands
 		});
 		copyAll.addEventListener('click', function () {
 			var rows = Array.from(page.querySelectorAll('table tr')).map(function (row) {
@@ -61,6 +62,9 @@
 		stemSaveBar.guard({
 			dirty: function () { return !kept; },
 			words: function () {
+				if (triedPrint) {
+					return {title: page.dataset.check, body: page.dataset.printWhy, stay: page.dataset.stay, leave: page.dataset.go};
+				}
 				return {title: page.dataset.ask, body: page.dataset.why, stay: page.dataset.stay, leave: page.dataset.leave};
 			}
 		});
@@ -68,7 +72,13 @@
 
 	// ---- the join link ----
 	var join = document.getElementById('join');
-	if (!join || !join.querySelector('.stem-join-ways')) { return; }
+	if (!join) { return; }
+	function openIfAsked() {
+		if (location.hash === '#join') { join.closest('details').open = true; join.scrollIntoView(); }
+	}
+	window.addEventListener('hashchange', openIfAsked);
+	openIfAsked(); // a closed class explains how to open it instead
+	if (!join.querySelector('.stem-join-ways')) { return; }
 	var ways = JSON.parse(join.querySelector('.stem-join-ways').textContent), way = ways[0];
 	var screen = join.querySelector('.stem-join-screen'), code = join.querySelector('.stem-join-code');
 	var pick = document.getElementById('stem-join-key');
@@ -86,9 +96,4 @@
 		jQuery(code).qrcode({width: 480, height: 480, text: way.link});
 		screen.showModal();
 	});
-	function openIfAsked() {
-		if (location.hash === '#join') { join.closest('details').open = true; join.scrollIntoView(); }
-	}
-	window.addEventListener('hashchange', openIfAsked);
-	openIfAsked();
 }());

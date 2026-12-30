@@ -2673,6 +2673,8 @@ def check_add_students(browser):
         page.locator(".stem-workspace-bar").get_by_role("link", name="Assignments", exact=True).click()
         page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
+        assert page.locator(".stem-card-help > summary").is_visible()
+        assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
@@ -2688,6 +2690,14 @@ def check_add_students(browser):
         page.get_by_label("Type or paste").fill("Ana Lopez")
         page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.get_by_text("Already in this class").wait_for()
+        names = page.get_by_label("Type or paste")
+        names.fill("Ana C Lopez")
+        page.get_by_role("link", name="Cancel", exact=True).click()
+        page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+        assert names.input_value() == "Ana C Lopez"
+        names.fill("Ana Lopez")
+        page.get_by_role("link", name="Cancel", exact=True).click()
+        page.wait_for_url("**/course/listusers.php?cid=2")  # everybody already here, no warning
         go(page, "/course/listusers.php?cid=2")
         assert page.locator("#myTable tbody tr").count() == 2
         # names from a file only fill the box: the teacher reads them before anybody is added
@@ -2735,6 +2745,18 @@ def check_add_students(browser):
         assert page.locator(".stem-added tbody tr > :first-child").all_inner_texts() == ["José Núñez", "Zoë D’Arcy"]
         page.get_by_role("button", name="Copy this list").click()
         page.get_by_role("button", name="Copied").wait_for()
+        go(page, "/course/addstudents.php?cid=2")
+        group = ["Ari Reed", "Ben West", "Cora Lake", "Dale Stone", "Eli Rose", "Fran Bell", "Gia Gold"]
+        page.locator("#names").fill("\n".join(group))
+        page.get_by_role("button", name="Add 7 students").click()
+        scroll = page.get_by_role("region", name="Student sign-in cards")
+        scroll.wait_for()
+        assert scroll.evaluate("list => list.scrollHeight > list.clientHeight && list.scrollWidth <= list.clientWidth")
+        assert page.locator(".stem-cards li").count() == len(group), "print view omitted a card"
+        page.get_by_role("button", name="Copy this list").click()
+        page.get_by_role("button", name="Copied").wait_for()
+        copied = page.evaluate("navigator.clipboard.readText()")
+        assert all(n in copied for n in group), "incomplete class list"
         context.close()
 
         context = browser.new_context(viewport={"width": 390, "height": 844})
@@ -2982,6 +3004,14 @@ def check_create_assignment(browser):
             assert ("first see it" in said) == later, said
             assert "is ready" in said and "Students will see it once you add them." in said, said
             assert done.get_by_role("link", name="Add students").is_visible(), said
+            assert overflow(page) <= 0, size
+            assert "assigned to this class" in said and "No students yet" in said, said
+            change = done.get_by_role("link", name="Change due date")
+            assert change.evaluate("a => a.getClientRects().length === 1")
+            assert change.bounding_box()["height"] >= (44 if size == "phone" else 32)
+            assert done.locator("li:last-child[aria-current=step] strong").inner_text() == "Add students"
+            done.get_by_role("link", name="Class join link").click()
+            page.locator("details[open] #join .stem-join-link").wait_for()
             assert overflow(page) <= 0, size
             context.close()
     finally:
@@ -6331,9 +6361,17 @@ def check_cards_printed_said(browser):
             page.add_init_script("window.print = function () {}")
             go(page, "/course/addstudents.php?cid=2")
             page.locator("#names").fill("Ana Lopez\nCarter, Ben")
+            page.get_by_role("link", name="Cancel", exact=True).click()
+            page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+            assert page.locator("#names").input_value() == "Ana Lopez\nCarter, Ben", "lost the draft class list"
             page.get_by_role("button", name="Add 2 students").click()
             page.locator(".stem-added-count").wait_for()
-            shown = page.locator(".stem-added-actions :is(button, a)").all()
+            cards = page.locator(".stem-signins table").bounding_box()
+            controls = page.locator(".stem-added-actions").bounding_box()
+            assert 0 <= cards["y"] - controls["y"] - controls["height"] <= 18, (cards, controls)
+            assert page.locator(".stem-signins-next").bounding_box()["y"] > cards["y"] + cards["height"]
+            shown = page.locator(".stem-added-actions :is(button, a), .stem-signins-next").all()
+            assert len(shown) == 3, "check print, copy and the next step together"
             assert "primary" in page.locator(".stem-signins-print").get_attribute("class"), size
             assert len([one for one in shown if "primary" in (one.get_attribute("class") or "")]) == 1, size + ": more than one filled button"
             for button, words in ((page.locator(".stem-signins-print"), "Print again"), (page.get_by_role("button", name="Copy this list"), "Copied")):
@@ -6348,6 +6386,9 @@ def check_cards_printed_said(browser):
                 assert ("If the cards printed" in notice.inner_text()) == (words == "Print again"), notice.inner_text()
                 assert ("stem-done" in notice.get_attribute("class")) == (words == "Copied"), size + ": printing is called done"
                 assert abs(button.bounding_box()["width"] - wide) <= 1, "%s: the button changed its width" % size
+                if words == "Print again":
+                    page.locator(".stem-signins-next").click()
+                    page.get_by_role("dialog", name="Do you have the printed cards?").get_by_role("button", name="Stay on this page").click()
             assert overflow(page) <= 0, size
             context.close()
             restore()

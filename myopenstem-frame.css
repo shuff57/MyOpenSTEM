@@ -346,13 +346,9 @@ body.stem-paper-shell .pagetitle > h2:first-child {
     list-style: none;
 }
 
-/* on a page that has just finished a step they stand between its buttons and what comes next */
-.stem-paper-shell .midwrapper .stem-added-actions + .stem-steps-line {
-    margin-block-end: 1.25rem;
-}
-
-.stem-paper-shell .midwrapper .stem-done-next + .stem-steps-line {
-    margin-block-start: 1rem;
+/* The completed step belongs with the next action, away from passwords and dates. */
+.stem-paper-shell .midwrapper :is(.stem-signins, .stem-done) > .stem-steps-line {
+    margin-block: 1.25rem 1rem;
 }
 
 .stem-paper-shell .midwrapper .stem-steps > li {
@@ -969,6 +965,7 @@ body.stem-paper-shell .midwrapper details.stem-fold-group.stem-fold-group > summ
 /* no line between the box of names and its button */
 .stem-paper-shell .midwrapper .stem-add-do.stem-bottom-bar {
     border-block-start: 0;
+    margin-block-start: 0;
 }
 
 .stem-paper-shell .midwrapper .stem-save-bar > .stem-save-said {
@@ -1243,21 +1240,15 @@ body.stem-paper-shell .midwrapper details.stem-fold-group.stem-fold-group > summ
         margin-inline: 0;
     }
 
-    /* the new passwords: printing them is the thing to do, and the other two ways stand under it as links, side by side */
-    .stem-paper-shell .midwrapper .stem-added-actions.stem-added-actions {
-        flex-flow: row wrap;
-        justify-content: space-between;
-        gap: .25rem 1rem;
+    .stem-paper-shell .midwrapper :is(.stem-done, .stem-signins) > .stem-steps-line {
+        flex-direction: column;
+        align-items: start;
+        gap: .375rem;
     }
 
-    body.stem-paper-shell .midwrapper .stem-added-actions.stem-added-actions > :is(.stem-signins-copy, .stem-signins-next):not(.primary) {
-        inline-size: auto;
-        border-color: transparent;
-        background: none;
-        padding-inline: 0;
-        font-weight: 400;
-        text-decoration: underline;
-        text-underline-offset: .18em;
+    .stem-paper-shell .midwrapper .stem-signins > .stem-signins-next {
+        inline-size: 100%;
+        margin: 0;
     }
 
     .stem-paper-shell .stem-title-actions {

@@ -59,7 +59,6 @@
             return people.length === 0 ? words.none || '' : people.length === 1 ? words.one : words.many.replace('%d', people.length);
         };
         wrap.hidden = people.length === 0;
-        drop.hidden = !drop.dataset.on || box.value !== '';
         if (people.length === 0) { unsure = {}; guessed = false; }
         said.textContent = count(said.dataset);
         add.textContent = count(add.dataset);
@@ -105,6 +104,25 @@
     });
     box.addEventListener('input', show);
     show();
+    if (!box.value && !location.hash && document.activeElement === document.body &&
+            matchMedia('(pointer: fine) and (min-width: 701px)').matches) {
+        box.focus({preventScroll: true});
+    }
+
+    // Do not store a draft containing student names on a shared device.
+    var sending = false;
+    box.form.addEventListener('submit', function () { sending = true; });
+    window.addEventListener('pageshow', function () { sending = false; });
+    stemSaveBar.guard({
+        dirty: function () {
+            return !sending && box.value.trim() !== '' &&
+                !(box.form.hasAttribute('data-already-here') && box.value === box.defaultValue);
+        },
+        words: function () {
+            return {title: _('Leave without adding these students?'), body: _('The names in the box will be lost.'),
+                stay: _('Stay on this page'), leave: _('Leave without adding')};
+        }
+    });
 
     // ---- a spreadsheet file, chosen or dropped: its names are typed into the box, where they can be checked ----
     var file = document.querySelector('.stem-names-file'), unread = document.querySelector('.stem-names-unread');
@@ -278,11 +296,9 @@
     }
 
     file.hidden = false;
-    var how = document.querySelector('.stem-names-how');
     if (matchMedia('(any-hover: hover)').matches) { // a phone has nothing to drop
-        how.textContent = how.dataset.drop;
-        drop.dataset.on = '1';
-        show();
+        drop.hidden = false;
+        button.textContent = button.dataset.choose;
     }
     button.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function () {

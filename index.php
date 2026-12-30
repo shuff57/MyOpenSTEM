@@ -893,7 +893,7 @@ function stemPrintClassStatus($data, $now) {
 	}
 	if ($left) {
 		echo '<p class="stem-class-now">'.sprintf(_('Set up this class: %1$d of %2$d done'), count($steps) - count($left), count($steps)).'</p>'
-			.'<div class="stem-bar" aria-hidden="true"><span style="inline-size:'.round(100 * (count($steps) - count($left)) / count($steps)).'%"></span></div>';
+			.stemSetupBar(count($steps) - count($left), count($steps));
 		if ($askedForStudents) { // one list of steps on the page, on the first class that is not ready
 			$next = reset($left);
 			$parts[] = '<a class="abutton" href="course/'.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
