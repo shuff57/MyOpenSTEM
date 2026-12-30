@@ -7,6 +7,45 @@ const keepNext = node => node.matches?.('h1,h2,h3,h4,h5,h6,dt,.sheet-heading,.sh
     (['B', 'STRONG'].includes(node.nodeName) && /^Part \d+\b/.test(node.textContent));
 const atomic = '.katex,.katex-display,.sheet-space,.sheet-part,.sheet-heading,.sheet-choice-hint,.sheet-part-points,.studio-diagram,.studio-chart';
 
+// Prefer a break before a short table, or before a choice prompt and its
+// options. Keep the ordinary row and list cuts as a fallback for tall groups.
+function compactGroups(body, height) {
+    const groups = [];
+    function previous(node) {
+        let prev = node.previousSibling;
+        while (prev && blank(prev)) prev = prev.previousSibling;
+        return prev;
+    }
+    for (const block of body.querySelectorAll('table, ol, ul')) {
+        if (block.parentElement.closest('li, table')) continue;
+        let start = block;
+        if (block.tagName !== 'TABLE') {
+            const hint = previous(block);
+            if (!hint?.matches?.('.sheet-choice-hint') &&
+                !(hint?.nodeName === 'P' && /^Circle (?:one|all that apply)\.\s+Answer\s+_{8,}$/.test(hint.textContent.trim()))) continue;
+            start = hint;
+            // Native choices can be inside wrappers. Reopened choices
+            // follow their instruction as a sibling of the prompt.
+            while (start.parentNode !== body && !previous(start)) start = start.parentNode;
+            const prompt = previous(start);
+            if (prompt?.nodeName === 'P' && !prompt.querySelector('img,.afterquestion') && !/_{3}/.test(prompt.textContent)) {
+                start = prompt;
+            } else {
+                // A short run of inline text and math can also be the stem.
+                for (let node = prompt; node && !blocks.test(node.nodeName); node = previous(node)) {
+                    if (node.nodeName === 'BR' || node.matches?.('.afterquestion') || /_{3}/.test(node.textContent)) break;
+                    start = node;
+                }
+            }
+        }
+        const range = body.ownerDocument.createRange();
+        range.setStartBefore(start);
+        range.setEndAfter(block);
+        if (range.getBoundingClientRect().height <= height * .65) groups.push({start, block});
+    }
+    return groups;
+}
+
 function tableCuts(table, cuts) {
     const rows = [...table.rows];
     const header = table.tHead ? [...table.tHead.rows] :
@@ -74,6 +113,7 @@ export function splitPageSection(section, main) {
         img.style.width = rect.width + 'px';
         img.style.height = rect.height + 'px';
     }
+    const groups = compactGroups(body, main.clientHeight);
     const source = doc.createDocumentFragment();
     source.append(...body.childNodes);
     const cuts = [];
@@ -98,8 +138,33 @@ export function splitPageSection(section, main) {
         body.replaceChildren(source);
         return section;
     }
-    const cut = cuts[low];
+    // Build ranges after moving the source into the fragment. Moving
+    // their endpoints would otherwise collapse live ranges in the DOM.
+    const ranges = groups.map(({start, block}) => {
+        const span = doc.createRange();
+        span.setStartBefore(start);
+        span.setEndAfter(block);
+        return {start, span};
+    });
+    let preferred = low;
+    while (preferred >= 0) {
+        const {node, offset} = cuts[preferred];
+        if (!ranges.some(({start, span}) => (node !== start || offset) && span.isPointInRange(node, offset || 0))) break;
+        preferred--;
+    }
+    let cut = cuts[preferred < 0 ? low : preferred];
     showPrefix(cut);
+    if (preferred >= 0 && preferred < low && (overflows(main) || (!body.textContent.trim() && !body.querySelector('img')))) {
+        cut = cuts[low];
+        showPrefix(cut);
+    }
+    // A figure on its own at the bottom of a partially occupied page
+    // leaves the reader without a prompt. Try the whole item on a fresh page.
+    if (main.childElementCount > 1 && body.querySelector('.sheet-context img') &&
+        source.querySelector('.sheet-prompt') && !body.querySelector('.sheet-prompt')) {
+        body.replaceChildren(source);
+        return section;
+    }
     range.selectNodeContents(source);
     if (cut.offset) range.setStart(cut.node, cut.offset);
     else range.setStartBefore(cut.node);

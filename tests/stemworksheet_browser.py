@@ -2028,6 +2028,19 @@ def assert_intro_spacing(page):
             };
             out.push([regular, await sized(21), await sized(54)]);
         }
+        // A reopened context may contain a bare image or one paragraph.
+        // Reclaim the extra margins without shrinking the graph or lines.
+        const picture = '<img src="/img/studio/box-plot.png" alt="Box plot">';
+        for (const context of [picture, '<p>' + picture + '</p>']) {
+            item.context = context;
+            item.html = '<p>FIRST_MARK</p>';
+            const regular = await render();
+            const sized = async extra => {
+                item.html = '<p>FIRST_MARK</p><div style="height:' + (regular.gap + extra) + 'px">BODY_MARK</div>';
+                return render();
+            };
+            out.push([regular, await sized(62), await sized(90)]);
+        }
         await renderPages(document, [key], location.origin, {key:true});
         return {out, text:document.body.innerText};
     }""", outputs)
@@ -2258,6 +2271,66 @@ def assert_reopened_intro_choices(page):
         assert printed.count(marker) == 1, marker
 
 
+def assert_paper_groups(page):
+    # Vary the remaining space independently of the user's installed fonts.
+    # Test both the live widget and the written list after package import.
+    rows = page.evaluate("""async () => {
+        const {splitPageSection, overflows} = await import('/javascript/stemworksheet-flow.js');
+        const host = document.body.appendChild(document.createElement('div'));
+        const root = host.attachShadow({mode: 'closed'});
+        root.innerHTML = '<style>main{height:240px;font:14px/20px sans-serif}' +
+            '*{margin:0;padding:0}table{border-spacing:0}</style><main></main>';
+        const main = root.querySelector('main');
+        const choices = '<ol type="A"><li>ALPHA</li><li>BETA</li><li>GAMMA</li></ol>';
+        const hint = '<p class="sheet-choice-hint">Circle one.</p>';
+        const results = [];
+        for (const content of [
+            '<p>ASK</p><div role="radiogroup">' + hint + choices + '</div>',
+            'ASK <b>value</b>?<div><div role="group">' + hint + choices + '</div></div>',
+            '<p>ASK</p><p><em>Circle one.</em><em> Answer __________</em></p>' + choices,
+            '<table><tr><th>ASK</th></tr><tr><td>ALPHA</td></tr><tr><td>BETA</td></tr><tr><td>GAMMA</td></tr></table>'
+        ]) {
+            for (const height of [170, 195, 215]) {
+                main.innerHTML = '<section><div style="height:' + height + 'px">PRIOR</div>' + content + '</section>';
+                const first = main.firstChild;
+                if (!overflows(main)) throw Error('Test requires a break');
+                const next = splitPageSection(first, main);
+                const head = first.textContent;
+                const fits = !overflows(main);
+                main.replaceChildren(next);
+                results.push([head, next.textContent, fits && !overflows(main)]);
+            }
+        }
+        // Don't strand a picture by itself under a preceding question.
+        main.innerHTML = '<div style="height:100px">EARLIER</div><section>' +
+            '<div class="sheet-context"><img width="100" height="110" alt="Chart" /></div>' +
+            '<div class="sheet-prompt" style="height:90px">PROMPT</div></section>';
+        const whole = main.lastChild;
+        if (splitPageSection(whole, main) !== whole || !whole.querySelector('img') || !whole.textContent.includes('PROMPT')) {
+            throw Error('Detached the graph from the question');
+        }
+        host.remove();
+        return results;
+    }""")
+    assert len(rows) == 12
+    for head, tail, fits in rows:
+        assert head == 'PRIOR' and fits and all(tail.count(t) == 1 for t in ('ASK', 'ALPHA', 'BETA', 'GAMMA')), (head, tail)
+
+
+def assert_rate_fractions(page):
+    # The letters on both sides must be inside the editable fraction. A
+    # matching plain-text reading can hide a detached d or prime.
+    text = "`ds/dR` and `r'/r`"
+    converted = project(worksheet({'html': '<p>' + text + '</p>', 'key': text}))
+    for form in ['docx', 'key']:
+        with word_archive(page, converted[form], teacher=form == 'key') as archive:
+            xml = ElementTree.fromstring(archive.read('word/document.xml'))
+            def side(node, name):
+                return ''.join(node.find('{*}' + name).itertext()).replace('′', "'").replace(' ', '')
+            fractions = [(side(f, 'num'), side(f, 'den')) for f in xml.findall('.//{*}f')]
+            assert fractions == [('ds', 'dR'), ("r'", 'r')], fractions
+
+
 def assert_pagination(page):
     # Every item exceeds a full page. Markers let us check sequence and
     # completeness independently of exact local font metrics.
@@ -2377,6 +2450,8 @@ def main():
         assert_intro_answer_space(page)
         assert_word_flowing_body(page)
         assert_reopened_intro_choices(page)
+        assert_paper_groups(page)
+        assert_rate_fractions(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
         assert_private_editor(page)

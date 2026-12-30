@@ -49,9 +49,9 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-page li { padding-left: 2pt; margin: 3pt 0; }
 .sheet-page .sheet-short-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24pt; }
 .sheet-page .sheet-short-choices li { margin: 2pt 0; }
-.sheet-page:has(> .sheet-intro-dense) header { margin-bottom: 6pt; padding-bottom: 4pt; }
-.sheet-page:has(> .sheet-intro-dense) .sheet-id { margin-top: 7pt; }
-.sheet-page:has(> .sheet-intro-dense) footer { margin-top: 6pt; padding-top: 4pt; }
+.sheet-page:has(> :is(.sheet-intro-dense, .sheet-intro-figure)) header { margin-bottom: 6pt; padding-bottom: 4pt; }
+.sheet-page:has(> :is(.sheet-intro-dense, .sheet-intro-figure)) .sheet-id { margin-top: 7pt; }
+.sheet-page:has(> :is(.sheet-intro-dense, .sheet-intro-figure)) footer { margin-top: 6pt; padding-top: 4pt; }
 .sheet-intro-dense tr.sheet-data-row > :is(td, th) { padding-block: 1.5pt; }
 .sheet-intro-dense tr.sheet-data-row > :is(td, th) > p { margin-block: 0; }
 .sheet-intro-dense > .sheet-question:nth-child(2) .sheet-prompt :is(ul, ol, table, p.sheet-data-row) { margin-block: 2pt; }
@@ -63,6 +63,8 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-page td, .sheet-page th { padding: 4pt 7pt; border: .7pt solid #6c747d; text-align: start; }
 .sheet-page th { background: #edf1f4; }
 .sheet-page img { display: block; max-height: 3.1in; max-width: 100%; margin: 5pt auto; object-fit: contain; }
+.sheet-intro-figure > .sheet-question:nth-child(2) .sheet-context { padding-block: 0; }
+.sheet-intro-figure > .sheet-question:nth-child(2) .sheet-context :is(img, p) { margin-block: 0; }
 .sheet-page img.worksheet-plane { max-height: 4.7in; }
 .sheet-page .studio-chart:has(> .worksheet-pie-picture) { display: flex; gap: 12pt; align-items: center; flex-wrap: wrap; }
 .sheet-page img.worksheet-pie-picture { width: 3.2in; margin: 5pt 0; }

@@ -7,6 +7,18 @@ require_once __DIR__ . '/stemworksheetsource.php';
 require_once __DIR__ . '/stemworksheetproject.php';
 require_once __DIR__ . '/questionpartpoints.php';
 
+// Group only a standalone differential ratio or primed quotient. In
+// longer expressions the author controls precedence with parentheses.
+function stemWorksheetFormula(AMtoTeX $converter, string $expression): string {
+    $formula = trim($expression);
+    if (preg_match('~^(d[a-zA-Z])/(d[a-zA-Z])$~D', $formula, $parts)) {
+        $expression = '(' . $parts[1] . ')/(' . $parts[2] . ')';
+    } elseif (preg_match("~^([a-zA-Z]')/([a-zA-Z])$~D", $formula, $parts)) {
+        $expression = '(' . $parts[1] . ')/' . $parts[2];
+    }
+    return $converter->convert($expression);
+}
+
 function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): array {
     require_once __DIR__ . '/../filter/math/ASCIIMath2TeX.php';
     $converter = new AMtoTeX();
@@ -18,7 +30,7 @@ function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): arr
         // they contain paired backticks. Only rewrite visible prose nodes.
         foreach ($xp->query('//body//text()[not(ancestor::pre or ancestor::code or ancestor::kbd or ancestor::samp)]') as $node) {
             $node->nodeValue = preg_replace_callback('~(?<!\\\\)\x60([^\x60\r\n]+)\x60~u', static function ($match) use ($converter) {
-                $tex = $converter->convert($match[1]);
+                $tex = stemWorksheetFormula($converter, $match[1]);
                 return $tex === '' ? $match[0] : ' \\(' . $tex . '\\) ';
             }, $node->nodeValue);
         }
@@ -29,7 +41,7 @@ function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): arr
         if (isset($item['context'])) $item['context'] = $convert($item['context']);
         if ($includeKey) {
             $item['key'] = preg_replace_callback('/`([^`\r\n]+)`/u', function ($match) use ($converter) {
-                $tex = $converter->convert($match[1]);
+                $tex = stemWorksheetFormula($converter, $match[1]);
                 return $tex === '' ? $match[0] : '\\(' . $tex . '\\)';
             }, $item['key']);
         }
