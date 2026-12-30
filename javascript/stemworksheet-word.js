@@ -87,6 +87,20 @@ async function wordWriter(root) {
     return createWeavon(fetch(base + 'weavon_wasm.wasm'));
 }
 
+// A label like “f(x) = ____” puts the blank in the surrounding prose.
+// Writer inserts a missing operand in an equation ending in "=". Keep the
+// expression editable and put just that sign in the adjoining Word run.
+// Work on inline math nodes only, including ones inside tables and lists.
+function studentWordMath(_, node) {
+    if (node?.t !== 'Math' || node.c[0].t !== 'InlineMath') return node;
+    const tex = node.c[1].trimEnd();
+    if (!tex.endsWith('=')) return node;
+    const left = tex.slice(0, -1).trimEnd();
+    if (!/[a-zA-Z0-9)}\]]$/.test(left) || /\\[a-zA-Z]+$/.test(left)) return node;
+    node.c[1] = left;
+    return {t: 'Span', c: [['', [], []], [node, {t: 'Str', c: '\u00a0='}]]};
+}
+
 // Convert only the student projection. Weavon preserves native Word math,
 // table cells and list structure. Inject actual Word page and response rules.
 export async function studentWord(sheet, root) {
@@ -142,7 +156,7 @@ export async function studentWord(sheet, root) {
             paragraph.append(img);
         }
     }
-    const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}));
+    const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}), studentWordMath);
     const flow = flowingRows(blocks, sheet.questions);
     blocks.forEach(block => block.remove());
     ending?.remove();
@@ -222,6 +236,26 @@ function keyMath(tex) {
     });
 }
 
+// In generated math, a comparison between two complete operands can look
+// like {x}{<}{5}. Writer keeps the operands in the same equation. Recognise
+// those groups for validation only. Do not treat a command argument such
+// as the denominator of \frac{x}{<} as an independent comparison.
+function comparisonLayout(layout) {
+    if (!/\{[<>]\}/.test(layout) || layout.includes('@')) return layout;
+    let reduced = layout.replace(/\\pi(?![a-zA-Z])/g, '@');
+    // Only fold complete atoms. Bound the work even for deeply nested
+    // input, leaving any unrecognised command to the usual strict check.
+    for (let i = 0; i < 8; i++) {
+        const next = reduced
+            .replace(/\{(?:[a-zA-Z]|\d+(?:\.\d+)?|@|\([+-]?@\))\}/g, '@')
+            .replace(/\\frac@@|\\(?:sqrt|sin|cos|tan)@/g, '@');
+        if (next === reduced) break;
+        reduced = next;
+    }
+    if (reduced.includes('\\')) return layout;
+    return reduced.replace(/@\{([<>])\}(?=[+-]?@)/g, '@$1');
+}
+
 function unsupportedKeyMath(tex) {
     // The converter can silently omit tags, colours, table rules or
     // material inserted by a custom array column specification.
@@ -233,7 +267,7 @@ function unsupportedKeyMath(tex) {
     // A literal phrase such as \text{>5} stays together. A relation
     // by itself in the same command still needs operands in Writer.
     const layout = tex.replace(/\\(?:text[a-z]*|mbox|hbox)\s*\{([^{}]*)\}/g,
-        (all, phrase) => phrase.trim().length > 1 ? 'T' : all)
+        (all, phrase) => phrase.trim().length > 1 ? ' T ' : all)
         .replace(/\\\\\*?\s*(?:\[[^\]]*\])?/g, '&')
         .replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
         .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
@@ -241,7 +275,8 @@ function unsupportedKeyMath(tex) {
         .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
         .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}')
         .replace(/\{\}/g, '');
-    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(layout);
+    const checked = comparisonLayout(layout);
+    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(checked);
 }
 
 // Use the server's key projection for one version. Never include the

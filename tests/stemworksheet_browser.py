@@ -1576,6 +1576,25 @@ def assert_teacher_word(page):
             assert not name.startswith('word/media/')
             assert all(value not in archive.read(name) for value in (
                 b'FIRST_A', b'SKIP_A', b'SKIP_B', b'STALE_CHOICE', b'PROMPT_ONLY', b'FORM_B', b'TargetMode="External"'))
+    # A final equals sign before a paper blank is not a complete
+    # equation. Writer inserts a visible error mark for the missing operand.
+    examples = project(worksheet({
+        'html': r'<p>Find \(u=\) ____ and \(\displaystyle{g}{\left({s}\right)}=\) ____. '
+                r'Check \(u=v\) and \(p=q=\) ____.</p><pre>code = ___</pre>',
+        'key': '`u<8`, `a > -0.25b + 3`, `-2<z<1`, `x/3>2`, `x<0 or y>1`, `sqrt(x)<5`',
+    }))
+    with word_archive(page, examples['print']) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(m.itertext()).replace(' ', '') for m in root.findall('.//{*}oMath')]
+        assert maths == ['u', 'gs', 'u=v', 'p=q'], maths
+        prose = ''.join(el.text or '' for el in root.findall('.//{*}tc//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'))
+        assert prose.count('=') == 4 and prose.count('____') == 3 and 'code = ___' in prose, prose
+    with word_archive(page, examples['key'], teacher=True) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(''.join(m.itertext()).split()).replace('−', '-') for m in root.findall('.//{*}oMath')]
+        assert maths == ['u<8', 'a>-0.25b+3', '-2<z<1', 'x3>2', 'x<0ory>1', 'x<5'], maths
+        assert root.find('.//{*}f') is not None and root.find('.//{*}rad') is not None
+
     # A page-tall non-splitting row can swallow the last line in Writer.
     large = deepcopy(shown['key'])
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
@@ -1606,7 +1625,8 @@ def assert_teacher_word(page):
             '\\begin{array}{c:c}x&y\\end{array}', '\\begin{matrix}x&\\lt3\\end{matrix}',
             '\\begin{array}{c@{=}c}x&y\\end{array}', '\\begin{array}{cc}1&2\\\\\\hline3&4\\end{array}',
             '\\begin{gathered}x+1\\\\=3\\end{gathered}', '\\begin{gathered}x+1\\\\ =3\\end{gathered}',
-            '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '90{}^{\\circ}', '^{14}C']) {
+            '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '{>}{5}', '{x}{<}', '\\frac{x}{>}{5}',
+            '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }
