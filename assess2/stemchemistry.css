@@ -519,6 +519,47 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-molecule-pick { gap
   font-size: .88em;
 }
 .stem-chem .sc-state-value { color: var(--sc-sea); font-weight: 700; }
+/* Whole ions, shared pairs and electronegativity. */
+.stem-chem .sc-ions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.stem-chem .sc-ions span {
+  padding: 3px 9px;
+  border-radius: 14px;
+  background: var(--sc-sea);
+  color: #fff;
+  font-size: .88em;
+  font-weight: 650;
+}
+.stem-chem .sc-ions.sc-anion span { background: var(--sc-copper); border-radius: 5px; }
+.stem-chem .sc-charge-row .sc-note:empty { display: none; }
+.stem-chem .sc-moves { display: grid; gap: 6px; }
+.stem-chem .sc-move > strong { min-width: 2em; }
+.stem-chem .sc-move .sc-small { margin-top: 0; }
+.stem-chem .sc-bonds { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-bond-tile { flex-direction: column; padding: 6px 4px; gap: 2px; }
+.stem-chem div.sc-bond-tile { text-align: center; font-weight: 600; }
+.stem-chem .sc-bond-art { display: block; width: min(100%, 132px); margin-inline: auto; background: var(--sc-sheet); border-radius: 6px; }
+.stem-chem .sc-pair-line { stroke: var(--sc-slate); stroke-width: 2.6; stroke-linecap: round; }
+.stem-chem .sc-gap .sc-gap-art { display: block; width: min(100%, 440px); margin-inline: auto; }
+.stem-chem .sc-beams + .sc-built { margin-top: 12px; }
+.stem-chem .sc-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.stem-chem .sc-order li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--sc-rule);
+  border-radius: 8px;
+  background: var(--sc-wash);
+}
+.stem-chem .sc-order strong { color: var(--sc-sea); }
 html.stemui :is(#app.assess-player, .question) .sc-model .sc-samples .sc-answered::after { content: "•"; margin-inline-start: 5px; }
 .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: 100%; }
 .stem-chem .sc-instrument-edit { text-align: center; min-width: 0; }
