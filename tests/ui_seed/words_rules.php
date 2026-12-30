@@ -14,6 +14,10 @@ $expect = function ($case, $want, $got) use (&$failed) {
 };
 
 $now = strtotime('2026-12-23 09:00');
+$expect('turn in as a whole', 'Quiz', stemWorkKind(['ver' => 2, 'submitby' => 'by_assessment']));
+$expect('turn in by question', 'Homework', stemWorkKind(['ver' => 2, 'submitby' => 'by_question']));
+$expect('drill keeps its own name', 'Drill', stemWorkKind(['ver' => 2, 'displaymethod' => 'drill', 'submitby' => 'by_question']));
+$expect('do not guess an older type', '', stemWorkKind(['ver' => 1, 'submitby' => 'by_question']));
 $expect('the end of a day has its time too', 'Fri, Dec 25, 11:59 PM', stemDate(strtotime('2026-12-25 23:59'), $now));
 $expect('another time is said', 'Fri, Dec 25, 10:00 AM', stemDate(strtotime('2026-12-25 10:00'), $now));
 $expect('the same school year needs no year', 'Wed, Jan 6, 11:59 PM', stemDate(strtotime('2027-01-06 23:59'), $now));

@@ -385,6 +385,13 @@ def check_todo_list(browser):
         for path in ("/index.php", "/course/course.php?cid=1"):
             go(page, path)
             assert page.locator(".stem-todo-name").all_inner_texts() == names, "%s %s: wrong To do" % (user, path)
+            for card in page.locator(".stem-todo-work").all():
+                due = card.locator(".stem-due, .stem-due-today").inner_text().replace(chr(0xa0), " ")
+                assert "11:59 PM" in due, (path, due)
+                kind = "Quiz" if "quiz" in card.locator(".stem-todo-name").inner_text() else "Homework"
+                assert kind in card.locator(".stem-todo-title .stem-todo-meta").inner_text(), card.inner_text()
+                saved_quiz = user == "pnair" and kind == "Quiz"
+                assert ("Not turned in" in card.inner_text()) == saved_quiz, (user, path, card.inner_text())
             # past due and never started is listed apart, so it is not mistaken for work that can be done
             missed = ["Explain your reasoning"] if user == "jprice" else []
             assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
@@ -396,10 +403,37 @@ def check_todo_list(browser):
                 card = page.locator(".stem-card", has=page.get_by_role("link", name="Read feedback"))
                 said = card.locator(".stem-card-name").all_inner_texts()
                 assert said == ["Linear equations practice"], "%s: %s" % (path, said)
+                assert "Homework" in card.locator(".stem-todo-meta").inner_text(), path
             assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
         page.locator(".stem-todo li a").first.click()
         page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first.wait_for()
         context.close()
+
+
+def check_due_today_is_prominent(browser):
+    """Today's work stands out on both To do lists, including when font and colour rules compete."""
+    zone = ZoneInfo("America/Los_Angeles")
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "jprice")
+            for path in ("/index.php", "/course/course.php?cid=1"):
+                now = datetime.now(zone)
+                end = int(now.replace(hour=23, minute=59, second=59).timestamp())
+                database("UPDATE imas_assessments SET enddate=%d WHERE id=3" % end)
+                go(page, path)
+                due = page.locator(".stem-todo-work .stem-due-today")
+                assert due.count() == 1 and "(today)" in due.inner_text(), (path, size)
+                assert due.evaluate("""d => {
+                    const s = getComputedStyle(d), sample = document.createElement('span');
+                    sample.style.color = 'var(--stem-danger)';
+                    d.append(sample);
+                    const danger = getComputedStyle(sample).color;
+                    sample.remove();
+                    return s.getPropertyValue('--stem-danger').trim() && s.color === danger && Number(s.fontWeight) >= 600;
+                }"""), (path, size)
+            context.close()
+    finally:
+        restore()
 
 
 def check_status_words(browser):
@@ -1138,6 +1172,68 @@ COVERED = """root => [...root.querySelectorAll('a[href], button, summary')].filt
 })"""
 
 
+def check_grades_keep_assignment_types(browser):
+    """A grade keeps its type after work leaves To do. A saved quiz is not a submission."""
+    try:
+        context, page = open_page(browser, "phone", "pnair")
+        go(page, "/course/gradebook.php?cid=1")
+        quiz = page.locator("table.stem-own tbody tr", has_text="Slope and intercept quiz")
+        assert "Not turned in" in quiz.inner_text() and "2 of 4 answered" in quiz.inner_text(), quiz.inner_text()
+        context.close()
+
+        # Put completed work in a folder that has closed and excuse another assignment.
+        folder = ('a:10:{s:4:"name";s:6:"Week 1";s:2:"id";i:1;s:9:"startdate";i:0;s:7:"enddate";i:1;'
+                  's:5:"avail";i:1;s:2:"SH";s:2:"HO";s:6:"colors";s:0:"";s:11:"fixedheight";i:0;'
+                  's:10:"grouplimit";a:0:{}s:5:"items";a:1:{i:0;i:1;}}')
+        database("UPDATE imas_courses SET blockcnt=1,itemorder='a:5:{i:0;%si:1;i:2;i:2;i:3;i:3;i:4;i:4;i:5;}' WHERE id=1" % folder,
+                 "UPDATE imas_assessments SET displaymethod='drill' WHERE id=4",
+                 "INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (4,1,'A',4,UNIX_TIMESTAMP())")
+        context, page = open_page(browser, "phone", "jprice")
+        go(page, "/course/gradebook.php?cid=1")
+        rows = page.locator("table.stem-own tbody tr")
+        closed = rows.filter(has_text="Linear equations practice")
+        excused = rows.filter(has_text="Inequalities homework")
+        assert closed.is_visible() and closed.locator(".stem-gb-kind").inner_text() == "Homework"
+        assert "Excused" in excused.inner_text() and excused.locator(".stem-gb-kind").inner_text() == "Drill"
+        assert excused.locator(".stem-todo-go").count() == 0
+        assert overflow(page) <= 0
+        context.close()
+    finally:
+        restore()
+
+
+def check_grades_open_quiz(browser):
+    """Saving all the answers is not submitting. A release setting must not change that status."""
+    try:
+        def grade_row():
+            go(page, "/course/gradebook.php?cid=1")
+            quiz = page.locator("table.stem-own tbody tr", has_text="Slope and intercept quiz")
+            said = " ".join(quiz.inner_text().split())
+            assert said.lower().count("not turned in") == 1 and "Continue" in said, said
+            assert overflow(page) <= 0
+            return said
+
+        context, page = open_page(browser, "phone", "pnair")
+        database("UPDATE imas_assessments SET scoresingb='after_take' WHERE id=3",
+                 "UPDATE imas_assessment_records SET score=15 WHERE assessmentid=3 AND userid=7")
+        hidden = grade_row()
+        assert "2 of 4 answered" in hidden and "15 of 40" not in hidden and "%" not in hidden, hidden
+        database("UPDATE imas_assessments SET scoresingb='immediately' WHERE id=3")
+        released = grade_row()
+        assert "15 of 40" in released and "2 of 4 answered" in released, released
+        context.close()
+
+        context, page = open_page(browser, "laptop", "jprice")
+        quiz_answered(page)
+        for release in ("immediately", "after_take"):
+            database("UPDATE imas_assessments SET scoresingb='%s' WHERE id=3" % release)
+            complete = grade_row()
+            assert "4 of 4 answered" in complete and "0 of 40" not in complete, complete
+        context.close()
+    finally:
+        restore()
+
+
 def check_own_grades(browser):
     """A student's own grades: what is to do, then what is missing, then what is done, each with its next step."""
     for size in SIZES:
@@ -1149,6 +1245,13 @@ def check_own_grades(browser):
                  row.locator(".stem-next > :is(a, button)").evaluate_all("all => all.map(a => a.firstChild.textContent)")]] for row in rows.all()]
         assert said == [["Slope and intercept quiz", "Start"], ["Inequalities homework", "Start"],
                         ["Explain your reasoning", "Ask for more time", "Practice"], ["Linear equations practice", "Read feedback"]], (size, said)
+        assert rows.nth(0).locator(".stem-gb-kind").inner_text() == "Quiz", size
+        assert rows.nth(1).locator(".stem-gb-kind").inner_text() == "Homework", size
+        assert "Type and due date" in page.locator("table.stem-own thead").text_content()
+        assert "11:59 PM" in rows.nth(0).locator(".stem-grade-date").inner_text().replace(chr(0xa0), " ")
+        if size == "phone":
+            assert rows.nth(2).locator(".stem-grade-date").bounding_box()["height"] <= 26, "short details should fit on one line"
+        assert rows.nth(2).locator(".stem-practice-rule").inner_text() == "Practice doesn’t change your grade.", size
         for button in rows.locator(".stem-practice").all():
             assert button.bounding_box()["height"] >= 44, "%s: %s is a small target" % (size, button.inner_text())
         box = page.locator(".stem-sofar-box")
@@ -3476,6 +3579,12 @@ def check_join_class(browser):
         done = page.locator(".stem-todo-progress")
         assert re.fullmatch(r"✓\s*You joined Algebra 1 - Period 3\.\s*0 of 2 done", done.inner_text().strip()), done.inner_text()
         due = page.locator(".stem-todo").first.bounding_box()["y"]
+        assert done.evaluate("""p => {
+            const range = document.createRange(), box = p.getBoundingClientRect();
+            range.selectNodeContents(p.querySelector('.stem-joined').nextSibling);
+            const words = range.getBoundingClientRect();
+            return words.width > 50 && words.bottom <= box.bottom + 1 && words.right <= box.right + 1;
+        }"""), "the welcome message hid the progress count"
         old = page.locator("details.stem-before")
         assert old.locator("summary").inner_text().strip() == "Due before you joined (2)" and old.get_attribute("open") is None
         assert page.locator("#stem-missed-heading").count() == 0, "a new student is told that work is missing"
