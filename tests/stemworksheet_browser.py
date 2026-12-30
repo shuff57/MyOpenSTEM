@@ -835,6 +835,24 @@ def assert_picture_reopen(page):
     del bank['media'][0]
     assert 'missing' in project(package)['error']
 
+    # Built-in descriptions come from the worksheet renderer. A reader can
+    # use the same public field without ever accepting raw image metadata.
+    drawings = {'plane': 'stem-worksheet-coordinates.svg', 'grid': 'stem-worksheet-grid.svg',
+                'wave': 'quickscience/waves.png', 'heating': 'quickscience/heating-curve.png',
+                'punnett': 'quickscience/punnett-square.png'}
+    data = project(worksheet(*({'html': f'<img src="/img/{path}" alt="{PRIVATE}">'} for path in drawings.values())))
+    for _ in range(2):
+        package = exchange(page, data['vershion'])['file']
+        questions = package['questionBanks'][0]['record']['bank']['questions']
+        pictures = [image(q['stem']) for q in questions]
+        assert [p['worksheetKind'] for p in pictures] == ['worksheet-' + kind for kind in drawings]
+        assert all(p.get('worksheetStudentAlt') == p['alt'] and p['alt'] != 'Figure' for p in pictures)
+        assert PRIVATE not in json.dumps(package)
+        data = project(package)
+        with word_archive(page, data['docx']) as archive:
+            document = ElementTree.fromstring(archive.read('word/document.xml'))
+            assert [n.get('descr') for n in document.iterfind('.//{*}docPr')] == [p['alt'] for p in pictures]
+
 
 def word_archive(page, sheet):
     word = page.evaluate("""async sheet => {

@@ -149,9 +149,9 @@ function imageNode(node, media, figures) {
     media.set(id, {id, filename: hash + '.' + extension, mimeType: image.mimeType, data: image.data});
     const asset = {type: 'block-image', asset: id, alt: node.alt};
     if (/^worksheet-(?:grid|plane|wave|heating|punnett)$/.test(node.className)) asset.worksheetKind = node.className;
-    // Store the public field separately from generic image metadata, on
-    // each occurrence. resolveMedia has already covered any hidden labels.
-    else if (node.alt && node.alt !== 'Figure') asset.worksheetStudentAlt = node.alt;
+    // Only the sanitized student description or a built-in label reaches
+    // this point. Store it on the occurrence, separately from generic alt.
+    if (node.alt && node.alt !== 'Figure') asset.worksheetStudentAlt = node.alt;
     if (node.classList.contains('worksheet-pinned')) asset.worksheetAnswerSpaces = Number(node.dataset.answerSpaces);
     return asset;
 }

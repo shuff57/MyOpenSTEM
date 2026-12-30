@@ -1,4 +1,4 @@
-import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=7';
+import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=8';
 import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=4';
 import {nativeSettings} from './stemstudio-native.js';
 import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';

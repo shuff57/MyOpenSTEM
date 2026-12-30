@@ -1,7 +1,7 @@
 import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
 import {renderPages} from './stemworksheet-pages.js?v=7';
-import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
+import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=8';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=10';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',

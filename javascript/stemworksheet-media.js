@@ -218,7 +218,7 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
                     instruction.textContent = 'On paper, write in the numbered spaces.';
                     img.parentElement.before(instruction);
                 }
-            } else if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
+            } else if ((!portable || exchange) && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
             img.setAttribute('src', await embed(image, stockImage(src, sheet.figures)));
         }
         if (!portable || exchange) {
