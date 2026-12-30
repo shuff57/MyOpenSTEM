@@ -1325,14 +1325,22 @@ function gbstudisp($stu) {
 				$stemState = ($gbt[1][1][$i][3] ?? 0) % 10; // 10 more when it is still open
 				$stemPart = $stu > 0 && $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
 					? ($stemUnfinished[$gbt[0][1][$i][7]][$gbt[1][4][0]] ?? '') : '';
+				// A saved quiz needs turning in even when every answer is present or scores are hidden.
+				$attempt = $stemOwn && $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
+					? ($stemOpen[$gbt[0][1][$i][7]]['status'] ?? []) : [];
+				$pendingQuiz = ($attempt['state'] ?? '') === 'started' && ($attempt['submitby'] ?? '') === 'by_assessment';
+				if ($pendingQuiz && !empty($attempt['total'])) {
+					$stemPart = sprintf(_('%1$d of %2$d answered'), $attempt['answered'], $attempt['total']);
+				}
 				$stemBegun = $stemPart !== '';
 				$stemZero = is_numeric($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] == 0;
-				if ($stemUnscored && $stemZero) {
+				if ($pendingQuiz && ($stemZero || $gbt[1][1][$i][0] === 'N/A')) {
+					echo _('Not turned in');
+					$stemState = 0;
+				} else if ($stemUnscored && $stemZero) {
 					echo '<span class="stem-to-grade">', $stemOwn ? _('Not graded yet') : _('To grade'), '</span>';
 				} else if ($stemOwn && $stu > 0 && $stemState == 2 && $stemZero && $stemPart !== '') {
-					$work = $stemOpen[$gbt[0][1][$i][7]]['status'] ?? [];
-					echo ($work['submitby'] ?? '') === 'by_assessment' && $work['answered'] < $work['total']
-						? _('Not turned in') : _('Started'); // and how far, in the note after it
+					echo _('Started'); // and how far, in the note after it
 					$stemState = 0;
 				} else if ($stemState == 2 && $stemZero && $stemPart !== '') {
 					echo $stemPart; // nothing is scored yet, so how far it got says more than the 0
@@ -1340,12 +1348,15 @@ function gbstudisp($stu) {
 					$stemState = 0;
 				} else if ($gbt[1][1][$i][0] === 'NC') {
 					echo _('No credit');
-					$stemState = 0;
+					$stemState = $pendingQuiz ? 5 : 0;
 				} else if ($gbt[1][1][$i][0] === 'N/A') {
 					echo _('Not shown yet');
 				} else {
 					echo stemScore($gbt[1][1][$i][0], $gbt[0][1][$i][2]);
 					$stemShowsOutOf = $gbt[0][1][$i][2] > 0;
+					if ($pendingQuiz) {
+						$stemState = 5; // retain a released score and mark the attempt as not turned in
+					}
 				}
 				$stemNotes = stemScoreNote($stemState, $stemPart);
 				if ($stemUnscored && !$stemZero) {

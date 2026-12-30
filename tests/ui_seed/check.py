@@ -1202,6 +1202,38 @@ def check_grades_keep_assignment_types(browser):
         restore()
 
 
+def check_grades_open_quiz(browser):
+    """Saving all the answers is not submitting. A release setting must not change that status."""
+    try:
+        def grade_row():
+            go(page, "/course/gradebook.php?cid=1")
+            quiz = page.locator("table.stem-own tbody tr", has_text="Slope and intercept quiz")
+            said = " ".join(quiz.inner_text().split())
+            assert said.lower().count("not turned in") == 1 and "Continue" in said, said
+            assert overflow(page) <= 0
+            return said
+
+        context, page = open_page(browser, "phone", "pnair")
+        database("UPDATE imas_assessments SET scoresingb='after_take' WHERE id=3",
+                 "UPDATE imas_assessment_records SET score=15 WHERE assessmentid=3 AND userid=7")
+        hidden = grade_row()
+        assert "2 of 4 answered" in hidden and "15 of 40" not in hidden and "%" not in hidden, hidden
+        database("UPDATE imas_assessments SET scoresingb='immediately' WHERE id=3")
+        released = grade_row()
+        assert "15 of 40" in released and "2 of 4 answered" in released, released
+        context.close()
+
+        context, page = open_page(browser, "laptop", "jprice")
+        quiz_answered(page)
+        for release in ("immediately", "after_take"):
+            database("UPDATE imas_assessments SET scoresingb='%s' WHERE id=3" % release)
+            complete = grade_row()
+            assert "4 of 4 answered" in complete and "0 of 40" not in complete, complete
+        context.close()
+    finally:
+        restore()
+
+
 def check_own_grades(browser):
     """A student's own grades: what is to do, then what is missing, then what is done, each with its next step."""
     for size in SIZES:
