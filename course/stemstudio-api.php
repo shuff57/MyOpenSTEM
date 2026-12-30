@@ -423,7 +423,9 @@ try {
             $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision, $draft);
             break;
         case 'worksheetSource':
-            $result = ['worksheet' => stemWorksheetSource($DBH, $cid, $aid, $body, $canGradeAxes, $assessment['name'])];
+            $drawings = ($body['drawings'] ?? null) === 1 ? [] : null;
+            $result = ['worksheet' => stemWorksheetSource($DBH, $cid, $aid, $body, $canGradeAxes, $assessment['name'], $drawings)];
+            if ($drawings) $result['drawings'] = $drawings;
             break;
         case 'openWorksheet':
             if (($body['format'] ?? '') === 'myopenstem/worksheet' && in_array($body['version'] ?? null, [1, 2], true) &&

@@ -80,6 +80,158 @@ foreach (['hyphens:var(--rule)', 'hyphens:none;mask:none', 'overflow-wrap:inheri
     checkPaper(str_contains(stemStudioWorksheetHtml('<p style="' . $style . '">TEXT</p>', origin: 'native'),
         'worksheet-unsupported'), 'Do not drop unknown formatting');
 }
+// Native static prompt drawings use a transient response alongside the held
+// item. Neither the old client nor the saved-file reader accepts SVG.
+$axis = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PRIVATE_FIXTURE_MARKER" ' .
+    'viewBox="0 0 300 120" font-size="16" width="100%" style="max-width:25em">' .
+    '<rect width="300" height="120" fill="#fff"/><g stroke="#346" stroke-width="2">' .
+    '<path d="M12 60H280 M20 50V70 L22,70"/><polyline points="32,20 42,30 60,45" fill="none"/>' .
+    '<ellipse cx="200" cy="60" rx="31.333333333333" ry="11" fill="none"/>' .
+    '<circle cx="100" cy="60" r="6" fill="black"/></g><text x="15" y="94">0</text></svg>';
+$probe = static function (string $svg, bool $drawings = true) use ($DBH, $calculation): array {
+    $question = $calculation;
+    $question['text'] = $svg . $question['text'];
+    return stemWorksheetRenderItem($DBH, $question, 7, 0, true, 4, collectDrawing: $drawings);
+};
+$oldClient = $probe($axis, false);
+$heldItem = $probe($axis);
+$transient = $heldItem['pendingDrawing'] ?? null;
+unset($heldItem['pendingDrawing']);
+checkPaper($heldItem === $oldClient && $heldItem['issue'] === 'interactive' && !$heldItem['key'] &&
+    !str_contains($heldItem['html'], '<svg') && str_contains($heldItem['html'], 'worksheet-unsupported'),
+    'Missing graphics support retains the exact original hold');
+checkPaper($transient && str_contains($transient['svg'], '>0</text>') &&
+    !str_contains(json_encode($transient), 'PRIVATE_FIXTURE_MARKER') &&
+    str_contains($transient['svg'], 'viewBox="0 0 300 120"') && str_contains($transient['svg'], 'width="300"') &&
+    substr_count($transient['html'], $transient['token']) === 1 &&
+    substr_count($transient['html'], '__________') === 2 && $transient['key'] === $paper['key'],
+    'Visible plot and calculated blanks have a PNG candidate and the original key');
+foreach (['preview', 'file', 'directions'] as $origin) {
+    $drawing = [];
+    $blocked = stemStudioWorksheetHtml($axis, origin: $origin, staticDrawing: $drawing);
+    checkPaper(!$drawing && str_contains($blocked, 'worksheet-unsupported'), 'Native drawings only');
+}
+foreach ([
+    '<text x="12" y="60" fill="white">PRIVATE_FIXTURE_MARKER</text>',
+    '<g aria-hidden="true"><text x="12" y="60">PRIVATE_FIXTURE_MARKER</text></g>',
+    '<text hidden x="12" y="60">PRIVATE_FIXTURE_MARKER</text>',
+    '<text x="12" y="60" opacity="0">PRIVATE_FIXTURE_MARKER</text>',
+    '<g style="display:none"><circle r="2" cx="9" cy="10"/></g>',
+    '<title>PRIVATE_FIXTURE_MARKER</title>', '<desc>PRIVATE_FIXTURE_MARKER</desc>',
+    '<g transform="translate(10)"/>', '<use href="#path"/>', '<image href="data:,"/>',
+    '<foreignObject/>', '<svg/>', '<animate/>', '<path d="M1 1H12" onclick="unused"/>',
+    '<path d="M1 1H12" stroke="url(#paint)"/>', '<path d="M1 2H3T5 4"/>',
+    '<path d="M1 2H301"/>', '<path d="M1 2L3"/>', '<path d="M1 2L3,4 junk"/>',
+    '<circle cx="1" cy="1" r="20"/>', '<path d="M1 2H3" d="M1 2H4"/>',
+    '<rect x="292" y="10" width="35" height="10"/>', '<g><circle cx="4" cy="5" r="1"/>',
+    '<circle cx="100" cy="60" r="1e20"/>', '<circle cx="1" cy="3"/>',
+    str_repeat('<g>', 10) . str_repeat('</g>', 10), str_repeat('<g/>', 260),
+] as $unsupported) {
+    $bad = $probe(str_replace('</svg>', $unsupported . '</svg>', $axis));
+    checkPaper(!isset($bad['pendingDrawing']) && $bad['issue'] !== '' &&
+        !str_contains(json_encode($bad), 'PRIVATE_FIXTURE_MARKER'), 'Unsupported or private drawing stays held');
+}
+foreach ([$axis . $axis, '<label>' . $axis . '</label>', '<div role="group">' . $axis . '</div>',
+    $axis . '<button>Check</button>', $axis . '<details><summary>Reveal</summary>PRIVATE_FIXTURE_MARKER</details>',
+    $axis . '<img src="/img/studio/box-plot.png">', str_replace('max-width:25em', 'visibility:hidden', $axis),
+    str_replace('300 120', '90000 120', $axis)] as $input) {
+    checkPaper(!isset($probe($input)['pendingDrawing']), 'Hold mixed, staged or unsupported images');
+}
+// A paper drawing cannot depend on styles from the surrounding page.
+// Changing the size of covered text, for example, could expose a label.
+$label = '<text x="12" y="60">HIDDEN</text><rect x="8" y="45" width="53" height="22" fill="white"/>';
+$covered = str_replace('</svg>', $label . '</svg>', $axis);
+$inherits = str_replace(' font-size="16"', '', $covered);
+foreach ([
+    $covered, $inherits, str_replace(' font-size="16"', '', $axis),
+    str_replace('</svg>', '<circle cx="17" cy="94" r="12" fill="white"/></svg>', $axis),
+    str_replace('</svg>', '<path d="M10 80H100V110H10Z" fill="white"/></svg>', $axis),
+    '<div style="font-size:8px">' . $inherits . '</div>',
+    '<p style="font-family:serif">' . $axis . '</p>', '<div style="overflow:hidden">' . $axis . '</div>',
+    '<p style="color:white">' . str_replace('>0</text>', '>HIDDEN</text>', str_replace('<text ', '<text fill="currentColor" ', $axis)) . '</p>',
+    '<figure aria-hidden="true">' . $axis . '</figure>', '<div hidden>' . $axis . '</div>',
+    str_replace('width="100%"', 'width="120" height="300"', $axis),
+    '<div class="studio-chart"></div>' . $axis, $axis . '<div class="studio-chart">No data</div>',
+] as $input) {
+    checkPaper(!isset($probe($input)['pendingDrawing']), 'Hold dependent or covered labels and unrelated charts');
+}
+$long = $probe($axis . str_repeat('X', 60000 - mb_strlen($heldItem['html'])));
+checkPaper(mb_strlen($long['html']) === 60000 && !isset($long['pendingDrawing']), 'Hold oversized paper replacement');
+$longKey = ['type' => 'number', 'description' => 'Large answer',
+    'control' => '$answer = 4' . "\n" . '$showanswer = "' . str_repeat('A', 11000) . '"',
+    'text' => $axis . '<p>VALUE $answerbox</p>'];
+$plainKey = stemWorksheetRenderItem($DBH, array_replace($longKey, ['text' => '<p>VALUE $answerbox</p>']), 7, 0, true, 4);
+$tooLarge = stemWorksheetRenderItem($DBH, $longKey, 7, 0, true, 4, collectDrawing: true);
+checkPaper(mb_strlen($plainKey['key']) > 10000 && !isset($tooLarge['pendingDrawing']) &&
+    $tooLarge['issue'] === 'interactive' && !$tooLarge['key'], 'Hold oversized paper key');
+$emptySvg = '<svg role="img" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="none" stroke="none"/></svg>';
+foreach ([$emptySvg, str_replace('fill="none"', 'fill="#FFF"', $emptySvg),
+    '<svg role="img" viewBox="0 0 100 100"><g fill="none"><circle cx="30" cy="30" r="9"/></g></svg>',
+    '<svg role="img" viewBox="0 0 100 100"><line x1="3" y1="4" x2="13" y2="14"/></svg>'] as $blank) {
+    checkPaper(!isset($probe($blank)['pendingDrawing']), 'No painting instructions for a blank picture');
+}
+checkPaper(isset($probe(str_replace('stroke="none"', 'stroke="#123"', $emptySvg))['pendingDrawing']),
+    'A dark outline on white paper remains printable');
+$answerSvg = '<svg viewBox="0 0 40 40"><g><text x="1" y="8">PRIVATE_FIXTURE_MARKER</text></g></svg>';
+checkPaper(stemWorksheetAnswer(['Correct value: 4 ' . $answerSvg], '') === 'Part 1. Correct value: 4' &&
+    stemWorksheetAnswer([$answerSvg . '<p>x &lt; 3</p>' . $answerSvg . 'Second line'], '') === "Part 1. x < 3\nSecond line" &&
+    stemWorksheetAnswer([$answerSvg], '') === 'Part 1. ' . _('Teacher review'),
+    'Keep the written answer around key drawings but never use text from inside a graphic');
+checkPaper(stemWorksheetAnswer(['x<y ' . $answerSvg], '') === 'Part 1. x<y' &&
+    stemWorksheetAnswer([$answerSvg . ' u<v'], '') === 'Part 1. u<v' &&
+    stemWorksheetAnswer(['x<y' . $answerSvg . '<br>z &gt; 1'], '') === "Part 1. x<y\nz > 1" &&
+    stemWorksheetAnswer(['<p><b>Answer</b><svg/> 4</p>'], '') === 'Part 1. Answer 4' &&
+    stemWorksheetAnswer(['<svg><text>HIDDEN</text>'], '') === 'Part 1. ' . _('Teacher review'),
+    'Comparisons must not swallow a drawing boundary or pull hidden labels into the key');
+$nestedKey = '<svg viewBox="0 0 100 100"><svg><text>HIDDEN</text></svg><svg/></svg>';
+checkPaper(stemWorksheetAnswer(['Before ' . $nestedKey . 'after'], '') === 'Part 1. Before after' &&
+    stemWorksheetAnswer(['x<y and z>1 ' . $answerSvg], '') === 'Part 1. x<y and z>1' &&
+    stemWorksheetAnswer(['x<y and z>1' . $answerSvg . '<script defer>HIDDEN</script><br><b>Line two</b>'], '') ===
+        "Part 1. x<y and z>1\nLine two" &&
+    stemWorksheetAnswer(['<p>4</p><svg><text>HIDDEN</text></svg></svg>'], '') === 'Part 1. ' . _('Teacher review'),
+    'Nested SVGs and pairs of comparison signs keep the written answer separate');
+$angle = '<svg width=40><text>90&deg;HIDDEN</text></svg>';
+foreach (['', $angle, $nestedKey] as $illustration) {
+    checkPaper(stemWorksheetAnswer(['x<y and z>1' . $illustration], '') === 'Part 1. x<y and z>1' &&
+        stemWorksheetAnswer([$illustration . 'x<y'], '') === 'Part 1. x<y' &&
+        stemWorksheetAnswer(['<table><tr><td nowrap>4</td></tr></table>' . $illustration], '') === 'Part 1. 4' &&
+        stemWorksheetAnswer(['<ol reversed><li>Four</li></ol>' . $illustration], '') === 'Part 1. Four' &&
+        stemWorksheetAnswer(['<details open>Four</details>' . $illustration], '') === 'Part 1. Four',
+        'Do not mistake written comparisons for tags, or HTML flags for comparisons');
+}
+// Exercise the assignment path, including the separate response and two
+// forms, without a site or a student's data.
+require_once 'assess2/AssessInfo.php';
+$snapshot = new class($axis, $calculation) extends AssessInfo {
+    private array $fixture;
+    public function __construct(string $svg, array $example) {
+        $this->fixture = ['id' => 8, 'qtype' => $example['type'], 'control' => $example['control'],
+            'qtext' => $svg . $example['text'], 'qcontrol' => '', 'answer' => '', 'solution' => '',
+            'solnopts' => 0, 'hasimg' => 0, 'a11yalttype' => 0, 'a11yalt' => 0, 'solutionopts' => 0,
+            'description' => $example['description'], 'lastmoddate' => 0];
+    }
+    public function getSetting($key) { return ['shuffle' => 4, 'name' => 'Fixture', 'intro' => ''][$key]; }
+    public function overrideSetting($key, $value) {}
+    public function assignQuestionsAndSeeds($ispractice = false, $attempt = 0, $oldquestions = false, $oldseeds = false) {
+        return [[31], [7]];
+    }
+    public function extractSettings($keys) { return []; }
+    public function getQuestionSettings($id) { return ['questionsetid' => 8, 'points_possible' => 4]; }
+    public function getQuestionSetting($id, $field) { return null; }
+    public function getQuestionSetData($qsid) { return $this->fixture; }
+};
+$batch = [];
+$held = stemWorksheetForms($DBH, 1, 2, [], false, '', $snapshot, 0, 2, $batch);
+$sheet = stemStudioValidateWorksheet($held);
+checkPaper(count($batch) === 2 && array_column($batch, 'slot') === [0, 0] && array_column($batch, 'version') === [0, 1] &&
+    $batch[0]['token'] === $batch[1]['token'] && !str_contains(json_encode($held), 'pendingDrawing') &&
+    !str_contains(json_encode($held), '<svg') && $sheet['questions'][0]['versions'][0]['issue'] === 'interactive',
+    'Bounded per-version drawings travel separately from the held assignment');
+if (in_array('--drawing', $argv, true)) {
+    echo json_encode(['worksheet' => $sheet, 'drawings' => $batch], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 // A graph can be visible on screen but use a separate text alternative.
 // Removing both the graph and its collapsed alternative would lose the task.
 $graph = ['type' => 'calculated', 'description' => 'Fixture', 'control' => '$answer = 77231',

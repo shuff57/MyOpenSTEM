@@ -541,6 +541,11 @@ def assert_artwork(page):
             questions:[{include:true, html:upload('a'), diagram:{alt:'MARK'}, versions:[{html:upload('b')}]},
                 {include:false, html:upload('c')}]});
         const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}}, catalog);
+        for (const source of ['periodic-table', 'native-wave']) {
+            const named = {include:true, html, diagram:{source, alt:'Catalog title'}};
+            if (unverifiedPictures({questions:[named]}, catalog).length)
+                throw new Error('A trusted figure with a default title needs no extra confirmation');
+        }
         const superseded = 'vs-' + 'd'.repeat(64);
         const retained = unverifiedPictures({versionCount:2, questions:[{include:true,
             html:stock.replace(alias,superseded), diagram:{source:superseded}, versions:[{html}]}],
@@ -622,6 +627,7 @@ def assert_artwork(page):
     assert [item['where'] for item in result['retained']] == ['question 1 A', 'question 1 B']
     assert [item['where'] for item in result['local']] == ['introduction', 'question 1 A', 'question 1 B', 'closing section']
     assert result['local'][1]['src'] != result['local'][2]['src']
+    assert result['local'][1]['description'] == 'MARK'
     assert 'different answer positions' in result['conflict']
     assert result['movement']['masks'] == [{'x': 25, 'y': 20}] and '80%' in result['movement']['html']
     assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]
@@ -872,10 +878,10 @@ def assert_picture_reopen(page):
     assert image(again[2]['stem'])['worksheetStudentAlt'] == 'EDITED_WAVE'
 
 
-def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
+def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source=None):
     # Exercise the worksheet editor with a local document. Keep its preview
     # panel hidden so the test can inspect the exact state sent to PHP.
-    return page.evaluate("""async ([sheet, index, actions, answerText]) => {
+    return page.evaluate("""async ([sheet, index, actions, answerText, source]) => {
         const {worksheetStudio} = await import('/javascript/stemworksheet.js');
         const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
         const node = (tag, text, parent) => {
@@ -898,13 +904,31 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
             input.oninput = () => set(input.value);
             return input;
         };
+        let attempted = false;
         const api = async (name, body) => {
+            if (name === 'worksheetSource' && source) return structuredClone(source);
+            if (name === 'checkWorksheet' && source) {
+                if (body.output !== 'json' || !Object.keys(body.worksheet.figures).length) throw new Error('Missing drawing');
+                attempted = true;
+                if (answerText === 'reject') throw new Error('Could not validate replacement');
+                if (answerText === 'large') body.worksheet.questions[0].html = 'A'.repeat(2500001);
+                return {worksheet:body.worksheet};
+            }
             if (name !== 'saveWorksheet') throw new Error(name);
             sheet = structuredClone(body.worksheet);
             return {saved:{document:sheet, revision:2}};
         };
         byId('worksheet').hidden = true;
-        worksheetStudio({root, byId, node, field, button, api, run:(label, fn)=>fn()}).restore({document:sheet, revision:1});
+        let task;
+        const editor = worksheetStudio({root, byId, node, field, button, api, run:(label, fn)=>task=fn()});
+        if (source) {
+            byId('sheet-source').value = 'assignment';
+            byId('version-count').value = '2';
+            byId('load-sheet').click();
+            await task;
+            if (!attempted) throw new Error('Did not validate the painted copy');
+            await byId('save-sheet').onclick();
+        } else editor.restore({document:sheet, revision:1});
         for (const title of root.querySelectorAll('.ws-item-name')) title.click();
         for (const action of actions) {
             if (action === 'undo') {
@@ -917,6 +941,13 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
             const [first, second] = el.querySelectorAll('img');
             const [a, b, c, d] = el.querySelectorAll('li');
             if (Array.isArray(action)) el.querySelectorAll('li')[action[0]].querySelector('p').textContent = action[1];
+            if (action === 'describe') {
+                const field = [...el.parentElement.querySelectorAll('label')].find(x =>
+                    x.textContent.startsWith('Student description for this picture')).querySelector('input,textarea');
+                field.value = answerText;
+                field.dispatchEvent(new InputEvent('input'));
+                continue;
+            }
             if (action === 'remove' || action === 'exclude') first.remove();
             if (action === 'removeLast') second.remove();
             if (action === 'swap') {
@@ -950,9 +981,85 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None):
         }
         const text = [...root.querySelectorAll('p')].map(p=>p.textContent).filter(t=>t.startsWith('Student description'));
         root.remove();
-        return {sheet, text, checks:unverifiedPictures(sheet).length,
+        return {sheet, text, checks:unverifiedPictures(sheet).length, reviews:unverifiedPictures(sheet),
+            labels:[...root.querySelectorAll('label')].map(el=>el.textContent),
             keys:[...root.querySelectorAll('details textarea')].map(el=>el.value)};
-    }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text])
+    }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text, source])
+
+
+def assert_native_drawing(page):
+    response = json.loads(subprocess.check_output(
+        [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--drawing'], cwd=ROOT))
+    held = response['worksheet']
+    assert 'error' in project(held)
+    assert 'pendingDrawing' not in json.dumps(held) and '<svg' not in json.dumps(held)
+    for fail in ('reject', 'large'):
+        result = edit_pictures(page, None, answer_text=fail, source=response)['sheet']
+        assert result == held, 'Keep both held forms if the painted copy cannot load'
+    loaded = edit_pictures(page, None, source=response)['sheet']
+    assert not loaded['questions'][0]['issue'] and len(loaded['figures']) == 1
+    painted = page.evaluate("""async ({worksheet, drawings}) => {
+        const {paintWorksheetDrawings} = await import('/javascript/stemworksheet-media.js');
+        const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
+        const before = JSON.stringify(worksheet);
+        const result = await paintWorksheetDrawings(worksheet, drawings);
+        const reviews = unverifiedPictures(result, {});
+        if (reviews.length !== 2 || reviews[0].version !== 0 || reviews[1].version !== 1)
+            throw new Error('Check the picture separately on both forms');
+        const budget = {...worksheet, figures: {full: {data: 'A'.repeat(2000000)}}};
+        if (await paintWorksheetDrawings(budget, drawings) !== budget) throw new Error('Over budget');
+        const failed = await paintWorksheetDrawings(worksheet,
+            [{...drawings[0], svg: 'unreadable'}, drawings[1]]);
+        if (failed.questions[0].issue !== 'interactive' || failed.questions[0].versions[0].issue)
+            throw new Error('A failed picture must hold only the affected version');
+        const blank = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">' +
+            '<rect width="100" height="80"/><rect width="200" height="80" fill="white"/></svg>';
+        const empty = await paintWorksheetDrawings(worksheet, [{...drawings[0], svg: blank}]);
+        if (empty !== worksheet) throw new Error('Invisible or covered drawing must keep its warning');
+        if (JSON.stringify(worksheet) !== before) throw new Error('Held form was mutated');
+        return result;
+    }""", response)
+    assert len(painted['figures']) == 1 and '<svg' not in json.dumps(painted)
+    data = project(painted)
+    assert 'error' not in data, data.get('error')
+    item = data['json']['questions'][0]
+    assert item['html'] == item['versions'][0]['html'] and item['key'] == item['versions'][0]['key']
+    assert not item['issue'] and item['html'].count('__________') == 2
+    assert '77231' in item['key'] and '77232' in item['key']
+    assert data['docx'] == data['print']
+    assert all(s not in json.dumps(data['print']) for s in (PRIVATE, '77231', '77232', '<svg'))
+    image = next(iter(data['print']['figures'].values()))
+    assert image['mimeType'] == 'image/png'
+    assert base64.b64decode(image['data']).startswith(b'\x89PNG\r\n')
+    alt = 'Horizontal scale with a point and an ellipse.'
+    changed = edit_pictures(page, data['json'], 0, 'describe', alt)['sheet']
+    assert alt in changed['questions'][0]['studentPictures'][0]['alt']
+    assert not changed['questions'][0]['versions'][0].get('studentPictures')
+    edited = project(changed)
+    assert alt in edited['print']['questions'][0]['html']
+    with word_archive(page, edited['docx']) as archive:
+        word = ElementTree.fromstring(archive.read('word/document.xml'))
+        assert [p.get('descr') for p in word.iterfind('.//{*}docPr')] == [alt]
+    package = exchange(page, edited['vershion'])['file']
+    reopened = project(package)
+    assert alt in reopened['print']['questions'][0]['html']
+    cleared = edit_pictures(page, edited['json'], 0, 'describe', '')['sheet']
+    assert alt not in json.dumps(project(cleared)['print'])
+    removed = edit_pictures(page, edited['json'], 0, 'remove')['sheet']
+    assert not removed['questions'][0].get('studentPictures')
+    for kind in ('plane', 'grid', 'wave', 'punnett', 'heating'):
+        built_in = deepcopy(data['json'])
+        first = built_in['questions'][0]
+        first['html'] = first['html'].replace('<img ', '<img class="worksheet-' + kind + '" ')
+        result = edit_pictures(page, built_in)
+        assert 'Student description for this picture' not in result['labels']
+    upload = deepcopy(data['json'])
+    upload['questions'][0]['diagram'] = {'alt': 'Old description'}
+    assert edit_pictures(page, upload)['reviews'][0]['description'] == 'Old description'
+    updated = edit_pictures(page, upload, 0, 'describe', alt)
+    assert updated['reviews'][0]['description'] == alt
+    printed = project(updated['sheet'])['print']['questions'][0]['html']
+    assert alt in printed and 'Old description' not in printed
 
 
 def assert_section_pictures(page):
@@ -1625,6 +1732,8 @@ def main():
         print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_picture_reopen(page)
         print('Passed student descriptions and numbered Word fields through package reopen and re-export')
+        assert_native_drawing(page)
+        print('Passed static native graphics, descriptions, version review and conversion holds')
         assert_section_pictures(page)
         assert_composite_pictures(page)
         assert_pictured_choice_keys(page)

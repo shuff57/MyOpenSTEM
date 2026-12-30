@@ -395,7 +395,8 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
     return stemStudioWorksheetWithTex($out, $key);
 }
 
-function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $canGradeAxes, string $name): array {
+function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $canGradeAxes, string $name,
+    ?array &$drawings = null): array {
     $version = $body['version'] ?? 0;
     $count = $body['versionCount'] ?? 1;
     if (!is_int($version) || !is_int($count) || $version < 0 || $count < 1 || $version + $count > 8) {
@@ -414,7 +415,7 @@ function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $can
     }
     try {
         $snapshot = $source === 'assessment' ? stemWorksheetAssessment($db, $cid, $aid) : null;
-        $sheet = stemWorksheetForms($db, $cid, $aid, $body['draft'] ?? [], $canGradeAxes, $name, $snapshot, $version, $count);
+        $sheet = stemWorksheetForms($db, $cid, $aid, $body['draft'] ?? [], $canGradeAxes, $name, $snapshot, $version, $count, $drawings);
         if ($ownTransaction) $db->commit();
     } catch (Throwable $e) {
         if ($ownTransaction && $db->inTransaction()) $db->rollBack();
@@ -424,10 +425,23 @@ function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $can
 }
 
 function stemWorksheetForms(PDO $db, int $cid, int $aid, array $draft, bool $canGradeAxes, string $name,
-    ?AssessInfo $snapshot, int $version, int $count): array {
+    ?AssessInfo $snapshot, int $version, int $count, ?array &$drawings = null): array {
+    $remaining = 2000000;
     for ($i = 0; $i < $count; $i++) {
-        $form = $snapshot ? stemStudioWorksheetSeed($db, $cid, $aid, $version + $i, $snapshot) :
-            stemWorksheetDraft($db, $draft, $canGradeAxes, $version + $i, $name);
+        $collect = $drawings !== null && count($drawings) < 150 && $remaining > 0;
+        $form = $snapshot ? stemStudioWorksheetSeed($db, $cid, $aid, $version + $i, $snapshot, $collect) :
+            stemWorksheetDraft($db, $draft, $canGradeAxes, $version + $i, $name, $collect);
+        // Separate temporary drawings before validating or caching the forms.
+        // The ordinary worksheet remains safe if a client ignores the extra data.
+        if ($collect) foreach ($form['questions'] as $slot => $item) {
+            if (!isset($item['pendingDrawing'])) continue;
+            unset($form['questions'][$slot]['pendingDrawing']);
+            $entry = ['slot' => $slot, 'version' => $i] + $item['pendingDrawing'];
+            $size = strlen(json_encode($entry, JSON_THROW_ON_ERROR));
+            if (count($drawings) >= 150 || $size > $remaining) continue;
+            $remaining -= $size;
+            $drawings[] = $entry;
+        }
         if (!$i) {
             $sheet = $form;
             $sheet['versionCount'] = $count;

@@ -1,4 +1,4 @@
-import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=8';
+import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=9';
 import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=4';
 import {nativeSettings} from './stemstudio-native.js';
 import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
@@ -62,28 +62,29 @@ export function unverifiedPictures(sheet, library) {
     // A refresh keeps old vs-* PNGs readable. A superseded digest no
     // longer has a trusted mapping to the generator's current switches.
     const known = new Set([...Object.keys(library?.figures || {}), ...Object.values(library?.figureImages || {})]);
-    function inspect(html, where, version = null, diagram) {
+    function inspect(html, where, version = null, diagram, descriptions) {
         if (!html?.includes('<img')) return;
         const images = fragment(html).querySelectorAll('img');
-        for (const img of images) {
+        for (const [index, img] of images.entries()) {
             const src = img.getAttribute('src') || '';
             const stock = stockImage(src, sheet.figures);
+            const description = descriptions?.[index]?.alt ?? (images.length === 1 ? diagram?.alt : undefined);
             if (!stock && (nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid'))) continue;
             const source = stock || (images.length === 1 ? diagram?.source : undefined);
             if (source && (known.has(source) || Object.hasOwn(nativeSettings, source))) continue;
-            pictures.push({where, src, version, source});
+            pictures.push({where, src, version, source, description});
         }
     }
-    inspect(sheet.directionsHtml, 'introduction');
+    inspect(sheet.directionsHtml, 'introduction', null, undefined, sheet.directionsPictures);
     for (const [index, item] of sheet.questions.entries()) {
         if (!item.include) continue;
         for (const [which, form] of [item, ...(item.versions || [])].entries()) {
             const where = 'question ' + (index + 1) + (sheet.versionCount > 1 ? ' ' + String.fromCharCode(65 + which) : '');
-            inspect(form.context, where, which);
-            inspect(form.html, where, which, form.diagram);
+            inspect(form.context, where, which, undefined, form.contextPictures);
+            inspect(form.html, where, which, form.diagram, form.studentPictures);
         }
     }
-    inspect(sheet.endingHtml, 'closing section');
+    inspect(sheet.endingHtml, 'closing section', null, undefined, sheet.endingPictures);
     return pictures;
 }
 
@@ -132,10 +133,7 @@ export function figureActions({root, tools, node, field, button, run, parent, da
     if (!data.html.includes('<img')) return;
     const source = data.diagram?.source;
     const pins = data.html.includes('studio-answer-pin');
-    if (!source && !pins) {
-        if (data.diagram?.alt && !data.studentPictures) node('p', 'Student description for picture 1 — ' + data.diagram.alt, parent);
-        return;
-    }
+    if (!source && !pins) return;
     const content = fragment(data.html);
     if (!tools || content.querySelectorAll('img').length !== 1) return;
     const actions = node('div', null, parent);

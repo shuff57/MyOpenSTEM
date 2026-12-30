@@ -37,9 +37,19 @@ export function editedHtml(element) {
     return copy.innerHTML;
 }
 
+// A drawing can decode successfully even when all the ink is covered.
+// Check the final composite on white paper, including degenerate paths.
+function hasMarks(ctx, width, height) {
+    const {data} = ctx.getImageData(0, 0, width, height);
+    for (let i = 4; i < data.length; i += 4) {
+        if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) return true;
+    }
+    return false;
+}
+
 // Draw only the visible pixels. Do not copy EXIF, original URLs, SVG markup,
 // embedded text or other ancillary chunks into student files.
-export async function picture(blob) {
+export async function picture(blob, {requireMarks = false} = {}) {
     const url = URL.createObjectURL(blob);
     try {
         const img = new Image();
@@ -53,6 +63,7 @@ export async function picture(blob) {
         ctx.fillStyle = 'white';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        if (requireMarks && !hasMarks(ctx, canvas.width, canvas.height)) throw new Error('Blank drawing');
         const data = canvas.toDataURL('image/png').split(',')[1];
         if (!data) throw new Error();
         return {mimeType: 'image/png', data};
@@ -66,6 +77,47 @@ export async function mediaId(figure) {
     if (!crypto.subtle) throw new Error('Use HTTPS to save a worksheet with embedded figures.');
     const digest = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// Only the authenticated worksheetSource response supplies drawings. Paint
+// the server's rebuilt geometry once, before validation and before undo
+// history. A failed or oversized drawing leaves the original warning intact.
+export async function paintWorksheetDrawings(worksheet, drawings) {
+    const next = structuredClone(worksheet);
+    const figures = {...next.figures};
+    const painted = new Map();
+    let bytes = Object.values(figures).reduce((sum, f) => sum + f.data.length, 0);
+    let changed = false;
+    for (const {slot, version, token, svg, html, key, choiceSets} of drawings.slice(0, 150)) {
+        const question = next.questions[slot];
+        const item = version ? question?.versions?.[version - 1] : question;
+        if (!item || item.issue !== 'interactive' || !assetId(token) || !html.includes(token)) continue;
+        let id = painted.get(token);
+        if (!id) {
+            let png;
+            try {
+                png = await picture(new Blob([svg], {type: 'image/svg+xml'}), {requireMarks: true});
+                id = await mediaId(png);
+            } catch {
+                continue;
+            }
+            if (!figures[id]) {
+                if (Object.keys(figures).length >= 150 || bytes + png.data.length > 2000000) continue;
+                bytes += png.data.length;
+                figures[id] = png;
+            }
+            painted.set(token, id);
+        }
+        item.html = html.replace(token, marker + id);
+        item.key = key;
+        if (choiceSets) item.choiceSets = choiceSets;
+        item.issue = '';
+        changed = true;
+    }
+    if (!changed) return worksheet;
+    next.figures = figures;
+    if (new Blob([JSON.stringify({worksheet: next, output: 'json'})]).size > 2500000) return worksheet;
+    return next;
 }
 
 // The default wave's tick labels touch the curve. Use Studio's own editable

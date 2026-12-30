@@ -160,7 +160,7 @@ function stemWorksheetPie(DOMElement $node, string $control): ?DOMElement {
 }
 
 function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false,
-    string $origin = 'preview', ?string $pieControl = null, ?string $studentAlt = null): string {
+    string $origin = 'preview', ?string $pieControl = null, ?string $studentAlt = null, ?array &$staticDrawing = null): string {
     global $imasroot;
     if (trim($html) === '') return '';
     // Inspect the original nodes before stripping attributes. Sanitizing first
@@ -173,6 +173,12 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     // A question stylesheet can hide arbitrary answer-bearing nodes. Removing
     // the stylesheet alone would reveal them. Require a paper replacement.
     if ($xp->query('//style | //link[@rel]')->length) return stemWorksheetUnavailable();
+    // Inspect the complete drawing before removing any hidden subtree.
+    // A partially cleaned picture could silently change a graph or a label.
+    if ($native && $staticDrawing !== null) {
+        require_once __DIR__ . '/stemworksheetdrawing.php';
+        $staticDrawing = StemWorksheetDrawing::prepare($xp, $html);
+    }
     foreach ($xp->query('//comment() | //processing-instruction() | //template | //noscript | //title | //head//script') as $node) {
         $node->parentNode->removeChild($node);
     }

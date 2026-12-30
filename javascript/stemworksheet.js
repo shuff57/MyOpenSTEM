@@ -1,8 +1,8 @@
 import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
 import {renderPages} from './stemworksheet-pages.js?v=8';
 import {worksheetNavigation} from './stemworksheet-navigation.js?v=1';
-import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=8';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=10';
+import {editableContent, editedHtml, paintWorksheetDrawings, resolveMedia} from './stemworksheet-media.js?v=9';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=11';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -340,7 +340,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         picturesChecked.checked = !!shown.length && shown.every(picture => reviewed.has(picture.version));
         picturesChecked.disabled = true; // Wait for this version's preview.
         const locations = [...new Set(shown.map(picture => picture.where))];
-        const caution = locations.length ? 'Check the pictures for visible answers in ' + locations.join(', ') + '.' : '';
+        const caution = locations.length ? 'Check the pictures and their student descriptions for answers in ' + locations.join(', ') + '.' : '';
         pictureLocations.textContent = [caution, other ? 'Review each version before printing all versions.' : ''].filter(Boolean).join(' ');
         reviewNext.hidden = !other;
         if (other) {
@@ -511,11 +511,42 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         // A content ID cannot distinguish identical images in two choices.
         // Keep the original occurrence on each editor node through moves and
         // native undo. Neither this index nor the data URL goes into the file.
-        const field = pictureFields[property];
-        const original = data[field];
+        const pictureField = pictureFields[property];
+        const original = data[pictureField];
         const images = editable.querySelectorAll('img');
         images.forEach((img, i) => img.dataset.worksheetOccurrence = i);
-        if (original?.length) {
+        // A standalone embedded picture may have no student description.
+        // Only the teacher supplies it. Never copy the source's own label.
+        const image = images.length === 1 ? images[0] : null;
+        const asset = image?.dataset.worksheetFigure;
+        if (property === 'html' && asset && !sheet.figures[asset]?.stock && !data.diagram?.source && !data.masks &&
+            !image.matches('[class*="worksheet-"]') && !original?.[0]?.answerSpaces &&
+            !editable.contains(image.closest('li, [role=group], [role=radiogroup], .studio-diagram'))) {
+            const entry = {asset, alt: data.diagram?.alt || '', ...original?.[0]};
+            const description = field(parent, 'Student description for this picture', entry.alt || '', value => {
+                entry.alt = value.trim();
+                syncDescription();
+                data.html = editedHtml(editable);
+                change();
+            }, {rows: 2});
+            description.maxLength = 500;
+            description.placeholder = 'Describe the visible information without giving away the answer.';
+            function syncDescription() {
+                const current = editable.querySelector('img');
+                const same = current?.dataset.worksheetFigure === asset;
+                description.parentElement.hidden = !same;
+                // Once edited, migrate a source-less upload's old description
+                // to the same position-bound record used by imported pictures.
+                delete data.diagram;
+                if (same && entry.alt) data[pictureField] = [{...entry}];
+                else delete data[pictureField];
+                if (same) {
+                    current.alt = entry.alt || 'Figure';
+                    current.toggleAttribute('data-student-description', !!entry.alt);
+                }
+            }
+            editable.addEventListener('input', syncDescription);
+        } else if (original?.length) {
             const labels = node('div', null, parent);
             const describe = pictures => {
                 labels.replaceChildren();
@@ -527,11 +558,13 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             if (images.length === original.length) {
                 editable.addEventListener('input', () => {
                     const pictures = Array.from(editable.querySelectorAll('img'), img => original[img.dataset.worksheetOccurrence]);
-                    if (pictures.length) data[field] = pictures;
-                    else delete data[field];
+                    if (pictures.length) data[pictureField] = pictures;
+                    else delete data[pictureField];
                     describe(pictures);
                 });
             }
+        } else if (property === 'html' && image && !data.diagram?.source && data.diagram?.alt) {
+            node('p', 'Student description for picture 1 — ' + data.diagram.alt, parent);
         }
         editable.onpaste = event => {
             event.preventDefault();
@@ -791,9 +824,28 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const count = Number(byId('version-count').value);
             const draft = source === 'draft' ? getDraft() : undefined;
             if (draft && !draft.questions.length) throw new Error('Add a question to the draft first.');
-            const {worksheet: project} = await api('worksheetSource', {source, draft, versionCount: count});
+            const {worksheet, drawings} = await api('worksheetSource', {source, draft, versionCount: count, drawings: 1});
+            // The server already validated the ordinary, held worksheet.
+            // A failure while enhancing it must not cost the other questions.
+            let project = worksheet;
+            if (drawings?.length) {
+                try {
+                    const painted = await paintWorksheetDrawings(worksheet, drawings);
+                    if (painted !== worksheet) {
+                        const checked = await api('checkWorksheet', {worksheet: painted, output: 'json'});
+                        if (!checked.worksheet?.questions) throw new Error('Missing worksheet');
+                        requireSize(checked.worksheet);
+                        project = checked.worksheet;
+                    }
+                } catch {
+                    // Keep the original warnings for paper replacements.
+                }
+            }
             requireSize(project);
             setProject(project);
+            if (drawings?.length && project === worksheet) {
+                return 'Questions loaded. Drawings could not be verified. Review the flagged questions before printing.';
+            }
             return 'Questions loaded. Uncheck any to leave out. Select a prompt to edit its text and response space.';
         });
     };
