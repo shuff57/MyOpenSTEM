@@ -277,6 +277,60 @@ Try a model | https://example.org/model
         path.write_text(original)
 
 
+def matter_checks(check):
+    sort = ('<div class="stem-chem" data-kind="sample-sort" data-display="sort" data-labels="Texture|Color" '
+            'data-samples="Film R|Film T" data-observations="Fine ridges|No ridges">'
+            '<div class="stem-work">$answerbox[0]</div><div class="stem-work">$answerbox[1]</div></div>')
+    groups = ('$anstypes = array("matching","matching")\n'
+              '$questions[0] = array("Film R","Film T")\n$answers[0] = array("Ribbed","Even")\n$matchlist[0] = "0,1"\n'
+              '$questions[1] = array("Film T","Film R")\n$answers[1] = array("Pearl","Moss")\n$matchlist[1] = "1,0"')
+    check(sort, groups, 'multipart')
+    for old, new in [('Film R|Film T', 'Film T|Film T'), ('Texture|Color', 'Texture'), ('|No ridges', ''),
+                     ('Fine ridges', 'x' * 201), ('stem-work', 'stem-case'), ('data-labels', 'data-pieces="Dotted|Plain|Peach|Lime" data-labels')]:
+        check(sort.replace(old, new), groups, 'multipart', error='invalid stem-chem sample-sort')
+    check(sort, groups.replace('"Film T","Film R"', '"Film T","Film V"'), 'multipart',
+          error='invalid stem-chem sample-sort')
+    pair = ('<div class="stem-chem" data-kind="sample-sort" data-display="paired" data-samples="Chip L|Chip J" '
+            'data-labels="Color|Finish" data-pieces="Red|Blue|matte|shiny">'
+            '<div class="stem-work">$answerbox</div></div>')
+    labels = ('$questions = array("Chip J","Chip L")\n'
+              '$answers = array("Blue · shiny","Red · matte","Red · shiny","Blue · matte")\n$matchlist = "3,2"')
+    check(pair, labels, 'matching')
+    explicit = pair.replace('data-labels', 'data-pairs="Red matte|Red shiny|Blue matte|Blue shiny" data-labels')
+    check(explicit, labels.replace(' · ', ' '), 'matching')
+    for old, new in [('Red|Blue', 'Blue|Blue'), ('shiny', 'polished'), ('Color|Finish', 'Color|Color')]:
+        check(pair.replace(old, new), labels, 'matching', error='invalid stem-chem sample-sort')
+    check(explicit, labels, 'matching', error='invalid stem-chem sample-sort')
+    check(pair, labels.replace(',"Blue · matte"', '').replace('3,2', '1,2'), 'matching',
+          error='invalid stem-chem sample-sort')
+
+    trial = ('<div class="stem-chem" data-kind="matter-measure" data-display="syringe" data-labels="Multiplier" '
+             'data-readings="8.5|34.0" data-unit="mL" data-max="8" data-precision="2">$answerbox</div>')
+    check(trial)
+    check(trial.replace('syringe', 'tank').replace('mL', 'L'))
+    for old, new in [('8.5|34.0', '8.5|8.50'), ('8.5', '0'), ('8.5', '-1'), ('8.5', 'NaN'),
+                     ('8.5', 'eight'), ('mL', 'kg'), ('syringe', 'liquid'), ('precision="2', 'precision="9')]:
+        check(trial.replace(old, new), error='invalid stem-chem matter-measure')
+    check(trial.replace('syringe', 'tank').replace('8.5|34.0', '34|8.5'), error='invalid stem-chem matter-measure')
+    check(trial.replace('max="8', 'max="4'), error='reachable scale')
+    count = '<div class="stem-chem" data-kind="matter-measure" data-display="phases" data-labels="Observed">$answerbox</div>'
+    check(count)
+    check(count, '$answer = 21', error='reachable scale')
+    check(count.replace('Observed', 'Observed|Next'), error='invalid stem-chem matter-measure')
+    fraction = ('<div class="stem-chem" data-kind="matter-measure" data-display="fractions" '
+                'data-labels="Share J|Mass J|Share K|Mass K" data-max="1|80|1|80" data-precision="3|1|3|1">'
+                '$answerbox[0] $answerbox[1] $answerbox[2] $answerbox[3]</div>')
+    four = '$anstypes = array("number","number","number","number")\n$answer = array(0.271,28.5,0.61,10)'
+    check(fraction, four, 'multipart')
+    check(fraction.replace('1|80', '2|80'), four, 'multipart', error='invalid stem-chem matter-measure')
+    check(fraction.replace('3|1|3|1', '2|1|3|1'), four, 'multipart', error='reachable scale')
+    density = ('<div class="stem-chem" data-kind="matter-measure" data-display="density" data-labels="D|F|Ratio" '
+               'data-readings="9|18|3" data-max="10|10|10" data-precision="3|2|1">$answerbox[0] $answerbox[1] $answerbox[2]</div>')
+    three = '$anstypes = array("number","number","number")\n$answer = array(3,6,2)'
+    check(density, three, 'multipart')
+    check(density.replace('9|18|3', '9|18'), three, 'multipart', error='invalid stem-chem matter-measure')
+
+
 def formula_checks(check):
     pair = '$anstypes = array("number","number")\n$answer = array(3,2)\n$abstolerance = 0.000001'
     counts = ('<div class="stem-chem" data-kind="formula-builder" data-display="inventory" '
@@ -581,6 +635,7 @@ Synthetic fixture
     check(gap, level.replace(',1)', ',10)'), 'multipart', error='reachable scale')
     check(alone.replace('data-max="4"', 'data-max="5"'), single, 'multipart', error='matching drawing')
     atom_checks(check)
+    matter_checks(check)
     formula_checks(check)
     swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
     solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'

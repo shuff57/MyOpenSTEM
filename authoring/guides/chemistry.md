@@ -385,6 +385,78 @@ $abstolerance = 0.000001
 </div>
 ```
 
+### Sort samples by observation
+
+Use `sample-sort` for two to eight distinct samples. Put one matching part in each direct `div.stem-work` child. In `sort` mode use one or two groups with the same sample names. Give each group a title in `data-labels`. List the printed names in `data-samples` and, optionally, one short printed observation per sample in `data-observations` in the same order. Separate entries with `|`. Keep every observation in the question text for readers using the original fields.
+
+The two groups can shuffle independently. A student can reuse a category, move a card and tap its current choice to clear it. Leave any question about which samples share a property outside the model. Never color a sample by its correct category.
+
+```control sample-sort
+$anstypes = array("matching","matching")
+$questions[0] = array("Lot D","Lot F")
+$answers[0] = array("Solid specimen","Liquid specimen")
+$matchlist[0] = "0,1"
+$questions[1] = array("Lot F","Lot D")
+$answers[1] = array("Conductor","Poor conductor")
+$matchlist[1] = "1,0"
+```
+
+```qtext sample-sort
+<p>Lot D retains a cut edge and completes the circuit. Lot F forms a level surface and leaves the circuit open. Both occupy a fixed volume. The circuit works and both specimens touch the contacts.</p>
+<div class="stem-chem" data-kind="sample-sort" data-display="sort" data-labels="Phase|Conductivity"
+     data-samples="Lot D|Lot F" data-observations="Retains a cut edge and completes the circuit.|Forms a level surface and leaves the circuit open.">
+  <div class="stem-work"><p>Classify by phase.</p>$answerbox[0]</div>
+  <div class="stem-work"><p>Classify by electrical conductivity.</p>$answerbox[1]</div>
+</div>
+```
+
+### Combine two observations
+
+Use `paired` for one matching part only when all four combinations are printed. Give two titles and four pieces, the two alternatives for the first title followed by the two for the second. By default the options are joined with ` · `. If the printed phrases differ, list them in `data-pairs` in row-major order, first both combinations with the first piece, then both with the second. A lone piece is scratch work. Completing a pair sets the original match. Removing a piece clears it.
+
+```control paired-label
+$anstypes = array("matching")
+$questions[0] = array("Flake M","Flake N")
+$answers[0] = array("Pale · dull","Dark · glossy","Dark · dull","Pale · glossy")
+$matchlist[0] = "3,2"
+```
+
+```qtext paired-label
+<p>Flake M is pale and reflects a sharp image. Flake N is dark and scatters the light. Record color and luster for each.</p>
+<div class="stem-chem" data-kind="sample-sort" data-display="paired" data-labels="Color|Luster"
+     data-samples="Flake M|Flake N" data-pieces="Pale|Dark|glossy|dull">
+  <div class="stem-work">$answerbox[0]</div>
+</div>
+```
+
+### Compare volumes, phases and mass
+
+Use `matter-measure` with one descriptive `data-labels` entry per numeric field. Each scale starts at zero. Give a maximum and 0–6 decimal places for each field in `data-max` and `data-precision`. Use the same units and precision as the printed question. Keep classifications, explanations and other choices outside the model.
+
+| Display | Fields and printed givens |
+|---|---|
+| `syringe` or `tank` | One factor. Give the two different volumes in `data-readings`, in time order, and `mL` or `L` in `data-unit`. For a tank give the bag first and the larger tank second. Moving between readings is ungraded. Leave particle counts and liquid predictions to the student. |
+| `phases` | One or two whole counts from 0 to 20. Omit limits, units and precision. Use the actual observations for each version, including any undissolved material. |
+| `mass` or `volume` | One mass in grams or one volume with `data-unit` set to `mL` or `L`. Do not fill it from the phase counts. |
+| `density` | Two densities in g/mL and one ratio. List the two measured masses in grams and the common volume in mL in `data-readings`. Compute the key for the ratio from the original values. |
+| `fractions` | Fraction and mass in grams for the first specimen, then the same two for the second. Give both fractions a maximum of 1. A student's fraction must never set the other component's mass. |
+
+```control matter-measure
+$anstypes = array("number")
+$answer[0] = 27/12
+$abstolerance[0] = 0.005
+```
+
+```qtext matter-measure
+<p>A closed gas syringe goes from 27.0 mL to 12.0 mL. Divide the final number of molecules per mL by the initial number per mL.</p>
+<div class="stem-chem" data-kind="matter-measure" data-display="syringe" data-readings="27.0|12.0"
+     data-unit="mL" data-labels="Final concentration divided by initial concentration" data-max="5" data-precision="2">
+  <p>Factor to 2 decimal places $answerbox[0]</p>
+</div>
+```
+
+For a question requiring exactly three significant figures, use `$reqsigfigs[0] = "=3"` on the appropriate part. A scale's decimal step controls entry. Use the grading rule to distinguish numerically equal answers with different precision.
+
 ### Compare formulas and atom inventories
 
 Use `formula-builder` with `data-elements` in printed order and whole counts from 0 to 200. Include a box for each unwritten 1. In `compare` mode put the molecular subscript, empirical subscript and sample total together for each element. In `units` mode give two boxes per element for one unit and the sample. Both modes need the printed `data-copies` from 2 to 99. Students set all counts independently. The sample shows totals, since those counts describe several particles.
@@ -817,6 +889,10 @@ For moles and molar mass, preserve formula subscripts and group multipliers. Pai
 For reaction types, print each equation with its states and charges. For a precipitate, name both solutions and give a solubility guide, then ask for the exchanged salts, the solid and the spectator ions separately. For a weak acid, show the proton donor, the products and the equilibrium arrow in every choice. Ask for the oxidation state of one atom with a signed integer, digits alone for positive values, and 0 for a free element. Keep the states before and after, the oxidized and reduced elements, the oxidizing and reducing agents and the electron counts as separate answers. A reaction pattern alone does not establish electron transfer.
 
 For isotopes, keep particle counts, mass number, atomic number and signed charge independent. In isotope notation put mass at upper left, atomic number at lower left and charge at upper right. Distinguish a blank from zero. For isotope abundance give measured masses in u, distinguish percentages from fractions and specify rounding. Never compute the other share for the student. In a periodic table question print only the reference data the student may use. Keep group number, family and classification distinct.
+
+For phases of matter, keep phase and composition independent. Give every sample a distinct name and repeat it exactly across sorts, even if the order changes. Keep observations with their samples. Preserve all choices and leave any final comparison to the student. A paired choice needs all four combinations. Keep each phase count and mass separate, especially when some material remains undissolved.
+
+For gas density comparisons, distinguish a quantity per unit volume from a total. Show only the measured readings. Ask for a factor separately, specifying which value goes on top. Use unrounded values for density ratios and give each mass fraction a scale from zero to one.
 
 For chemical formulas, distinguish a molecular formula from an empirical formula and the total atoms in a sample. Ask for each count independently. Use the smallest neutral ratio of whole ions. Leave the grouping and parentheses to the student when the question asks for that rule. Keep a monatomic ion symbol and charge independent. For names and formulas preserve prefixes, Roman numerals, waters of hydration and the aqueous state. Retain complete choices unless both pieces vary independently in all four combinations. Keep written explanations available for teacher review.
 

@@ -92,7 +92,7 @@ def mount(page, root, fixture, html, layout, case):
 def question(page, root, fixture, html, prompt, layout, case):
     fields, numbers = mount(page, root, fixture, html, layout, case)
     # Compare with the prompt so a wrapper stripped by PHP is also a failure.
-    widgets = set(re.findall(r'<div class="(stem-[a-z-]+)"', prompt)) - {'stem-boxes'}
+    widgets = set(re.findall(r'<div class="(stem-[a-z-]+)"', prompt)) - {'stem-boxes', 'stem-work'}
     assert widgets, case
     if 'stem-responses' in widgets:
         widgets.remove('stem-responses')
@@ -197,6 +197,23 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-element').last.press('Space')
         page.locator('.sc-group-grid button').nth(9).press('Space')
         assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '10'], case
+    if page.locator('.stem-chem[data-kind=sample-sort][data-display=sort]').count():
+        page.locator('.sc-sample-card').last.press('Space')
+        assert 'level surface' in page.locator('.sc-evidence').inner_text(), case
+        for column in page.locator('.sc-atom-options').all():
+            column.locator('button').first.press('Space')
+        changed = fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent.trim())")
+        assert changed == ['Lot F', 'Lot F'], case
+    if page.locator('.stem-chem[data-kind=sample-sort][data-display=paired]').count():
+        page.locator('.sc-pieces').last.locator('button').first.press('Space')
+        assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
+        page.locator('.sc-pieces').first.locator('button').last.press('Space')
+        assert fields.evaluate_all("els => els.filter(e => e.value !== '-').length") == 1, case
+    if page.locator('.stem-chem[data-kind=matter-measure]').count():
+        page.locator('.sc-trial .sc-surface').press('Home')
+        assert page.locator('.sc-trial output').inner_text() == '12.0 mL' and not fields.first.input_value(), case
+        page.locator('.sc-beam .sc-surface').press('ArrowRight')
+        assert fields.first.input_value() == '0.01', case
     if page.locator('.stem-chem[data-kind=formula-builder]').count():
         page.locator('.sc-samples button').last.press('Space')
         page.locator('.sc-counter').last.locator('button').nth(1).press('Space')
