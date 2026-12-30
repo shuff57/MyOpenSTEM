@@ -1987,12 +1987,14 @@ function stemGradebookPicks($section, $picks) {
 }
 
 /** Count only work in this view, with the same eligibility and excused students as the column headings.
- * A mixed gradebook can have columns with no completion record. Don't give a total for a subset. */
+ * In a mixed gradebook also say which columns have progress tracking. */
 function stemGradebookCompletions($picks, $groups) {
 	$counts = [];
+	$mixed = false;
 	foreach ($picks as $pick) {
 		if (!isset($pick['aid'])) {
-			return [];
+			$mixed = true;
+			continue;
 		}
 		foreach (['finished', 'started', 'none'] as $state) {
 			foreach ($groups[$pick['aid']][$state] as $uid) {
@@ -2004,7 +2006,17 @@ function stemGradebookCompletions($picks, $groups) {
 			}
 		}
 	}
-	return $counts;
+	return [$counts, $mixed];
+}
+
+/** The same points and maximum for each kind of work, including a grade entered on paper.
+ * The display switch reads this format. Excused scores, text and work without a maximum stay as they are. */
+function stemGradebookScore($cell, $possible, $average) {
+	$earned = $cell[0];
+	if (!is_numeric($earned) || !is_numeric($possible) || $possible <= 0 || !empty($cell[14])) {
+		return $earned;
+	}
+	return $average ? stemPercent($earned, $possible) : sprintf(_('%1$s of %2$s'), 0 + $earned, 0 + $possible);
 }
 
 /** Which assignment stands first, as the gradebook's settings have it */
@@ -2175,11 +2187,14 @@ function gbinstrdisp() {
 			} else if ($gbt[0][1][$i][6]==3 && $isteacher) {
 				$stemAll = "edittoolscores.php?stu=$stu&amp;cid=$cid&amp;uid=all&amp;lid={$gbt[0][1][$i][7]}&amp;isolate=true";
 			}
-			$stemFinished = $gbt[0][1][$i][6]==0 && isset($stemDone[$gbt[0][1][$i][7]]) && stemGroupSize($stemDone[$gbt[0][1][$i][7]]) > 0
-				? stemFinishedWords($stemDone[$gbt[0][1][$i][7]]) : '';
-			if ($stemFinished !== '') {
-				$stemPicks[array_key_last($stemPicks)]['aid'] = $gbt[0][1][$i][7];
-				$stemPicks[array_key_last($stemPicks)]['finished'] = $stemFinished;
+			$stemFinished = '';
+			if ($gbt[0][1][$i][6]==0 && isset($stemDone[$gbt[0][1][$i][7]])) {
+				$stemAid = $gbt[0][1][$i][7];
+				$stemPicks[array_key_last($stemPicks)]['aid'] = $stemAid;
+				if (stemGroupSize($stemDone[$stemAid]) > 0) {
+					$stemFinished = stemFinishedWords($stemDone[$stemAid]);
+					$stemPicks[array_key_last($stemPicks)]['finished'] = $stemFinished;
+				}
 			}
 			if ($stemAll !== '') {
 				$stemTitle = '<a class="stem-gb-title" aria-label="'.Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $gbt[0][1][$i][0])
@@ -2219,7 +2234,7 @@ function gbinstrdisp() {
 	if (!$totonleft && !$hidepast) {
 		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1);
 	}
-	$stemCompleted = stemGradebookCompletions($stemPicks, $stemDone);
+	[$stemCompleted, $stemMixed] = stemGradebookCompletions($stemPicks, $stemDone);
 	$stemEmpty = count(array_filter($gbt, function ($row) { return ($row[4][0] ?? 0) > 0; })) === 0;
 	if (!$stemEmpty) {
 		stemGradebookPicks($stemSectionPick, $stemPicks);
@@ -2227,7 +2242,11 @@ function gbinstrdisp() {
 		echo '<div class="stem-gb-context">';
 		echo $stemColumns === '' ? '' : '<p class="stem-gb-order">' . $stemColumns . '</p>';
 		if ($catfilter < 0 && !$hidepast && $availshow == 3) {
-			echo '<p class="stem-gb-counts">', _('Grade so far includes work due or started, even before grading.'), '</p>';
+			echo '<p class="stem-gb-counts">', _('Grade so far includes work due or started.'),
+				empty($stemWaiting) ? '' : ' ' . _('Ungraded answers count as 0 for now.'), '</p>';
+		}
+		if ($stemMixed && $stemCompleted && $catfilter < 0 && !$hidepast) {
+			echo '<p class="stem-gb-mixed">', _('Finished counts cover only assignments that track progress.'), '</p>';
 		}
 		echo '</div>';
 	} else {
@@ -2433,13 +2452,8 @@ function gbinstrdisp() {
 							$stemState = 0;
 						} else if ($stemAvgWaits) {
 							echo '–<span class="sr-only"> ', _('after grading'), '</span>';
-						} else if ($gbt[$i][1][$j][4]=='average' && $gbt[0][1][$j][2]>0) {
-							echo stemPercent($gbt[$i][1][$j][0], $gbt[0][1][$j][2]);
-						} else if (is_numeric($gbt[$i][1][$j][0]) && $gbt[0][1][$j][2] > 0 && empty($gbt[$i][1][$j][14])) {
-							// Same words as the total. setupGBpercents can switch this link to a percentage and back.
-							echo sprintf(_('%1$s of %2$s'), 0 + $gbt[$i][1][$j][0], 0 + $gbt[0][1][$j][2]);
 						} else {
-							echo $gbt[$i][1][$j][0];
+							echo stemGradebookScore($gbt[$i][1][$j], $gbt[0][1][$j][2], $gbt[$i][1][$j][4]=='average');
 						}
 
 						echo '</a>';
@@ -2499,7 +2513,7 @@ function gbinstrdisp() {
 						}
 					}
 					if (isset($gbt[$i][1][$j][0])) {
-						echo $gbt[$i][1][$j][0];
+						echo stemGradebookScore($gbt[$i][1][$j], $gbt[0][1][$j][2], $gbt[$i][0][0]=='Averages');
 
 						if (isset($gbt[$i][1][$j][3]) && $gbt[$i][1][$j][3]==1) {
 							echo stemScoreNote(1);
@@ -2517,7 +2531,7 @@ function gbinstrdisp() {
 					if (isset($gbt[$i][1][$j][0])) {
 						if ( $gbt[$i][0][0]!='Averages') {
 							echo "<a href=\"viewforumgrade.php?cid=$cid&amp;stu=$stu&amp;uid={$gbt[$i][4][0]}&amp;fid={$gbt[0][1][$j][7]}\">";
-							echo $gbt[$i][1][$j][0];
+							echo stemGradebookScore($gbt[$i][1][$j], $gbt[0][1][$j][2], $gbt[$i][0][0]=='Averages');
 							echo '</a>';
 						} else {
 							if ($gbt[0][1][$j][2]>0) {
@@ -2527,7 +2541,7 @@ function gbinstrdisp() {
 							}
 							$avgtip .= _('5-number summary:').' '.$gbt[0][1][$j][9];
 							echo "<span data-tip=\"".Sanitize::encodeStringForDisplay($avgtip)."\"> ";
-							echo $gbt[$i][1][$j][0];
+							echo stemGradebookScore($gbt[$i][1][$j], $gbt[0][1][$j][2], $gbt[$i][0][0]=='Averages');
 
 							echo '</span>';
 						}
@@ -2565,7 +2579,7 @@ function gbinstrdisp() {
 						}
 					}
 					if (isset($gbt[$i][1][$j][0])) {
-						echo $gbt[$i][1][$j][0];
+						echo stemGradebookScore($gbt[$i][1][$j], $gbt[0][1][$j][2], $gbt[$i][0][0]=='Averages');
 
 						if ($gbt[$i][1][$j][3]==1) {
 							echo stemScoreNote(1);
