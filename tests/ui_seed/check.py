@@ -749,6 +749,9 @@ def check_gradebook_readable(browser):
     assert page.locator(".stem-gb-counts").is_visible() and page.locator(".stem-gb-key").is_visible()
     assert "Ungraded answers count as 0 for now." in page.locator(".stem-gb-counts").inner_text()
     assert not page.locator(".stem-gb-key .stem-feedback-sign").is_visible()
+    shade = lambda box: box.evaluate("e => getComputedStyle(e).backgroundColor")
+    tinted = shade(page.locator(".stem-gb-key .stem-low-key"))
+    assert tinted != "rgba(0, 0, 0, 0)" and shade(rows.filter(has_text="Price").locator(".stem-row-facts .stem-missing")) == tinted
     shown = page.locator("#myTable tbody td:visible")
     assert shown.count() == 0, "the wide table's cells are in the list"
     # one assignment at a time
@@ -757,8 +760,10 @@ def check_gradebook_readable(browser):
     assert not page.locator(".stem-gb-counts").is_visible(), "the class rule is shown as the one assignment's rule"
     assert shown.count() == 9 and shown.filter(has_text="To grade").count() == 4, "unscored answers look like zeros: %s" % shown.all_inner_texts()
     assert shown.filter(has_text="Missing").count() == 3 and overflow(page) <= 0, shown.all_inner_texts()
+    assert shade(shown.filter(has_text="Missing").first) == tinted
     page.locator("#stem-gb-pick").select_option(label="Linear equations practice")
     assert page.locator(".stem-gb-key .stem-feedback-sign").is_visible()
+    assert shade(shown.filter(has_text="10 of 50").first) == tinted
     page.locator("#stem-gb-pick").select_option(index=0)
     assert shown.count() == 0, "the list does not come back"
     page.locator("#stem-gb-sort").select_option(label="Lowest first")
@@ -2674,6 +2679,16 @@ def check_gradebook_phone_links(browser):
                  "SELECT userid,courseid,'A',4,UNIX_TIMESTAMP() FROM imas_students WHERE courseid=1")
         go(page, "/course/gradebook.php?cid=1")
         assert "3 of 3 finished" in page.locator("#myTable tr", has_text="Chen").inner_text()
+        # When the class has just opened, work can be counted before a grade exists.
+        database("UPDATE imas_assessments SET startdate=UNIX_TIMESTAMP()-3600,enddate=UNIX_TIMESTAMP()+86400 WHERE courseid=1 AND id IN (1,2,3)",
+                 "UPDATE imas_gbitems SET cntingb=0 WHERE courseid=1",
+                 "UPDATE imas_forums SET cntingb=0 WHERE courseid=1",
+                 "UPDATE imas_students SET locked=UNIX_TIMESTAMP()-60 WHERE courseid=1 AND userid IN "
+                 "(SELECT userid FROM imas_assessment_records WHERE assessmentid=2)")
+        go(page, "/course/gradebook.php?cid=1")
+        sam = page.locator("#myTable tr", has_text="Whitfield")
+        assert "0 of 3 finished" in sam.inner_text() and not sam.locator(".stem-row-total").count(), sam.inner_text()
+        assert "Ungraded answers" not in page.locator(".stem-gb-counts").inner_text()
         context.close()
     finally:
         restore()

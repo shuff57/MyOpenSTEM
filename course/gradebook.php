@@ -2080,6 +2080,7 @@ function gbinstrdisp() {
 	$row1 = '';
 	$stemSectionPick = '';
 	$stemPicks = []; // column number => assignment, for the list a phone shows
+	$stemWaitingHere = false;
 	$sortarr = array();
 	// a class with sections may come by section first
 	$stemNames = array_diff(array_column(array_column(array_slice($gbt, 1), 0), 0), ['Averages']);
@@ -2190,6 +2191,8 @@ function gbinstrdisp() {
 			$stemFinished = '';
 			if ($gbt[0][1][$i][6]==0 && isset($stemDone[$gbt[0][1][$i][7]])) {
 				$stemAid = $gbt[0][1][$i][7];
+				// This group already excludes locked and excused students and other sections of the class.
+				$stemWaitingHere = $stemWaitingHere || ($gbt[0][1][$i][4] > 0 && !empty($stemDone[$stemAid]['grade']));
 				$stemPicks[array_key_last($stemPicks)]['aid'] = $stemAid;
 				if (stemGroupSize($stemDone[$stemAid]) > 0) {
 					$stemFinished = stemFinishedWords($stemDone[$stemAid]);
@@ -2243,9 +2246,9 @@ function gbinstrdisp() {
 		echo $stemColumns === '' ? '' : '<p class="stem-gb-order">' . $stemColumns . '</p>';
 		if ($catfilter < 0 && !$hidepast && $availshow == 3) {
 			echo '<p class="stem-gb-counts">', _('Grade so far includes work due or started.'),
-				empty($stemWaiting) ? '' : ' ' . _('Ungraded answers count as 0 for now.'), '</p>';
+				$stemWaitingHere ? ' ' . _('Ungraded answers count as 0 for now.') : '', '</p>';
 		}
-		if ($stemMixed && $stemCompleted && $catfilter < 0 && !$hidepast) {
+		if ($stemMixed && $stemCompleted) {
 			echo '<p class="stem-gb-mixed">', _('Finished counts cover only assignments that track progress.'), '</p>';
 		}
 		echo '</div>';
@@ -2300,9 +2303,20 @@ function gbinstrdisp() {
 		}
 		echo '>'."<a href=\"gradebook.php?cid=$cid&amp;stu={$gbt[$i][4][0]}\">";
 		echo $gbt[$i][0][0]=='Averages' ? _('Class average') : stemNameByLast($gbt[$i][0][0]);
-		echo '</a></label>';
-		if ($catfilter<0 && !$hidepast && !empty($gbt[$i][3][4+$availshow])) {
-			echo ' <span class="stem-row-grade" hidden><span class="stem-row-total', $stemUid > 0 && !$stemOpen && $gbt[$i][3][$availshow] < .6*$gbt[$i][3][4+$availshow] ? ' stem-low' : '', '">', stemPercent($gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow]), '</span>';
+		echo '</a>';
+		if (!empty($gbt[$i][4][3]) && $gbt[$i][4][3]==1) {
+			$stemSigns = true;
+			echo stemFeedbackSign(_('Has overall feedback'));
+		}
+		echo '</label>';
+		// Before the first due date there can be progress to show but no points to divide by.
+		$stemHasTotal = $catfilter < 0 && !$hidepast && !empty($gbt[$i][3][4+$availshow]);
+		if ($stemHasTotal || isset($stemCompleted[$stemUid])) {
+			echo ' <span class="stem-row-grade" hidden>';
+			if ($stemHasTotal) {
+				$low = $stemUid > 0 && !$stemOpen && $gbt[$i][3][$availshow] < .6*$gbt[$i][3][4+$availshow];
+				echo '<span class="stem-row-total', $low ? ' stem-low' : '', '">', stemPercent($gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow]), '</span>';
+			}
 			if (isset($stemCompleted[$stemUid])) {
 				echo '<small>', sprintf(_('%1$d of %2$d finished'), ...$stemCompleted[$stemUid]), '</small>';
 			}
@@ -2310,9 +2324,6 @@ function gbinstrdisp() {
 		}
 		if (isset($stemHelp[$gbt[$i][4][0]])) {
 			echo ' <span class="stem-help-mark">', _('may need help'), '</span>';
-		}
-		if (!empty($gbt[$i][4][3]) &&  $gbt[$i][4][3]==1) {
-			echo stemFeedbackSign(_('Has overall feedback'));
 		}
 		ob_start(); // what is missing or waiting is counted in the cells, then said by the name
 		echo '</div></th>';
@@ -2394,10 +2405,8 @@ function gbinstrdisp() {
 				if ($stemIsMissing) {
 					$stemActive .= ' stem-low';
 				}
-				echo '<td class="r'.$stemActive.'"'.$stemSortBy.'><div>'; // the score at the right end, what is said about it before it
-				if (isset($gbt[$i][1][$j][5]) && ($gbt[$i][1][$j][5]&(1<<$availshow)) && !$hidepast) {
-					echo '<span style="font-style:italic">';
-				}
+				$stemDropped = !empty($gbt[$i][1][$j][5]) && ($gbt[$i][1][$j][5] & (1 << $availshow)) && !$hidepast;
+				echo '<td class="r'.$stemActive.'"'.$stemSortBy.'><div', $stemDropped ? ' class="stem-dropped"' : '', '>';
 				if ($gbt[0][1][$j][6]==0) {//online
 					if (isset($gbt[$i][1][$j][0])) {
 						// an average that would count answers still to grade as 0 waits until they are graded
@@ -2597,8 +2606,8 @@ function gbinstrdisp() {
 				if (!empty($gbt[$i][1][$j][14]) && (isset($gbt[$i][1][$j][0]) || $gbt[0][1][$j][6]!=0)) {
 					echo stemNote(_('excused'));
 				}
-				if (isset($gbt[$i][1][$j][5]) && ($gbt[$i][1][$j][5]&(1<<$availshow)) && !$hidepast) {
-					echo stemNote(_('dropped')), '</span>';
+				if ($stemDropped) {
+					echo stemNote(_('dropped'));
 				}
 				echo '</div></td>';
 			}
