@@ -1,5 +1,5 @@
 import {partCount} from './stemworksheet-parts.js?v=7';
-import {formatPrompt, keyDetails, points, pointsTotal} from './stemworksheet-pages.js?v=11';
+import {formatPrompt, keyDetails, points, pointsTotal} from './stemworksheet-pages.js?v=12';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);

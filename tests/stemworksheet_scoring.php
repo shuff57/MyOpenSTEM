@@ -20,6 +20,26 @@ function checkPaper(bool $ok, string $why): void {
     if (!$ok) throw new RuntimeException($why);
 }
 
+// A slash normally takes just the nearest ASCIIMath tokens. A whole
+// differential or primed variable has to stay together on paper.
+$rates = stemStudioWorksheetWithTex(['directionsHtml' => '<p>`ds/dR`</p>',
+    'questions' => [['html' => "<p>`r'/r`</p><code>`ds/dR`</code>", 'context' => '<p>`dr/ds`</p>',
+        'key' => "`ds / dR` and `r' / r`"]]], true);
+$topRate = '\\frac{{{d}{s}}}{{{d}{R}}}';
+$primeRate = "\\frac{{{r}'}}{{r}}";
+$rate = $rates['questions'][0];
+checkPaper(str_contains($rates['directionsHtml'], $topRate) &&
+    str_contains($rate['html'], $primeRate) && str_contains($rate['html'], '<code>`ds/dR`</code>') &&
+    str_contains($rate['context'], '\\frac{{{d}{r}}}{{{d}{s}}}') &&
+    str_contains($rate['key'], $topRate) && str_contains($rate['key'], $primeRate),
+    'Complete numerator and denominator in worksheet rates');
+$ordinary = new AMtoTeX();
+foreach (['dy/dx', 'dt/dz', 'a/b', 'cds/dR', 'ds/dR+1', 'ds/dR^2', 's/t/u', '"ds/dR"', 'dr / (ds+1)', "a+b'/b", "r'/r^2"] as $expression) {
+    $result = stemStudioWorksheetWithTex(['directions' => '', 'questions' => [['html' => '`' . $expression . '`']]]);
+    checkPaper(str_contains(html_entity_decode($result['questions'][0]['html']), $ordinary->convert($expression)),
+        'Keep ordinary ASCIIMath grouping for ' . $expression);
+}
+
 // Use the actual multipart renderer. It adds an empty afterquestion marker
 // between the response field and its equation preview button.
 $calculation = ['type' => 'multipart', 'description' => 'PRIVATE_FIXTURE_MARKER',
