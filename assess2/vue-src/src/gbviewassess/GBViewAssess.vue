@@ -2845,8 +2845,21 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   padding-inline: 1rem;
 }
 @media (max-width: 359px) {
+  .gb-top > .gb-facts {
+    line-height: 1.375;
+    padding-block-start: .25rem;
+  }
   .gb-top > .gbmainview > div:first-child {
     margin-block-end: .5rem;
+  }
+  /* Reserve three lines for the slow save message, even when the page is
+     short enough for the bar to sit directly beneath the response. */
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved,
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
+    min-block-size: 3.375rem;
+    font-size: .9375rem;
+    line-height: 1.2;
+    text-wrap: balance;
   }
   /* Keep room for the score's focus ring and the full input example. */
   .gbmainview .gb-inline-feedback {
