@@ -207,12 +207,16 @@ html.stemui .question div.choice:has(> input) {
 }
 html.stemui .question div.choice > br { display: none; }
 html.stemui .question div.choice > label { margin: 0; }
-/* the whole chip is the box */
+/* A transparent native radio still has a circular hit area. Match the chip,
+   including its 1px border, without changing the input or its label. */
 html.stemui .question div.choice > input {
   position: absolute !important;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
+  appearance: none;
+  box-sizing: border-box;
+  border-radius: inherit;
+  inset: -1px !important;
+  width: calc(100% + 2px) !important;
+  height: calc(100% + 2px) !important;
   margin: 0 !important;
   opacity: 0;
   cursor: pointer;
