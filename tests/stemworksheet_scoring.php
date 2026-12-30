@@ -20,6 +20,61 @@ function checkPaper(bool $ok, string $why): void {
     if (!$ok) throw new RuntimeException($why);
 }
 
+// Use the actual multipart renderer. It adds an empty afterquestion marker
+// between the response field and its equation preview button.
+$calculation = ['type' => 'multipart', 'description' => 'PRIVATE_FIXTURE_MARKER',
+    'control' => '$anstypes = array("calculated","calculated")' . "\n" . '$answer = array(77231,77232)',
+    'text' => '<p>FIRST $answerbox[0] SECOND $answerbox[1]</p>'];
+$paper = stemWorksheetRenderItem($DBH, $calculation, 7, 0, true, 4);
+checkPaper($paper['issue'] === '' && substr_count($paper['html'], '__________') === 2 &&
+    !str_contains($paper['html'], _('Preview')) && !str_contains($paper['html'], '<button') &&
+    str_contains($paper['key'], '77231') && str_contains($paper['key'], '77232'), 'Multipart equation previews');
+$roundTrip = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [
+    $paper + stemWorksheetItem(0, $calculation['description'], 4, 0, 7)]]);
+foreach (['print', 'docx', 'key', 'vershion'] as $format) {
+    $form = stemWorksheetOutput($roundTrip, $format, 0)['questions'][0];
+    checkPaper(substr_count($form['html'], '__________') === 2 && !str_contains($form['html'], '7723') &&
+        (in_array($format, ['print', 'docx'], true) ? !array_key_exists('key', $form) :
+        str_contains($form['key'], '77232')), 'Preserve responses and separate teacher keys in ' . $format);
+}
+
+$input = '<input id="qn1000" type="text">';
+$gap = '<span class="afterquestion"></span>';
+$button = '<button class="btn" id="pbtn1000" type="button">' . _('Preview') . '</button>';
+foreach ([$input . $button, $input . $gap . $button] as $preview) {
+    checkPaper(stemStudioPlain(stemStudioWorksheetHtml($preview, origin: 'native')) === '__________',
+        'Only a blank remains from a native equation preview');
+    foreach (['directions', 'file', 'preview'] as $origin) {
+        checkPaper(str_contains(stemStudioWorksheetHtml($preview, origin: $origin), 'worksheet-unsupported'),
+            'A pasted preview button still needs replacement');
+    }
+}
+checkPaper(str_contains(stemStudioWorksheetHtml($input . $gap . str_replace('</button>', '<img></button>', $button),
+    origin: 'native'), 'worksheet-unsupported'), 'Do not discard a nested picture with a preview label');
+foreach ([str_replace('qn1000', 'qn1001', $input) . $gap, $input . $gap . $gap, $input . '<span></span>',
+    $input . 'Content' . $gap, $input . $gap . 'Content',
+    $input . '<span class="afterquestion">Content</span>', $input . '<span class="afterquestion"><br></span>',
+    '<input id="qn1000" type="checkbox">' . $gap] as $other) {
+    checkPaper(str_contains(stemStudioWorksheetHtml($other . $button, origin: 'native'), 'worksheet-unsupported'),
+        'Do not discard a button after a different field or intervening content');
+}
+$wrapping = '<table><tr><td style="overflow-wrap:normal;word-break:normal;hyphens:none">COLUMN</td>' .
+    '<td style="hyphens:none">TOTAL</td></tr></table>';
+checkPaper(stemStudioWorksheetHtml($wrapping, origin: 'native') === '<table><tr><td>COLUMN</td><td>TOTAL</td></tr></table>',
+    'A non-hyphenating column remains visible without copying its style');
+foreach (['hyphens:var(--rule)', 'hyphens:none;mask:none', 'overflow-wrap:inherit', 'word-break:unknown'] as $style) {
+    checkPaper(str_contains(stemStudioWorksheetHtml('<p style="' . $style . '">TEXT</p>', origin: 'native'),
+        'worksheet-unsupported'), 'Do not drop unknown formatting');
+}
+// A graph can be visible on screen but use a separate text alternative.
+// Removing both the graph and its collapsed alternative would lose the task.
+$graph = ['type' => 'calculated', 'description' => 'Fixture', 'control' => '$answer = 77231',
+    'text' => '<p>Read the graph.</p><svg aria-hidden="true" viewBox="0 0 10 10">' .
+        '<circle cx="3" cy="4" r="1"/></svg><details>PRIVATE_FIXTURE_MARKER</details>$answerbox'];
+$graphItem = stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4);
+checkPaper($graphItem['issue'] === 'interactive' && $graphItem['key'] === '' &&
+    !str_contains($graphItem['html'], 'PRIVATE_FIXTURE_MARKER'), 'Do not silently discard a required graph');
+
 $spec = ['type' => 'multipart', 'description' => 'Fixture',
     'control' => '$anstypes = array("number","number","number")' . "\n" . '$answer = array(77231,77232,77233)',
     'text' => '<strong>Part 1</strong> FIRST $answerbox[0] <strong>Part 2</strong> SECOND $answerbox[1] ' .

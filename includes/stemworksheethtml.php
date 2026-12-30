@@ -63,6 +63,8 @@ function stemWorksheetSafeFormatting(DOMElement $node): bool {
             'width', 'height', 'max-width', 'max-height', 'min-width', 'min-height' =>
                 $value === 'auto' || preg_match('/^[1-9]\d*(?:\.\d+)?(?:px|pt|%|em|ch|rem|in|cm)$/D', $value),
             'overflow', 'overflow-x', 'overflow-y' => in_array($value, ['auto', 'visible', 'scroll'], true),
+            'overflow-wrap', 'word-break' => $value === 'normal',
+            'hyphens' => $value === 'none',
             'color' => in_array($value, ['black', '#000', '#000000', 'navy', 'blue', 'red', 'green', 'maroon', 'purple'], true),
             'background', 'background-color' => in_array($value, ['white', '#fff', '#ffffff', 'transparent'], true),
             'font-size' => preg_match('/^(?:(?:[89]|[1-9]\d)(?:px|pt)|[12](?:\.\d+)?(?:em|rem)|(?:[89]\d|1\d\d)%)$/D', $value),
@@ -208,12 +210,20 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             if ($image) $embed->parentNode->replaceChild($doc->importNode($image, true), $embed);
         }
     }
-    // The native equation editor places a Preview button after its text input.
-    // A paper response still has that input's blank and needs no button.
+    // Multipart fields have one empty marker between the text input and
+    // Preview. Keep the input's blank and never skip other content or controls.
     foreach ($xp->query('//button[starts-with(@id, "pbtn")]') as $button) {
-        if ($native && $button->getAttribute('class') === 'btn' && $button->getAttribute('type') === 'button' &&
-            trim($button->textContent) === _('Preview') && preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match) &&
-            $xp->query('preceding-sibling::*[1][self::input and @id="qn' . $match[1] . '"]', $button)->length) {
+        if (!$native || $button->childElementCount || $button->getAttribute('class') !== 'btn' ||
+            $button->getAttribute('type') !== 'button' ||
+            trim($button->textContent) !== _('Preview') || !preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match)) continue;
+        $previous = 'preceding-sibling::node()[self::* or normalize-space()][1]';
+        $field = $xp->query($previous, $button)->item(0);
+        if ($field instanceof DOMElement && $field->tagName === 'span' &&
+            $field->getAttribute('class') === 'afterquestion' && $field->attributes->length === 1 && !$field->hasChildNodes()) {
+            $field = $xp->query($previous, $field)->item(0);
+        }
+        if ($field instanceof DOMElement && $field->tagName === 'input' &&
+            $field->getAttribute('id') === 'qn' . $match[1] && in_array($field->getAttribute('type'), ['', 'text'], true)) {
             $button->parentNode->removeChild($button);
         }
     }
