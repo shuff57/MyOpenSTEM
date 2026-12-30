@@ -154,4 +154,18 @@ $helpCase('a score typed in for work done on paper is not missing', [$devon], fu
     }
 });
 
+// stemMissedQuestions supplies the lowest scores first. A stronger answer in the first
+// assignment must not push a weaker one from a different assignment behind the fold.
+$trouble = [];
+foreach ([[1, 7], [2, 1], [1, 4], [1, 5], [1, 6], [1, 1], [2, 3]] as [$assignment, $number]) {
+    $trouble[] = ['aid' => $assignment, 'n' => $number, 'assignment' => 'Practice', 'name' => "Question $number"];
+}
+[$visible, $more] = explode('<details>', stemTroubleList($trouble, 'work.php?cid=1'));
+$expect('same name, different assignments', 2, substr_count($visible, '<h3 '));
+$expect('the hardest five stay visible', [true, true, false], [
+    str_contains($visible, 'aid=2#qwrap1'), str_contains($visible, 'aid=1#qwrap7'), str_contains($visible, 'aid=1#qwrap1')
+]);
+$expect('no repeated question number for an unnamed problem', 5, substr_count($visible, '>View question</a>'));
+$expect('both assignments are named again under more', 2, substr_count($more, '<h3 '));
+
 exit($failed ? 1 : 0);

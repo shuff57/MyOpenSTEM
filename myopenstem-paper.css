@@ -1079,7 +1079,12 @@ body.stem-guide {
         row-gap: 0;
         padding-block: .5rem .25rem;
     }
-    /* The link covers the whole row, including the number and response above the title. */
+    /* Anchor the hit area to the row, including its number and response. The shared phone
+       link rule otherwise positions it relative to just the title or name. */
+    .stem-paper-shell .midwrapper :is(.stem-trouble, .stem-who) li > a {
+        position: static;
+        z-index: auto;
+    }
     .stem-paper-shell .midwrapper .stem-trouble li > a {
         grid-area: 2 / 1 / auto / -1;
         padding-block: .25rem;

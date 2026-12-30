@@ -215,47 +215,57 @@ function stemTroubleList($missed, $viewUrl)
     if (!$missed) {
         return '';
     }
-    // Group by the assignment's ID (names can repeat), starting with the weakest score.
+    // Keep the five lowest scores in sight even when one assignment also has less urgent work.
+    $shown = count($missed) > 6 ? 5 : count($missed);
+    $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2>'
+        . '<p>' . _('Open a question to see the full problem and the student’s work.') . '</p>'
+        . stemTroubleGroups(array_slice($missed, 0, $shown), $viewUrl, 'first');
+    if ($shown < count($missed)) {
+        $out .= '<details><summary>' . sprintf(_('%d more questions'), count($missed) - $shown) . '</summary>'
+            . stemTroubleGroups(array_slice($missed, $shown), $viewUrl, 'more') . '</details>';
+    }
+    return $out . '</section>';
+}
+
+/** Group by ID, as names can repeat. Each part of the list has its own headings. */
+function stemTroubleGroups($missed, $viewUrl, $part)
+{
     $byAssignment = [];
     foreach ($missed as $q) {
         $byAssignment[$q['aid']][] = $q;
     }
-    $shown = count($missed) > 6 ? 5 : count($missed);
-    $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2>'
-        . '<p>' . _('Open a question to see the full problem and the student’s work.') . '</p>';
-    $i = 0;
-    foreach ($byAssignment as $questions) {
+    $out = '';
+    foreach ($byAssignment as $aid => $questions) {
+        $heading = 'stem-trouble-' . $part . '-' . intval($aid);
+        $out .= '<h3 id="' . $heading . '">' . Sanitize::encodeStringForDisplay($questions[0]['assignment']) . '</h3>'
+            . '<ul aria-labelledby="' . $heading . '">';
         usort($questions, fn($a, $b) => $a['n'] <=> $b['n']);
-        foreach ($questions as $n => $q) {
-            if ($i === $shown) {
-                if ($n > 0) {
-                    $out .= '</ul>';
-                }
-                $out .= '<details><summary>' . sprintf(_('%d more questions'), count($missed) - $shown) . '</summary>';
-            }
-            if ($n === 0 || $i === $shown) {
-                // Repeat the heading when the fold splits an assignment.
-                $heading = 'stem-trouble-group-' . $i;
-                $out .= '<h3 id="' . $heading . '">' . Sanitize::encodeStringForDisplay($q['assignment']) . '</h3>'
-                    . '<ul aria-labelledby="' . $heading . '">';
-            }
-            $out .= '<li><span>' . sprintf(_('Question %d'), $q['n']) . '</span>'
+        foreach ($questions as $q) {
+            $number = sprintf(_('Question %d'), $q['n']);
+            $title = $q['name'] === $number ? _('View question') : $q['name'];
+            $out .= '<li><span>' . $number . '</span>'
                 . '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
-                . Sanitize::encodeStringForDisplay($q['name']) . '</a> <span>'
+                . Sanitize::encodeStringForDisplay($title) . '</a> <span>'
                 . (($q['answer'] ?? '') === '' ? _('View response') : sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>'))
                 . '</span></li>';
-            $i++;
         }
         $out .= '</ul>';
     }
-    return $out . ($i > $shown ? '</details>' : '') . '</section>';
+    return $out;
 }
 
-/** The meaning of score shading changes with what is shown in each table. */
+/** Only the paper theme draws score shading. Comments are available in every theme. */
 function stemScoreKey($words, $withFeedback = false)
 {
-    return '<p class="stem-gb-key"><span><span class="stem-low stem-low-key">' . _('Shaded') . '</span> ' . $words . '</span>'
-        . ($withFeedback ? ' <span>' . stemFeedbackSign('') . ' ' . _('you wrote feedback') . '</span>' : '') . '</p>';
+    global $stemPaperShell;
+    $labels = [];
+    if ($stemPaperShell) {
+        $labels[] = '<span><span class="stem-low stem-low-key">' . _('Shaded') . '</span> ' . $words . '</span>';
+    }
+    if ($withFeedback) {
+        $labels[] = '<span>' . stemFeedbackSign('') . ' ' . _('you wrote feedback') . '</span>';
+    }
+    return $labels ? '<p class="stem-gb-key">' . implode(' ', $labels) . '</p>' : '';
 }
 
 /** Everything in the class that waits to be graded, or one student's share, keyed as stemUngraded returns it */

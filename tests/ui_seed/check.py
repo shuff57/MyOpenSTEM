@@ -3868,6 +3868,7 @@ def check_high_contrast(browser):
             context, page = open_page(browser, size, "rrivera")
             go(page, "/course/listusers.php?cid=1")
             assert page.locator(".stem-paper-shell").count() == 0, "this is not the high-contrast page"
+            assert not page.locator(".stem-low-key").count(), "a shading key without any shading"
             assert not page.locator("#stem-roster-sort").is_visible() and not page.locator(".stem-roster-pick").is_visible(), size
             row = page.locator("#myTable tbody tr", has_text="Whitfield")
             assert row.inner_text().count("missing") == 1 and "Visited" not in row.inner_text(), row.inner_text()
@@ -6928,6 +6929,18 @@ def check_phone_results_have_both_buttons(browser):
         for name in ("Message", "Give more time"):
             ways = page.locator(".stem-help-do > *:visible", has_text=name)
             assert ways.count() == 2 and all(one.bounding_box()["height"] >= 44 for one in ways.all()), (width, name, ways.count())
+            for way in ways.all():
+                way.scroll_into_view_if_needed()
+                assert way.evaluate("""a => {
+                    const r = a.getBoundingClientRect();
+                    return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+                }"""), (width, name, "the row covers its action")
+        finished = page.locator(".stem-who-finished li").first
+        finished.scroll_into_view_if_needed()
+        assert finished.evaluate("""row => {
+            const r = row.getBoundingClientRect();
+            return document.elementFromPoint(r.right - 8, r.top + 8)?.closest('a') === row.querySelector('a');
+        }"""), "the score end of the row does not open the work"
         assert overflow(page) <= 0, width
     context.close()
 
