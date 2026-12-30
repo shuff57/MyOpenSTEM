@@ -793,6 +793,11 @@ class QuestionHtmlGenerator
          * location for it, this moves it there.
          */
 
+        // Clear only the engine's preview markup. A worksheet still needs
+        // delimiters on the field and any text around an explicit $previewloc.
+        if (!$this->questionParams->getShowInputPreviews()) {
+            $previewloc = is_array($previewloc) ? array_fill_keys(array_keys($previewloc), '') : '';
+        }
         $answerbox = $this->adjustPreviewLocation($answerbox, $toevalqtxt, $previewloc);
 
         // replace $showanswerloc[n] with [SABn] for later processing after eval

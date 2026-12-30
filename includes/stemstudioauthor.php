@@ -242,10 +242,11 @@ function stemStudioStandalone(PDO $db, array $question, int $seed, bool $fromDra
     return $a2;
 }
 
-function stemStudioRender(PDO $db, array $question, int $seed, bool $fromDraft = false, bool $includeAnswers = true): array {
+function stemStudioRender(PDO $db, array $question, int $seed, bool $fromDraft = false, bool $includeAnswers = true,
+    bool $omitInputPreviews = false): array {
     $a2 = stemStudioStandalone($db, $question, $seed, $fromDraft);
     $render = $a2->displayQuestion(0, ['printformat' => true, 'hideans' => true, 'includeans' => $includeAnswers,
-        'showallparts' => true, 'showhints' => 0]);
+        'showallparts' => true, 'showhints' => 0, 'omitinputpreviews' => $omitInputPreviews]);
     $render['weights'] = $a2->getQuestion()->getAnswerPartWeights();
     return $render;
 }

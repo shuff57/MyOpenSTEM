@@ -36,7 +36,7 @@ function stemWorksheetHidden(DOMElement $node): bool {
     $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
         $node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'hidden' ||
-        $node->hasAttribute('popover') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true' ||
+        $node->hasAttribute('popover') ||
         in_array($node->tagName, ['details', 'dialog'], true) && !$node->hasAttribute('open') ||
         preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
         preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
@@ -84,6 +84,12 @@ function stemWorksheetSafeFormatting(DOMElement $node): bool {
 
 function stemWorksheetUnavailable(): string {
     return '<span class="worksheet-unsupported">' . htmlspecialchars(_('Paper replacement needed')) . '</span>';
+}
+
+function stemWorksheetFlagMedia(DOMElement $node): void {
+    $warning = $node->ownerDocument->createElement('span', _('Paper replacement needed'));
+    $warning->setAttribute('class', 'worksheet-unsupported');
+    $node->parentNode->replaceChild($warning, $node);
 }
 
 // The engine can arrange the same choices in a row, inline or in multiple
@@ -180,6 +186,19 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
+    // aria-hidden excludes content from screen readers, but a graph or
+    // control may still be visible. Never reveal the subtree or silently
+    // omit a required visual. Truly hidden descendants were removed above.
+    foreach ($xp->query('//body//*[@aria-hidden]') as $node) {
+        if (strtolower(trim($node->getAttribute('aria-hidden'))) !== 'true') continue;
+        if ($xp->query('descendant-or-self::*[self::svg or self::img or self::embed or self::canvas or ' .
+            'self::math or self::iframe or self::object or self::applet or self::audio or self::video or ' .
+            'self::button or self::input or self::select or self::textarea]', $node)->length) {
+            stemWorksheetFlagMedia($node);
+        } else {
+            $node->parentNode->removeChild($node);
+        }
+    }
     foreach ($xp->query('//body//*[@style]') as $node) {
         if (!stemWorksheetSafeFormatting($node)) return stemWorksheetUnavailable();
     }
@@ -210,23 +229,6 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             if ($image) $embed->parentNode->replaceChild($doc->importNode($image, true), $embed);
         }
     }
-    // Multipart fields have one empty marker between the text input and
-    // Preview. Keep the input's blank and never skip other content or controls.
-    foreach ($xp->query('//button[starts-with(@id, "pbtn")]') as $button) {
-        if (!$native || $button->childElementCount || $button->getAttribute('class') !== 'btn' ||
-            $button->getAttribute('type') !== 'button' ||
-            trim($button->textContent) !== _('Preview') || !preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match)) continue;
-        $previous = 'preceding-sibling::node()[self::* or normalize-space()][1]';
-        $field = $xp->query($previous, $button)->item(0);
-        if ($field instanceof DOMElement && $field->tagName === 'span' &&
-            $field->getAttribute('class') === 'afterquestion' && $field->attributes->length === 1 && !$field->hasChildNodes()) {
-            $field = $xp->query($previous, $field)->item(0);
-        }
-        if ($field instanceof DOMElement && $field->tagName === 'input' &&
-            $field->getAttribute('id') === 'qn' . $match[1] && in_array($field->getAttribute('type'), ['', 'text'], true)) {
-            $button->parentNode->removeChild($button);
-        }
-    }
     foreach ($xp->query($drawing) as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
         if ($element->tagName !== 'div' || $element->getAttribute('class') !== 'drawcanvas' ||
@@ -251,9 +253,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     // Never substitute a blank grid for a movie, foreign embed or other media.
     // Keep a durable marker so reopening the sanitized project stays blocked.
     foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")] | //input[translate(@type,"FILE","file")="file"]') as $node) {
-        $warning = $doc->createElement('span', _('Paper replacement needed'));
-        $warning->setAttribute('class', 'worksheet-unsupported');
-        $node->parentNode->replaceChild($warning, $node);
+        stemWorksheetFlagMedia($node);
     }
     $bank = null;
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {

@@ -38,25 +38,39 @@ foreach (['print', 'docx', 'key', 'vershion'] as $format) {
         str_contains($form['key'], '77232')), 'Preserve responses and separate teacher keys in ' . $format);
 }
 
+// Only the engine knows which preview button and output belong to a
+// response field. An authored button can have the exact same label and ID.
 $input = '<input id="qn1000" type="text">';
 $gap = '<span class="afterquestion"></span>';
 $button = '<button class="btn" id="pbtn1000" type="button">' . _('Preview') . '</button>';
-foreach ([$input . $button, $input . $gap . $button] as $preview) {
-    checkPaper(stemStudioPlain(stemStudioWorksheetHtml($preview, origin: 'native')) === '__________',
-        'Only a blank remains from a native equation preview');
-    foreach (['directions', 'file', 'preview'] as $origin) {
+foreach ([$input . $button, $input . $gap . $button,
+    $input . $gap . str_replace('type="button"', 'type="button" onclick="showSpecimen()"', $button)] as $preview) {
+    foreach (['native', 'directions', 'file', 'preview'] as $origin) {
         checkPaper(str_contains(stemStudioWorksheetHtml($preview, origin: $origin), 'worksheet-unsupported'),
-            'A pasted preview button still needs replacement');
+            'A custom preview button still needs replacement');
     }
 }
-checkPaper(str_contains(stemStudioWorksheetHtml($input . $gap . str_replace('</button>', '<img></button>', $button),
-    origin: 'native'), 'worksheet-unsupported'), 'Do not discard a nested picture with a preview label');
-foreach ([str_replace('qn1000', 'qn1001', $input) . $gap, $input . $gap . $gap, $input . '<span></span>',
-    $input . 'Content' . $gap, $input . $gap . 'Content',
-    $input . '<span class="afterquestion">Content</span>', $input . '<span class="afterquestion"><br></span>',
-    '<input id="qn1000" type="checkbox">' . $gap] as $other) {
-    checkPaper(str_contains(stemStudioWorksheetHtml($other . $button, origin: 'native'), 'worksheet-unsupported'),
-        'Do not discard a button after a different field or intervening content');
+foreach (['point', 'vector', 'units'] as $kind) {
+    $control = $kind === 'units' ? '$answer = 5' :
+        '$answer = "1,2"' . "\n" . '$answerformat = "list"' . "\n" . '$displayformat = "' . $kind . '"';
+    $text = 'First $answerbox' . ($kind === 'units' ? ' cm $previewloc' : '') . ' end';
+    $expected = ['units' => '__________ cm', 'point' => '( __________ )', 'vector' => '< __________ >'][$kind];
+    foreach (['calculated', 'multipart'] as $type) {
+        if ($type === 'multipart') {
+            $control = '$anstypes = array("calculated","number")' . "\n" .
+                str_replace(['$answer ', '$answerformat ', '$displayformat '],
+                    ['$answer[0] ', '$answerformat[0] ', '$displayformat[0] '], $control) . "\n" . '$answer[1] = 9';
+            $text = str_replace(['$answerbox', '$previewloc'], ['$answerbox[0]', '$previewloc[0]'], $text) .
+                ' other $answerbox[1]';
+        }
+        $source = ['type' => $type, 'description' => 'Fixture', 'control' => $control, 'text' => $text];
+        $normal = stemStudioRender($DBH, $source, 7, true, false);
+        checkPaper(str_contains($normal['html'], 'id="pbtn'), 'Interactive preview remains available');
+        $formatted = stemWorksheetRenderItem($DBH, $source, 7, 0, true, 4);
+        checkPaper($formatted['issue'] === '' && $formatted['key'] !== '' &&
+            str_contains(stemStudioPlain($formatted['html']), 'First ' . $expected . ' end'),
+            'Keep delimiters or units exactly once in ' . $type . ' ' . $kind);
+    }
 }
 $wrapping = '<table><tr><td style="overflow-wrap:normal;word-break:normal;hyphens:none">COLUMN</td>' .
     '<td style="hyphens:none">TOTAL</td></tr></table>';
@@ -74,6 +88,22 @@ $graph = ['type' => 'calculated', 'description' => 'Fixture', 'control' => '$ans
 $graphItem = stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4);
 checkPaper($graphItem['issue'] === 'interactive' && $graphItem['key'] === '' &&
     !str_contains($graphItem['html'], 'PRIVATE_FIXTURE_MARKER'), 'Do not silently discard a required graph');
+
+foreach (['<svg><circle/></svg>', '<img src="/img/studio/box-plot.png">', '<button>Inspect</button>',
+    '<embed type="image/svg+xml" script="PRIVATE_FIXTURE_MARKER">'] as $media) {
+    $visual = '<p>Use the figure.</p><div aria-hidden="true">' . $media . 'PRIVATE_FIXTURE_MARKER</div>';
+    foreach (['native', 'directions', 'file'] as $origin) {
+        $held = stemStudioWorksheetHtml($visual, origin: $origin);
+        checkPaper(str_contains($held, 'worksheet-unsupported') && !str_contains($held, 'PRIVATE_FIXTURE_MARKER') &&
+            stemStudioWorksheetHtml($held, origin: 'file') === $held, 'Signal an omitted visual without exposing it');
+    }
+}
+foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>',
+    '<div hidden><svg aria-hidden="true"></svg></div>', '<div aria-hidden="true"><svg hidden></svg></div>'] as $invisible) {
+    $graph['text'] = $invisible . '<p>Calculate. $answerbox</p>';
+    checkPaper(stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4)['issue'] === '',
+        'A comment or invisible graphic needs no paper replacement');
+}
 
 $spec = ['type' => 'multipart', 'description' => 'Fixture',
     'control' => '$anstypes = array("number","number","number")' . "\n" . '$answer = array(77231,77232,77233)',

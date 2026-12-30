@@ -242,6 +242,9 @@ class AssessStandalone {
 
     if (!empty($options['printformat'])) {
         $questionParams->setPrintFormat(true);
+        if (!empty($options['omitinputpreviews'])) {
+            $questionParams->setShowInputPreviews(false);
+        }
     }
     if (!empty($options['showteachernotes'])) {
         $questionParams->setTeacherInGb(true);
