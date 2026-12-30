@@ -290,13 +290,21 @@ function fitIntroduction(main, section) {
         });
     for (const list of lists) list.classList.add('sheet-short-choices');
     if (lists.length && !overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
-    // Reopened questions can also have many paragraphs inside short
-    // tables. Try narrower gaps on this page only. Keep type, images,
-    // column widths, the name line and every response row at full size.
-    if (section.querySelectorAll('.sheet-prompt :is(tr, li, p)').length >= 8) {
+    // Keep response lines, handwritten entries and empty table cells at
+    // their regular spacing. Reopened tables also contain paragraphs.
+    const blocks = [...section.querySelectorAll('.sheet-prompt :is(tr, li, p)')];
+    if (blocks.length >= 8 && blocks.some(el => el.matches('tr, li'))) {
+        const data = blocks.filter(el => {
+            if (el.closest('.sheet-part, td, th') || (el.tagName === 'P' && el.closest('li')) ||
+                el.querySelector('img, table, ol, ul, .sheet-part, .afterquestion, [rowspan], input, textarea')) return false;
+            return [...(el.cells || [el])].every(cell =>
+                cell.textContent.trim() && !/_{3,}/.test(cell.textContent));
+        });
+        for (const el of data) el.classList.add('sheet-data-row');
         main.classList.add('sheet-intro-dense');
         if (!overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
         main.classList.remove('sheet-intro-dense');
+        for (const el of data) el.classList.remove('sheet-data-row');
     }
     for (const list of lists) list.classList.remove('sheet-short-choices');
     main.classList.remove('sheet-intro-fit');

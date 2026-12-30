@@ -1801,6 +1801,51 @@ def assert_intro_data_rows(page):
         assert printed.count(marker) == 1
 
 
+def assert_intro_answer_space(page):
+    # Compact data rows can share the page with handwritten responses.
+    # Compare the space between baselines as well as each cell's height.
+    data = worksheet({'html': 'FIRST_MARK', 'key': PRIVATE, 'lines': 1})
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    result = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const item = sheet.questions[0];
+        const parts = Array.from({length: 8}, (_, i) => '<strong>Part ' + (i + 1) + '</strong>' +
+            '<br>Find the value.<br>__________<br><span class="afterquestion"></span>').join('');
+        const table = '<table>' + '<tr><th>Item</th><td>Value</td></tr>'.repeat(8) +
+            '<tr><th>Write here</th><td></td></tr><tr><th>Enter</th><td><p>__________</p></td></tr></table>';
+        const cases = [
+            ['<div class="question">' + parts + '</div>', '.sheet-part', Array(8).fill(1)],
+            ['<p>__________</p>'.repeat(8), '.sheet-prompt p', []],
+            [table, 'tr:nth-last-child(-n+2) td', []],
+            [table + '<ol><li>__________</li><li>__________</li></ol>', 'li', []],
+        ];
+        const results = [];
+        for (const [body, selector, scores] of cases) {
+            item.parts = scores;
+            item.points = scores.length || 1;
+            const render = async extra => {
+                item.html = body + '<div style="height:' + extra + 'px">END_MARK</div>';
+                await renderPages(document, [sheet], location.origin);
+                const main = document.querySelector('main');
+                const q = document.querySelector('.sheet-question');
+                const boxes = [...q.querySelectorAll(selector)].map(el => el.getBoundingClientRect());
+                return {first:main.contains(q), compact: main.classList.contains('sheet-intro-dense'),
+                    gap:main.getBoundingClientRect().bottom - q.getBoundingClientRect().bottom,
+                    sizes:boxes.map(r => [r.height, r.top - boxes[0].top])};
+            };
+            const regular = await render(0);
+            results.push([regular, await render(regular.gap + 40)]);
+        }
+        return results;
+    }""", project(data)['print'])
+    for i, (regular, near) in enumerate(result):
+        assert regular['first'] and not regular['compact']
+        assert len(regular['sizes']) == (8 if i < 2 else 2)
+        if i >= 2:
+            assert near['first'] and near['compact']
+        assert near['sizes'] == regular['sizes'], (i, regular, near)
+
+
 def assert_word_flowing_body(page):
     prompt = '<p>START_MARK</p>' + ''.join(f'<p>Paragraph {i}</p>' for i in range(45))
     prompt += '<table><tr><td>FINAL_CELL</td></tr></table>'
@@ -1998,6 +2043,7 @@ def main():
         print('Passed student PDF, Word and teacher projection checks')
         assert_intro_spacing(page)
         assert_intro_data_rows(page)
+        assert_intro_answer_space(page)
         assert_word_flowing_body(page)
         assert_reopened_intro_choices(page)
         assert_pagination(page)
