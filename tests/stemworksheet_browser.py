@@ -1576,6 +1576,15 @@ def assert_teacher_word(page):
             assert not name.startswith('word/media/')
             assert all(value not in archive.read(name) for value in (
                 b'FIRST_A', b'SKIP_A', b'SKIP_B', b'STALE_CHOICE', b'PROMPT_ONLY', b'FORM_B', b'TargetMode="External"'))
+    # A page-tall non-splitting row can swallow the last line in Writer.
+    large = deepcopy(shown['key'])
+    large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
+    large['questions'][2]['key'] = 'W' * 9997 + 'END'
+    with word_archive(page, large, teacher=True) as archive:
+        rows = ElementTree.fromstring(archive.read('word/document.xml')).findall('.//{*}tr')
+        assert rows[1].find('.//{*}cantSplit') is None and 'P38' in ''.join(rows[1].itertext())
+        assert rows[2].find('.//{*}cantSplit') is not None
+        assert rows[3].find('.//{*}cantSplit') is None and 'END' in ''.join(rows[3].itertext())
     with word_archive(page, shown['docx']) as archive:
         assert b'FORM_B' in archive.read('word/document.xml')
         for name in archive.namelist():
@@ -1586,10 +1595,13 @@ def assert_teacher_word(page):
         const value = key => keyDetails({key, parts: []}).text;
         if (value('Part 1.\n   ') !== 'Teacher review' || value('Part 1.\tYES') !== 'YES' ||
             value('Part 1.\n    code') !== '    code' || value('Part 1.14') !== 'Part 1.14') return false;
-        data.questions[2].key = '\\(\\notARealMathCommand{2}\\)';
-        try { await teacherWord(data, location.origin); }
-        catch (error) { return /teacher key equation in question 3/.test(error.message); }
-        return false;
+        for (const tex of ['\\notARealMathCommand{2}', 'x\\tag{1}', '\\color{red}{x}',
+            '\\begin{array}{c|c}a & b\\end{array}', 'a \\hline b']) {
+            data.questions[2].key = '\\(' + tex + '\\)';
+            try { await teacherWord(data, location.origin); return false; }
+            catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }
+        }
+        return true;
     }""", shown['key'])
     # Missing prompt media cannot affect an answers-only DOCX. Leave the
     # preview hidden so any attempted image fetch comes from this download.

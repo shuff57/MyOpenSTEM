@@ -216,39 +216,54 @@ export async function teacherWord(sheet, root) {
     const bold = text => ({t: 'Strong', c: [{t: 'Str', c: text}]});
     const line = {t: 'LineBreak'};
     // A repeating table header keeps the private label on continued pages.
-    // Keep each answer together when it fits on a page.
+    // Writer can drop the last lines of a page-tall unsplittable row.
+    // Limit that layout to short entries and let longer answers flow.
     ast.blocks.push(raw('<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' +
         '<w:tblBorders><w:insideH w:val="single" w:sz="4" w:color="B8C6CF"/></w:tblBorders>' +
         '<w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/></w:tblCellMar>' +
         '</w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid>'));
-    function row(inlines, header = false) {
+    function row(inlines, header = false, together = true) {
         const repeat = header ? '<w:tblHeader/>' : '';
-        ast.blocks.push(raw('<w:tr><w:trPr><w:cantSplit/>' + repeat + '</w:trPr>' +
+        const keep = together ? '<w:cantSplit/>' : '';
+        ast.blocks.push(raw('<w:tr><w:trPr>' + keep + repeat + '</w:trPr>' +
             '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>'),
             {t: 'Para', c: inlines}, raw('</w:tc></w:tr>'));
     }
     const title = ['TEACHER KEY', sheet.label && 'Version ' + sheet.label, points(pointsTotal(sheet)) + ' total'];
     row([bold(title.filter(Boolean).join('  ·  ')), line, bold(sheet.title)], true);
+    // These commands can lose labels, table rules or colour in Word
+    // without the converter reporting an error.
+    const unsupported = /\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)\b|\\begin\s*\{array\}\s*\{[^}]*\|/;
+    function equationError(number) {
+        const location = number ? ' in question ' + number : '';
+        return new Error('Word could not convert a teacher key equation' + location +
+            '. Check the notation or print the key instead.');
+    }
+    const shortLimit = 640;
     const formulaLocations = new Map();
     for (const [i, item] of sheet.questions.entries()) {
         const {text, scoring} = keyDetails(item);
         const content = [bold('Question ' + (i + 1) + '  ·  ' + points(item.points))];
         if (item.heading) content.push({t: 'Str', c: '   '}, ...keyInlines(item.heading));
-        if (scoring) content.push(line, {t: 'Str', c: scoring});
+        if (scoring) {
+            // A long score breakdown can span pages. Start it on the
+            // question line so the label doesn't end a page by itself.
+            content.push(!item.heading && scoring.length > shortLimit ? {t: 'Str', c: '   '} : line, {t: 'Str', c: scoring});
+        }
         content.push(line, ...keyInlines(text));
         for (const run of content) {
-            if (run.t === 'Math' && !formulaLocations.has(run.c[1])) formulaLocations.set(run.c[1], i + 1);
+            if (run.t !== 'Math') continue;
+            const tex = run.c[1];
+            if (unsupported.test(tex)) throw equationError(i + 1);
+            if (!formulaLocations.has(tex)) formulaLocations.set(tex, i + 1);
         }
-        row(content);
+        const entry = [item.heading, scoring, text].join('\n');
+        const brief = entry.length <= shortLimit && (entry.match(/[\n\t]|\\\\|\\\[/g) || []).length <= 12;
+        row(content, false, brief);
     }
     ast.blocks.push(raw('</w:tbl>'));
     const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx'});
     const failed = result.log.find(entry => entry.type === 'CouldNotConvertTeXMath');
-    if (failed) {
-        const number = formulaLocations.get(failed.contents);
-        const location = number ? ' in question ' + number : '';
-        throw new Error('Word could not convert a teacher key equation' + location +
-            '. Check the notation or print the key instead.');
-    }
+    if (failed) throw equationError(formulaLocations.get(failed.contents));
     return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
