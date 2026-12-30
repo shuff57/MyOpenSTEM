@@ -513,6 +513,9 @@ def check_teacher_screens_lead(browser):
         assert page.locator(".stem-who-sum p").inner_text() == "6 of 8 finished"
         assert page.locator(".stem-who-none .stem-who-how").inner_text() == "Missing"
         assert "below 60%" in page.locator(".stem-who .stem-gb-key").inner_text()
+        key = page.locator(".stem-who .stem-gb-key").bounding_box()
+        options = page.locator(".stem-scores > summary").bounding_box()
+        assert options["y"] - key["y"] - key["height"] >= 12, "the key runs into grading options"
         form = page.locator(".stem-who-sum form")
         assert form.get_by_role("button", name="Message 2 who haven’t finished").is_visible()
         wanted = [parse_qs(urlsplit(a.get_attribute("href")).query)["uid"][0]
@@ -555,6 +558,12 @@ def check_teacher_screens_lead(browser):
         assert trouble.locator("h3").count() == 2, "each question group should name its assignment"
         assert trouble.locator("li").first.locator("span").first.inner_text().startswith("Question ")
         assert page.locator(".stem-gb-key").is_visible()
+        first = trouble.locator("li").first
+        first.scroll_into_view_if_needed()
+        assert first.evaluate("""row => {
+            const r = row.getBoundingClientRect(), hit = document.elementFromPoint(r.right - 8, r.top + 8);
+            return r.height >= 44 && hit?.closest('a') === row.querySelector('a');
+        }"""), "the response end of a row does not open the problem"
         trouble.locator("summary").click()
         assert trouble.locator("li:visible").count() == 8 and overflow(page) <= 0
         trouble.get_by_role("link", name="Match slope and y-intercept to an equation").click()

@@ -382,7 +382,7 @@ function stemWaitingUrl($cid, $item)
 }
 
 /**
- * "Start grading (4)": the filled button that opens the first answer waiting, wherever a teacher may start.
+ * "Start grading (4 waiting)" opens the first answer waiting, wherever a teacher may start.
  * @param array  $list  stemWaitingList, or the part of it this button is for
  * @param string $root  path from the page to the site root
  * @param string $where words for a screen reader that say which work, when it is not the whole class's
