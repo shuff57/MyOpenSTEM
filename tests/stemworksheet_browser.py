@@ -1011,13 +1011,23 @@ def assert_point_plot(page):
         const under = svg.replace('<text x="52"', '<circle cx="36" cy="32" r="4" fill="#135"/><text x="52"');
         const left = svg.replace('x="44"', 'x="16"');
         const right = svg.replace('x="52" y="17"', 'x="304" y="17"').replace('Reading (°C)', 'I HIDDEN');
-        for (const bad of [dark, under, right, left.replace('>50<', '>150<'), left.replace('>50<', '>-10<'),
+        const away = svg.replace('cx="52"', 'cx="100"');
+        const hidden = away.replace('fill="#135"', 'fill="white"');
+        const coveredPoint = svg.replace('r="4"', 'r="3"').replace('</svg>',
+            '<circle cx="52" cy="32" r="4" fill="white"/></svg>');
+        const panel = away.replace('<text x="52"', '<rect x="47" y="22" width="250" height="138" fill="#135"/><text x="52"');
+        const partialPoint = away.replace('</svg>', '<path d="M100 25V39" stroke="#fff" stroke-width="4"/></svg>');
+        const hollow = svg.replace('fill="#135"', 'fill="white" stroke="#135" stroke-width="2"');
+        if (await paintWorksheetDrawings(worksheet, [{...first, pointPlot:hollow}]) === worksheet)
+            throw new Error('Expected an outlined hollow point to print');
+        for (const bad of [hidden, coveredPoint, panel, partialPoint, away.replace('fill="#135"', 'fill="#fefefe"'),
+                away.replace('r="4"', 'r="0.5"'), dark, under, right, left.replace('>50<', '>150<'), left.replace('>50<', '>-10<'),
                 covered, covered.replace('fill="#135"', 'fill="white"'),
                 covered.replace('fill="#135"', 'fill="black"'), svg.replace('y="17"', 'y="35"'),
                 svg.replace('x="44"', 'x="0"'), svg.replace('>50<', '> <'), 'not a plot']) {
             if (bad === svg) throw new Error('Missing negative case');
             if (await paintWorksheetDrawings(worksheet, [{...first, pointPlot:bad}]) !== worksheet)
-                throw new Error('Hold covered, invisible or invalid plot labels');
+                throw new Error('Hold covered, invisible or invalid plot labels and points');
         }
         const partial = await paintWorksheetDrawings(worksheet, [{...first, pointPlot:covered}, drawings[1]]);
         if (!partial.questions[0].issue || partial.questions[0].versions[0].issue)

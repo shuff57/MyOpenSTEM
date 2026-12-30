@@ -82,14 +82,15 @@ export async function mediaId(figure) {
 // A point can cover the ink, or have the same color as text painted over
 // it. Check the approved drawing's geometry and each label separately at
 // the PNG scale. Do not change the SVG used for the final composite.
-async function clearPlotLabels(source) {
+async function clearPointPlot(source) {
     const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
     const width = Number(svg.getAttribute('width')), height = Number(svg.getAttribute('height'));
     const shapes = [...svg.querySelectorAll('*')].filter(el => el.localName !== 'g');
     const labels = shapes.filter(el => el.localName === 'text');
+    const points = shapes.filter(el => el.localName === 'circle');
     if (svg.localName !== 'svg' || !Number.isInteger(width) || !Number.isInteger(height) ||
         width < 32 || height < 32 || width > 1024 || height > 1024 || width * height > 160000 ||
-        !labels.length || labels.length > 12 || !svg.querySelector('circle')) return false;
+        !labels.length || labels.length > 12 || !points.length || points.length > 12) return false;
 
     // A first white background is the paper itself. Keep its border and
     // every other mark, including white circles and earlier paint.
@@ -99,9 +100,9 @@ async function clearPlotLabels(source) {
     }
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
-    async function layer(label, x, y, w, h) {
+    async function layer(only, x, y, w, h, skip = null) {
         for (const el of shapes) {
-            const show = label ? el === label : el.localName !== 'text';
+            const show = only ? el === only : el !== skip && el.localName !== 'text';
             if (show) el.removeAttribute('display');
             else el.setAttribute('display', 'none');
         }
@@ -128,6 +129,38 @@ async function clearPlotLabels(source) {
     for (let p = 0; p < occupied.length; p++) occupied[p] = paint[p * 4 + 3];
     if (!occupied.some(Boolean)) return false;
     const stride = 2 * width;
+    // Axes alone can satisfy the whole-image ink test. Each marker must
+    // leave a distinct, dark mark on paper in all four quadrants. Compare
+    // the composite with and without it so matching paint, erased points
+    // and white gaps in an axis cannot stand in for a visible point.
+    function paper(data, i, channel) {
+        return 255 - (255 - data[i + channel]) * data[i + 3] / 255;
+    }
+    for (const point of points) {
+        const single = await layer(point, 0, 0, width, height);
+        const other = await layer(null, 0, 0, width, height, point);
+        const cx = 2 * Number(point.getAttribute('cx')), cy = 2 * Number(point.getAttribute('cy'));
+        const ink = [0, 0, 0, 0], visible = [0, 0, 0, 0];
+        for (let p = 0; p < occupied.length; p++) {
+            const i = p * 4;
+            if (!single[i + 3]) continue;
+            const col = p % stride, row = Math.floor(p / stride);
+            if (!col || !row || col === stride - 1 || row === 2 * height - 1) return false;
+            // Ignore light interiors and anti-aliased edges. This also
+            // allows a hollow point with a contrasting dark outline.
+            if (paper(single, i, 0) + 2 * paper(single, i, 1) + paper(single, i, 2) > 4 * 170) continue;
+            const q = (col + 0.5 < cx ? 0 : 1) + (row + 0.5 < cy ? 0 : 2);
+            ink[q]++;
+            let difference = 0, covered = 0;
+            for (let c = 0; c < 3; c++) {
+                const value = paper(paint, i, c);
+                difference = Math.max(difference, Math.abs(value - paper(other, i, c)));
+                covered = Math.max(covered, Math.abs(value - paper(single, i, c)));
+            }
+            if (difference >= 64 && covered <= 24) visible[q]++;
+        }
+        if (visible.some((n, q) => n < 5 || n < ink[q] / 2)) return false;
+    }
     for (const label of labels) {
         // The server limits plain labels to 24 characters at up to 24px.
         // Render the whole run on either side of its anchor so a cut between
@@ -174,7 +207,7 @@ export async function paintWorksheetDrawings(worksheet, drawings) {
         if (!id) {
             let png;
             try {
-                if (pointPlot !== undefined && !await clearPlotLabels(pointPlot)) continue;
+                if (pointPlot !== undefined && !await clearPointPlot(pointPlot)) continue;
                 png = await picture(new Blob([pointPlot ?? svg], {type: 'image/svg+xml'}), {requireMarks: true});
                 id = await mediaId(png);
             } catch {
