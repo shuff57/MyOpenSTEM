@@ -3521,6 +3521,8 @@ def check_save_and_hide(browser):
         work = "SELECT userid,status,score,HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
         before = database(ask=work)
         assert before
+        settings = "SELECT scoresingb,extrefs,keepscore,startdate,enddate FROM imas_assessments WHERE id=3"
+        rules = database(ask=settings)
         for size in ("phone", "laptop"):
             database("UPDATE imas_assessments SET avail=1 WHERE id=3")
             context, page = open_page(browser, size, "rrivera")
@@ -3538,7 +3540,22 @@ def check_save_and_hide(browser):
                 controls.get_by_role("button", name="Save and hide", exact=True).click()
             assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[0]]
             assert database(ask=work) == before, "hiding the assignment changed a record"
+            assert database(ask=settings) == rules, "hiding the assignment changed settings"
+            audit = database(ask="SELECT metadata FROM imas_teacher_audit_log WHERE courseid=1 AND itemid=3 "
+                                 "AND action='Assessment Settings Change' ORDER BY id DESC LIMIT 1")
+            assert json.loads(audit[0][0])["avail"] == {"old": 1, "new": 0}
             context.close()
+
+        # An edit made alongside hiding still uses the full settings save.
+        database("UPDATE imas_assessments SET avail=1 WHERE id=3")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addassessment2.php?cid=1&id=3")
+        page.locator("#name").fill("Slope quiz for next week")
+        page.get_by_label("Only me").check()
+        with page.expect_navigation():
+            page.get_by_role("button", name="Save and hide", exact=True).click()
+        assert database(ask="SELECT avail,name FROM imas_assessments WHERE id=3") == [[0, "Slope quiz for next week"]]
+        context.close()
     finally:
         restore()
 

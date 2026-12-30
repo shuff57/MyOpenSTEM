@@ -144,7 +144,45 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       }
   } elseif (!empty($_POST['name'])) { //if the form has been submitted
 
+		$returnAfterEdit = function ($assessmentId) use ($from, $cid) {
+			$rqp = Sanitize::randomQueryStringParam();
+			if ($from=='gb') {
+				header(sprintf('Location: %s/course/gradebook.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
+			} else if ($from=='mcd') {
+				header(sprintf('Location: %s/course/masschgdates.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
+			} else if ($from=='lti') {
+                if (!empty($_SESSION['ltiver']) && $_SESSION['ltiver'] == '1.3') {
+				    header(sprintf('Location: %s/assess2/?cid=%s&aid=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId));
+                } else {
+				    header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
+                }
+			} else if ($from=='addq2') {
+				header(sprintf('Location: %s/course/addquestions2.php?cid=%s&aid=%d&r=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId, $rqp));
+			} else {
+				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
+				header(sprintf('Location: %s/course/course.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid.$btf, $rqp));
+			}
+			exit;
+		};
+
 		$DBH->beginTransaction();
+		// Hiding alone must not reapply form defaults or recalculate unfinished attempts.
+		if (isset($_GET['id']) && ($_POST['hideonly'] ?? '') === '1' && ($_POST['avail'] ?? '') === '0') {
+			$stm = $DBH->prepare("SELECT avail FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE");
+			$stm->execute([$assessmentId, $cid]);
+			$old = $stm->fetchColumn();
+			if ($old > 0) {
+				$stm = $DBH->prepare("UPDATE imas_assessments SET avail=0 WHERE id=? AND courseid=?");
+				$stm->execute([$assessmentId, $cid]);
+				if ($taken) {
+					TeacherAuditLog::addTracking($cid, "Assessment Settings Change", $assessmentId,
+						['avail' => ['old' => $old, 'new' => 0]]);
+				}
+			}
+			$DBH->commit();
+			$returnAfterEdit($assessmentId);
+		}
+
 		$toset = array();
 		// Name and dates
 		$toset['name'] = Sanitize::stripHtmlTags($_POST['name']);
@@ -634,24 +672,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             }
             
 			$DBH->commit();
-			$rqp = Sanitize::randomQueryStringParam();
-			if ($from=='gb') {
-				header(sprintf('Location: %s/course/gradebook.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
-			} else if ($from=='mcd') {
-				header(sprintf('Location: %s/course/masschgdates.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
-			} else if ($from=='lti') {
-                if (!empty($_SESSION['ltiver']) && $_SESSION['ltiver'] == '1.3') {
-				    header(sprintf('Location: %s/assess2/?cid=%s&aid=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId));
-                } else {
-				    header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
-                }
-			} else if ($from=='addq2') {
-				header(sprintf('Location: %s/course/addquestions2.php?cid=%s&aid=%d&r=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId, $rqp));
-			} else {
-				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-				header(sprintf('Location: %s/course/course.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid.$btf, $rqp));
-			}
-			exit;
+			$returnAfterEdit($assessmentId);
 		} else { //add new
 			if ($dates_by_lti>0) {
 				$toset['date_by_lti'] = 1;
@@ -1099,7 +1120,16 @@ document.addEventListener("DOMContentLoaded", function () {
 		tinymce.get().forEach(watch);
 		tinymce.on("AddEditor", function (e) { watch(e.editor); });
 	}
+	// Compare the actual payload, including the editors, for both a form submit and the leave dialog.
+	function markHideOnly(data) {
+		if (typed || opened === null || data.get("avail") !== "0" || !form.querySelector("#stem-hiding")) { return; }
+		var prior = new URLSearchParams(opened);
+		if (prior.get("avail") !== "1") { return; }
+		prior.set("avail", "0");
+		if (prior.toString() === new URLSearchParams(data).toString()) { data.set("hideonly", "1"); }
+	}
 	form.addEventListener("submit", function () { leaving = true; });
+	form.addEventListener("formdata", function (e) { if (leaving) { markHideOnly(e.formData); } });
 	window.addEventListener("pageshow", function () { leaving = false; });
 	var page = {
 		dirty: dirty,
@@ -1114,11 +1144,12 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (showinvalid({ preventDefault: function () {} }) === false || !form.checkValidity()) { return; }
 			next = to;
 			if (sent !== null) { again = true; return; }
-			var wrote = typed;
-			sent = held();
+			var wrote = typed, data = new FormData(form);
+			sent = new URLSearchParams(data).toString();
+			markHideOnly(data);
 			typed = false;
 			look();
-			fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).then(function (answer) {
+			fetch(form.action, { method: "POST", body: data, credentials: "same-origin" }).then(function (answer) {
 				if (!answer.ok || !answer.redirected) { return answer.text().then(function (page) { throw page; }); } // a save sends the browser on to another page
 				opened = sent;
 				sent = null;
