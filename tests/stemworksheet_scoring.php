@@ -183,6 +183,13 @@ checkPaper(stemWorksheetAnswer(['x<y ' . $answerSvg], '') === 'Part 1. x<y' &&
     stemWorksheetAnswer(['<p><b>Answer</b><svg/> 4</p>'], '') === 'Part 1. Answer 4' &&
     stemWorksheetAnswer(['<svg><text>HIDDEN</text>'], '') === 'Part 1. ' . _('Teacher review'),
     'Comparisons must not swallow a drawing boundary or pull hidden labels into the key');
+$nestedKey = '<svg viewBox="0 0 100 100"><svg><text>HIDDEN</text></svg><svg/></svg>';
+checkPaper(stemWorksheetAnswer(['Before ' . $nestedKey . 'after'], '') === 'Part 1. Before after' &&
+    stemWorksheetAnswer(['x<y and z>1 ' . $answerSvg], '') === 'Part 1. x<y and z>1' &&
+    stemWorksheetAnswer(['x<y and z>1' . $answerSvg . '<script defer>HIDDEN</script><br><b>Line two</b>'], '') ===
+        "Part 1. x<y and z>1\nLine two" &&
+    stemWorksheetAnswer(['<p>4</p><svg><text>HIDDEN</text></svg></svg>'], '') === 'Part 1. ' . _('Teacher review'),
+    'Nested SVGs and pairs of comparison signs keep the written answer separate');
 // Exercise the assignment path, including the separate response and two
 // forms, without a site or a student's data.
 require_once 'assess2/AssessInfo.php';

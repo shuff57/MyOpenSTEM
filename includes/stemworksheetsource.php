@@ -97,15 +97,29 @@ function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $
 // a tag and turn the drawing's labels into an apparent answer.
 function stemWorksheetWrittenKey(string $text): string {
     if (!preg_match('~<svg\b~i', $text)) return $text;
-    $valid = true;
-    $text = preg_replace_callback('~<svg\b(?:[^<>]*?/>|[^<>]*>.*?</svg\s*>)~is', static function ($match) use (&$valid) {
-        // Treat malformed or ambiguous fragments as a manual check.
-        if (!(new DOMDocument())->loadXML($match[0], LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) $valid = false;
-        return '';
-    }, $text);
-    if (!$valid || $text === null || preg_match('~</?svg\b~i', $text)) return '';
-    // Preserve literal comparisons when stripping the remaining HTML tags.
-    return preg_replace('~<(?![^<>]*>)~', '&lt;', $text) ?? '';
+    // Match the outer boundaries, including nested viewports. Validate the
+    // isolated XML so an incomplete drawing never contributes key text.
+    preg_match_all('~</?svg\b[^<>]*>~i', $text, $tags, PREG_OFFSET_CAPTURE);
+    $depth = $end = 0;
+    $written = '';
+    foreach ($tags[0] as [$tag, $at]) {
+        if (!$depth) {
+            $written .= substr($text, $end, $at - $end);
+            $start = $at;
+        }
+        if ($tag[1] === '/') $depth--;
+        elseif (!str_ends_with($tag, '/>')) $depth++;
+        if ($depth < 0) return '';
+        if ($depth) continue;
+        $end = $at + strlen($tag);
+        $svg = substr($text, $start, $end - $start);
+        if (!(new DOMDocument())->loadXML($svg, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) return '';
+    }
+    $written .= substr($text, $end);
+    if ($depth || preg_match('~</?svg\b~i', $written)) return '';
+    // Treat a literal comparison as text. In "x<y and z>1" the words
+    // following the y are neither an end delimiter nor assigned attributes.
+    return preg_replace('~<(?![!?/]|[a-z][\w:.-]*(?:\s*/?>|\s+[\w:.-]+\s*=))~i', '&lt;', $written) ?? '';
 }
 
 function stemWorksheetAnswer(array $answers, string $control, string $prompt = '', string $otherCode = '',
@@ -134,12 +148,12 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         $sets = null;
         $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom, $params, $sets) : null;
         if ($sets) $choiceSets[$i] = $sets;
+        $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $text);
         $text = stemWorksheetWrittenKey($text);
         if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
             $parts[] = $prefix . ($choiceKey ?? _('Teacher review'));
             continue;
         }
-        $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $text);
         $text = preg_replace('~<br\s*/?>|</(?:p|li|tr)>~i', "\n", $text);
         $text = trim(html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8'));
         $parts[] = $prefix . ($text !== '' ? $text : _('Teacher review'));
