@@ -19,6 +19,7 @@ export const store = reactive({
   usedFeedback: false,
   scoreDirty: false,
   openingVersion: false,
+  orderUnknown: false,
   unsure: false, // a save got no answer, so what it held may be on the server
   undone: 0, // counts up when every change is taken back, for the boxes to show what is saved
   errorMsg: null,
@@ -564,12 +565,16 @@ export const actions = {
       });
   },
   setVerAsLast () {
-    if (store.inTransit) {
-      window.setTimeout(() => this.setVerAsLast(), 20);
+    // Saves address attempts by position. Don't queue a move behind a save or
+    // let the teacher edit an attempt while its position is changing.
+    if (store.inTransit || store.orderUnknown || store.unsure) {
       return;
     }
+    store.inTransit = true;
+    store.openingVersion = true;
     window.$.ajax({
       url: store.APIbase + 'gbsetlast.php' + store.queryString,
+      timeout: 30000,
       type: 'POST',
       dataType: 'json',
       data: { aver: store.curAver },
@@ -579,8 +584,12 @@ export const actions = {
       crossDomain: true
     })
       .done(response => {
-        if (response.hasOwnProperty('error')) {
+        if (response?.error) {
           this.handleError(response.error);
+          return;
+        }
+        if (!response || !response.hasOwnProperty('scored_version') || !response.hasOwnProperty('gbscore')) {
+          store.orderUnknown = true;
           return;
         }
         // move attempt in local store
@@ -591,11 +600,15 @@ export const actions = {
         // update score details
         store.assessInfo.gbscore = response.gbscore;
         store.assessInfo.scored_version = response.scored_version;
+        nextTick(() => document.getElementById('assess_select')?.focus());
       })
-      .fail(response => {
-        this.handleError('send_fail');
+      .fail(() => {
+        // The server may have moved it. Don't edit or repeat a move by the
+        // old position until a fresh read establishes which attempt is which.
+        store.orderUnknown = true;
       })
       .always(response => {
+        store.openingVersion = false;
         store.inTransit = false;
       });
   },

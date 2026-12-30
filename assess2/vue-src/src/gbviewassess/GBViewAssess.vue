@@ -3,6 +3,10 @@
     <div v-if="!assessInfoLoaded">
       {{ $t('loading') }}
     </div>
+    <div v-else-if="orderUnknown" role="alert">
+      <p>{{ $t('gradebook-order_unknown') }}</p>
+      <a ref="refreshAttempts" class="abutton primary" :href="attemptsUrl">{{ $t('gradebook-refresh_attempts') }}</a>
+    </div>
     <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" :inert="openingVersion || null" @keydown.enter.capture="saveFromFeedback">
       <template v-if="!ownWork">
         <div class="pagetitle stem-title-row gb-head">
@@ -309,13 +313,17 @@
             >
               {{ $t('gradebook-clear_attempt') }}
             </button>
-            <button
-              v-if = "!isByQuestion && canEdit && aData.keepscore === 'last' && curAver < aData.assess_versions.length - 1"
-              type="button"
-              @click="setVerAsLast"
-            >
-              {{ $t('gradebook-set_as_last') }}
-            </button>
+            <template v-if="!isByQuestion && canEdit && aData.keepscore === 'last' && curAver < aData.assess_versions.length - 1">
+              <button
+                type="button"
+                :disabled="mustSaveBeforeMove || !canSubmit || isSaving"
+                :aria-describedby="mustSaveBeforeMove ? 'gb-before-move' : null"
+                @click="setVerAsLast"
+              >
+                {{ $t('gradebook-set_as_last') }}
+              </button>
+              <span v-if="mustSaveBeforeMove" id="gb-before-move">{{ $t('gradebook-save_before_move') }}</span>
+            </template>
           </div>
           <div v-if="canEdit && hasUnscoredAutosaves">
             {{ $t('gradebook-has_autosaves') }}
@@ -865,6 +873,19 @@ export default {
     },
     openingVersion () {
       return store.openingVersion;
+    },
+    mustSaveBeforeMove () {
+      return this.dirty || this.isFailed || store.unsure;
+    },
+    orderUnknown () {
+      return store.orderUnknown;
+    },
+    attemptsUrl () {
+      // A link to the old position could now select a different attempt.
+      const url = new URL(window.location.href);
+      url.searchParams.delete('av');
+      url.searchParams.delete('qv');
+      return url.href;
     },
     canSave () {
       return this.canSubmit && Object.keys(store.badScores).length === 0;
@@ -1426,7 +1447,8 @@ export default {
           ok: this.badScore ? 'gradebook-leave_fix' : 'gradebook-save_stay',
           action: () => {
             if (this.badScore) {
-              this.$nextTick(() => document.querySelector('.gbmainview input[aria-invalid="true"]')?.focus());
+              // Let the dialog restore its opener first.
+              window.requestAnimationFrame(() => document.querySelector('.gbmainview input[aria-invalid="true"]')?.focus());
             } else {
               this.submitChanges(false);
             }
@@ -1665,7 +1687,11 @@ export default {
     setVerAsLast () {
       store.confirmObj = {
         body: 'gradebook-setaslast_warn',
-        action: () => actions.setVerAsLast()
+        action: () => {
+          if (!this.mustSaveBeforeMove && this.canSubmit && !this.isSaving) {
+            actions.setVerAsLast();
+          }
+        }
       };
     },
     setManualRelease () {
@@ -1852,6 +1878,22 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    orderUnknown (unknown) {
+      if (unknown) {
+        this.$nextTick(() => this.$refs.refreshAttempts?.focus());
+      }
+    },
+    openingVersion (loading) {
+      // An automatic question load on the next student's page can temporarily
+      // make the first empty score inert. Keep the keyboard there after it loads.
+      if (!loading && this.saysGraded && !this.hasError && window.matchMedia('(hover: hover)').matches) {
+        this.$nextTick(() => {
+          if (document.activeElement === document.body) {
+            this.focusBlank(false);
+          }
+        });
+      }
+    },
     // another version of a question, or a score taken away again, can be the first thing here that waits
     waitsHere (waits) {
       this.grading = this.grading || waits;
@@ -2212,6 +2254,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 #app .gb-questions .question li:has(> :is(.gb-picked, .gb-keymark)) > label {
   flex: 0 1 auto;
+}
+#gb-before-move {
+  display: block;
+  margin-block: .375rem;
+  color: var(--stem-quiet, #3d3d3a);
 }
 .gb-loading-version {
   position: fixed;

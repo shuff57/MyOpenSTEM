@@ -2631,6 +2631,121 @@ def check_feedback_on_other_versions(browser):
             warning.get_by_role("button", name="Save and stay here").click()
             page.locator(".gb-saved", has_text=SAVED).wait_for()
             assert showing() == initial and record(aid, uid) == accepted, "retry repeated an accepted change"
+            field.fill("Check again.")
+            page.route("**/gbsave.php*", lambda route: route.abort(), times=1)
+            field.press("Control+Enter")
+            page.locator(".gb-save-failed").wait_for()
+            box.fill("x")
+            change(1 - initial).get_by_role("button", name="Stay and fix it").click()
+            page.wait_for_function("() => document.activeElement.id === 'scorebox0'")
+            assert box.input_value() == "x" and comment() == "Check again."
+            assert showing() == initial and record(aid, uid) == accepted
+            context.close()
+    finally:
+        restore()
+
+
+def check_grading_after_loading_versions(browser):
+    """The first blank keeps keyboard focus when a later question also needs its latest version."""
+    try:
+        work = record(1, 6)[2]
+        versions = work["assess_versions"][0]["questions"][2]["question_versions"]
+        versions.append(versions[0])
+        database("UPDATE imas_assessments SET defattempts=2 WHERE id=1",
+                 "UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=1 AND userid=6" %
+                 zlib.compress(json.dumps(work).encode()).hex())
+
+        def waits(route):
+            response = route.fetch()
+            data = response.json()
+            questions = data["assess_versions"][0]["questions"]
+            # Use the first copy for the previous best. The newer answer needs a teacher.
+            questions[2].sort(key=lambda version: version.get("html") is None)
+            questions[2][0]["scored"] = True
+            questions[2][1].pop("scored", None)
+            for version in (questions[1][0], questions[2][1]):
+                for part in version["parts"]:
+                    part["req_manual"] = True
+            route.fulfill(response=response, json=data)
+
+        context, page = open_page(browser, "laptop", "rrivera")
+        held = []
+        page.route("**/gbloadassess.php*", waits)
+        page.route("**/gbloadquestionver.php*", lambda route: held.append(route))
+        page.goto(BASE + "/assess2/gbviewassess.php?cid=1&aid=1&uid=6&from=waiting&of=4&was=2-7-0-0")
+        wait_until(page, lambda: len(held) == 1, "did not request the newer version")
+        page.locator(".gb-loading-version").wait_for()
+        held[0].continue_()
+        page.locator(".gb-loading-version").wait_for(state="hidden")
+        page.wait_for_function("() => document.activeElement.id === 'scorebox1'")
+        assert "Version 2" in plain(page.locator("#qselect2"))
+        context.close()
+    finally:
+        restore()
+
+
+def check_move_attempt(browser):
+    """A move must not put a score or comment onto a different attempt, even after a lost reply."""
+    def attempts():
+        versions = record(2, 7)[2]["assess_versions"]
+        questions = [v["questions"][0]["question_versions"][0] for v in versions]
+        return [(q["tries"][0][0]["stuans"], q.get("feedback")) for q in questions]
+
+    try:
+        for lost in (False, True):
+            restore()
+            work = record(2, 7)[2]
+            versions = work["assess_versions"]
+            versions.append(json.loads(json.dumps(versions[0])))
+            for version, word in zip(versions, ("First", "Second")):
+                question = version["questions"][0]["question_versions"][0]
+                question["tries"][0][0]["stuans"] = word + " explanation."
+                question["feedback"] = word + " saved comment."
+            database("UPDATE imas_assessments SET defattempts=2,keepscore='last' WHERE id=2",
+                     "UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=2 AND userid=7" %
+                     zlib.compress(json.dumps(work).encode()).hex(),
+                     "DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                     "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',0,id FROM imas_users WHERE SID='rrivera'")
+            context, page = open_page(browser, "phone" if lost else "laptop", "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&av=0")
+            field, score = page.locator("#fb0"), page.locator("#scorebox0")
+            move = page.get_by_role("button", name="Make this the last attempt", exact=True)
+            move.wait_for()
+            assert field.input_value() == "First saved comment."
+            requests = []
+            page.on("request", lambda r: requests.append(r) if "gbsetlast.php" in r.url else None)
+            field.fill("Only for first.")
+            assert move.is_disabled() and "Save" in page.locator("#gb-before-move").inner_text()
+            score.fill("7")
+            assert move.is_disabled() and not requests and overflow(page) <= 0
+            field.press("Control+Enter")
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            assert attempts() == [("First explanation.", "Only for first."), ("Second explanation.", "Second saved comment.")]
+            saved = record(2, 7)
+            move.click()
+            dialog = page.get_by_role("alertdialog")
+            dialog.get_by_role("button", name="Cancel").click()
+            assert record(2, 7) == saved and not requests
+            move.click()
+            held = []
+            page.route("**/gbsetlast.php*", lambda route: held.append(route))
+            dialog.get_by_role("button").last.click()
+            wait_until(page, lambda: len(held) == 1, "move was not sent")
+            assert field.evaluate("e => e.closest('[inert]') !== null")
+            if lost:
+                held[0].fetch()
+                held[0].abort()
+                reload = page.get_by_role("link", name="Reload attempts")
+                reload.wait_for()
+                assert score.count() == 0 and field.count() == 0, "editable attempts in an unknown order"
+                assert overflow(page) <= 0 and "av=" not in reload.get_attribute("href")
+                reload.click()
+            else:
+                held[0].continue_()
+            wait_until(page, lambda: "Attempt 2" in plain(page.locator("#assess_select")), "wrong attempt after move")
+            assert len(requests) == 1 and score.input_value() == "7" and field.input_value() == "Only for first."
+            assert attempts() == [("Second explanation.", "Second saved comment."), ("First explanation.", "Only for first.")]
+            assert record(2, 7)[0] == 7
             context.close()
     finally:
         restore()
