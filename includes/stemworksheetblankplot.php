@@ -87,11 +87,20 @@ final class StemWorksheetBlankPlot {
     }
 
     public static function collect(DOMXPath $xp): array {
-        $nodes = $xp->query('//*[contains(@class,"stem-scatter") or contains(@class,"stem-axis") or ' .
-            'contains(@class,"stem-interval") or contains(@class,"stem-graph")]');
-        if (!$nodes->length) return [];
         $review = ['review' => true];
-        if ($nodes->length > 2 || $xp->query('//img | //svg | //canvas | //embed | //*[@data-pie]')->length) return $review;
+        // Other plot widgets in stemwidgets.js can carry given data. Even
+        // when a second, blank scale could be drawn, it is not the full task.
+        $other = ['stem-curve-pair', 'stem-density', 'stem-tail', 'stem-marks', 'stem-coverage',
+            'stem-sampling', 'stem-venn', 'stem-sortvenn', 'stem-fillvenn', 'stem-probtree',
+            'stem-events', 'stem-series', 'stem-observations', 'stem-bins'];
+        $nodes = [];
+        foreach ($xp->query('//*[contains(@class,"stem-")]') as $node) {
+            $classes = preg_split('/\s+/', trim($node->getAttribute('class')));
+            if (array_intersect($classes, $other)) return $review;
+            if (array_intersect($classes, ['stem-scatter', 'stem-axis', 'stem-interval', 'stem-graph'])) $nodes[] = $node;
+        }
+        if (!$nodes) return [];
+        if (count($nodes) > 2 || $xp->query('//img | //svg | //canvas | //embed | //*[@data-pie]')->length) return $review;
         $panels = [];
         foreach ($nodes as $node) {
             $spec = self::spec($xp, $node);

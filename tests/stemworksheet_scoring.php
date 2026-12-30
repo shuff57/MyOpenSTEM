@@ -356,6 +356,26 @@ checkPaper($defaultLine['min'] === 0.0 && $defaultLine['max'] === 10.0 && $defau
     $defaultLine['xlabel'] === '' && $defaultLine['ylabel'] === '', 'Use line defaults without inventing axis names');
 $plainAxis = '<div class="stem-axis" data-min="0" data-max="9">$answerbox[0]</div>';
 checkPaper($blank($plainAxis)[0]['step'] === 1.0, 'Plain axis defaults to unit steps');
+// A printable picture or drawable SVG can coexist with another graph.
+// Recovering the picture must not hide that a paper scale is missing.
+foreach (['<img src="/img/studio/example.png" alt="Trial setup">', $axis] as $picture) {
+    $pictured = new $plotClass($picture, $plotQuestion);
+    $manual = $artwork = [];
+    $unchanged = stemWorksheetForms($DBH, 1, 2, [], false, '', $pictured, 0, 1, $artwork, true, $manual);
+    checkPaper($manual === [['slot' => 0, 'version' => 0, 'review' => true]] &&
+        ($picture === $axis ? count($artwork) === 1 : str_contains($unchanged['questions'][0]['html'], '<img')),
+        'Keep the other picture and the request for a paper graph');
+}
+foreach (['stem-marks', 'stem-bins', 'stem-density', 'stem-venn', 'stem-curve-pair', 'stem-sampling'] as $widget) {
+    $extra = '<div class="wide ' . $widget . '" data-points="77231,77232"></div>';
+    foreach (['', $plainAxis] as $other) {
+        $manual = [];
+        stemStudioWorksheetHtml($extra . str_replace('$answerbox[0]', '<input type="text">', $other),
+            origin: 'native', blankPlot: $manual);
+        checkPaper($manual === ['review' => true], 'Name omitted widgets without extracting any supplied data');
+    }
+    checkPaper((bool)$blank('<div hidden>' . $extra . '</div>' . $plainAxis), 'Ignore hidden widgets');
+}
 $observe = [];
 stemStudioWorksheetHtml(str_replace('data-x=', 'data-y="2|3" data-x=', $rise), origin: 'native', blankPlot: $observe);
 checkPaper($observe === ['review' => true], 'Ask for a paper review without exporting the supplied series');

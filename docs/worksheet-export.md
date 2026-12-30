@@ -21,7 +21,7 @@ When the key says **One score for all parts**, follow the original question's sc
 
 When you load questions, Studio can add a blank number line or graph to the shared directions. A pair of matching grids stays together in one picture. Each version keeps its own scale, and the original answer fields and point values stay in place.
 
-Check the labels, bounds and exact-value blanks in each version. Replace directions for dragging, tapping or typing with instructions your students can use on paper. For a graph with supplied points, a fitted line or linked controls, check that the necessary data is visible. If Studio names a question that needs a paper graph, add the graph yourself or leave that question out. Saving the worksheet keeps your edits and the printable picture. Reloading questions creates a new copy from the assignment.
+Check the labels, bounds and exact-value blanks in each version. A fine scale may show fewer ticks than the on-screen control. Its picture description lists the printed spacing. An existing illustration or a second kind of graph can still require a separate paper graph. Replace directions for dragging, tapping or typing with instructions your students can use on paper. For a graph with supplied points, a fitted line or linked controls, check that the necessary data is visible. If Studio names a question that needs a paper graph, add the graph yourself or leave that question out. Saving the worksheet keeps your edits and the printable picture. Reloading questions creates a new copy from the assignment.
 
 ## Choose an output
 

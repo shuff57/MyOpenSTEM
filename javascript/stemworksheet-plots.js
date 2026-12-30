@@ -11,10 +11,10 @@ function scale(panel) {
     const count = Math.round(size);
     if (![min, max, step, size].every(Number.isFinite) || step <= 0 ||
         count < 1 || count > 100 || Math.abs(size - count) > 1e-6) throw new Error('Invalid plot bounds');
-    // Leave at least 7.5 px for pencil marks and enough space for
-    // labels. Prime step counts still get guides. The last interval can
-    // be shorter, so both endpoints are always explicit.
-    const pitch = !panel.x || count <= 27 ? 1 : [2, 3, 4, 5].find(n => count % n === 0 && count <= 27 * n) || Math.ceil(count / 27);
+    // Thin fine scales to suit the actual printed length (205, 245 or
+    // 542 px). Retain both bounds, even when the last interval is shorter.
+    const limit = panel.x ? 27 : panel.vertical ? 40 : 100;
+    const pitch = panel.vertical ? [1, 2, 5].find(n => count <= n * limit) : Math.ceil(count / limit);
     const major = [5, 4, 6, 7, 3].map(n => count / n).find(n => !(n % pitch)) ||
         Math.max(pitch, Math.round(count / (5 * pitch)) * pitch);
     const zero = -min / step;
@@ -23,10 +23,19 @@ function scale(panel) {
     for (let i = 0; i <= count; i++) {
         const edge = !i || i === count;
         if (!edge && (i - anchor) % pitch) continue;
-        const spaced = Math.min(i, count - i) * 8 >= count;
-        ticks.push({i, labelled: edge || (spaced && !((i - anchor) % major))});
+        const distance = Math.min(i, count - i);
+        if (!edge && i !== anchor && distance * limit < count) continue;
+        // A zero very near a boundary gets its own label on the other
+        // side of the scale instead of colliding with the endpoint.
+        const crowded = distance * 8 < count;
+        const opposite = !edge && crowded && i === anchor;
+        ticks.push({i, opposite, labelled: edge || opposite || (!crowded && !((i - anchor) % major))});
     }
-    return {count, ticks, value: i => number(min + i * step)};
+    const value = i => number(min + i * step);
+    const gap = ticks[1].i;
+    const spacing = ticks.every(({i}, j) => i === j * gap)
+        ? ' every ' + number(gap * step) : ' at ' + ticks.map(({i}) => value(i)).join(', ');
+    return {count, ticks, value, spacing};
 }
 
 function paper(panels) {
@@ -58,7 +67,7 @@ function paper(panels) {
     }
     function grid(panel, column) {
         const {x, xlabel, ylabel} = panel;
-        const {count, ticks, value} = scale(panel);
+        const {count, ticks, value, spacing} = scale(panel);
         const span = width / panels.length;
         const left = span * column + 57, right = span * (column + 1) - 27;
         const top = 41, bottom = height - 64;
@@ -68,25 +77,23 @@ function paper(panels) {
         text(xlabel, mid, height - 16, span - 44, 'center', true);
         // Minor lines give room for pencil estimates. Keep exact entries
         // in the corresponding numbered fields even on a very fine scale.
-        for (const {i, labelled: bold} of ticks) {
+        for (const {i, opposite, labelled: bold} of ticks) {
             const y = bottom - (bottom - top) * i / count;
             line(left, y, right, y, value(i) === '0' ? ink : bold ? '#78858b' : '#b3bdc1', bold ? 1.35 : 0.9);
-            if (bold) text(value(i), left - 8, y, 45, 'right');
+            if (opposite) text('0', right + 12, y, 18);
+            else if (bold) text(value(i), left - 8, y, 45, 'right');
         }
         for (const [i, entry] of x.entries()) {
             const cx = left + i * stride;
             line(cx, top, cx, bottom, '#79868b', 1.2);
             text(number(entry), cx, bottom + 20, Math.min(48, stride - 5));
         }
-        const gap = ticks[1].i;
-        const regular = ticks.every(({i}, j) => i === j * gap);
-        const guides = regular ? ' Horizontal guides every ' + number(gap * panel.step) + '.' :
-            ' Horizontal guides at ' + ticks.map(({i}) => value(i)).join(', ') + '.';
         return 'Blank grid. Horizontal axis' + (xlabel ? ' ' + xlabel : '') + ' at ' + x.map(number).join(', ') +
-            '. Vertical axis' + (ylabel ? ' ' + ylabel : '') + ' from ' + value(0) + ' to ' + value(count) + '.' + guides;
+            '. Vertical axis' + (ylabel ? ' ' + ylabel : '') + ' from ' + value(0) + ' to ' + value(count) +
+            '. Horizontal guides' + spacing + '.';
     }
     function ruler(panel) {
-        const {count, ticks, value} = scale(panel);
+        const {count, ticks, value, spacing} = scale(panel);
         const {label, marker, vertical} = panel;
         const start = vertical ? height - 19 : 49, end = vertical ? 46 : width - 49;
         const axis = vertical ? width / 2 : 85;
@@ -94,18 +101,18 @@ function paper(panels) {
         if (label) text(label, width / 2, 18, width - 36, 'center', true);
         if (vertical) line(axis, start, axis, end);
         else line(start, axis, end, axis);
-        for (const {i, labelled: big} of ticks) {
+        for (const {i, opposite, labelled: big} of ticks) {
             const tick = big ? 13 : 6;
             if (vertical) {
                 line(axis - tick, at(i), axis, at(i));
-                if (big) text(value(i), axis - 20, at(i), 85, 'right');
+                if (big && !opposite) text(value(i), axis - 20, at(i), 85, 'right');
             } else {
                 line(at(i), axis, at(i), axis + tick);
-                if (big) text(value(i), at(i), axis + 33, 90);
+                if (big && !opposite) text(value(i), at(i), axis + 33, (end - start) / 8 - 4);
             }
         }
         let description = (label ? label + '. ' : '') + (vertical ? 'Vertical number line' : 'Number line') +
-            ' from ' + value(0) + ' to ' + value(count) + ' with ' + count + ' equal intervals.';
+            ' from ' + value(0) + ' to ' + value(count) + '. Ticks' + spacing + '.';
         if (Number.isFinite(marker)) {
             const m = at((marker - panel.min) / panel.step);
             ctx.setLineDash([5, 4]);
@@ -115,6 +122,15 @@ function paper(panels) {
             if (vertical) text(number(marker), axis + 61, m, 85, 'left');
             else text(number(marker), m, 43, 90);
             description += ' Dashed guide at ' + number(marker) + '.';
+        }
+        const nearZero = ticks.find(tick => tick.opposite);
+        if (nearZero && marker !== 0) {
+            const pos = at(nearZero.i);
+            const x = vertical ? axis + 22 : pos, y = vertical ? pos : axis - 17;
+            ctx.fillStyle = 'white';
+            ctx.fillRect(x - 7, y - 9, 14, 18);
+            ctx.fillStyle = ink;
+            text('0', x, y, 14);
         }
         return description;
     }

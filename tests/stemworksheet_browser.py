@@ -1087,7 +1087,10 @@ def assert_blank_plots(page):
             {min:-7.5, max:0, step:0.25, marker:-3, vertical:false, label:''},
             {min:-10, max:10, step:1, marker:0, vertical:true, label:'Position'},
             {min:0, max:23, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
-            {min:-3, max:4, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'}
+            {min:-3, max:4, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-1, max:22, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:0, max:35, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-5, max:5, step:0.1, marker:0, vertical:true, label:'Residual'}
         ];
         for (const panel of battery) {
             const {sheet, added} = await addBlankPlots(worksheet, [{slot:0,version:0,panels:[panel]}]);
@@ -1101,8 +1104,24 @@ def assert_blank_plots(page):
             canvas.height = img.height;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0);
+            if (panel.vertical && panel.step === 0.1) {
+                if (!entry.alt.includes('Ticks every 0.5.')) throw new Error('Wrong printed tick interval');
+                // At the zero tick, then halfway to the next tick.
+                if (ctx.getImageData(632,337,1,1).data[0] >= 140 || ctx.getImageData(632,325,1,1).data[0] < 240)
+                    throw new Error('Fine ticks merged into a bar');
+            }
             if (panel.x) {
                 const tick = value => Math.round((246 - 205 * (value - panel.min) / (panel.max-panel.min)) * 2);
+                if (panel.min === -1 && panel.max === 22) {
+                    // With the lower bound already at left, zero is labelled at right.
+                    const pixels = ctx.getImageData(1232, tick(0)-19, 36, 38).data;
+                    if (!pixels.some((v,i) => i%4 === 0 && v<120)) throw new Error('Unlabelled zero');
+                }
+                if (panel.max === 35) {
+                    if (!entry.alt.includes('guides at 0, 2, 4, 6, 8') || !entry.alt.includes('30, 32, 35.'))
+                        throw new Error('Missing fine guides or crowded boundary');
+                    continue;
+                }
                 for (let i=panel.min; i<=panel.max; i++) {
                     const row = ctx.getImageData(190, tick(i) - 1, 1, 3).data;
                     if (Math.min(row[0],row[4],row[8]) >= 230) throw new Error('Missing horizontal guide at ' + i);

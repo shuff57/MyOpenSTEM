@@ -220,7 +220,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $plane = $type === 'draw' && str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"')
         && str_contains($control, '$snaptogrid = "1:1"')
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
-    $plot = $collectPlots && !$scripts && !$plane ? [] : null;
+    $plot = $collectPlots ? [] : null;
     $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native',
         $pie ? $control : null, blankPlot: $plot);
     // Keep the current hold until the editor has made a real PNG. A
@@ -257,7 +257,12 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
             'multipart', 'conditional' => 0,
             default => min(6, max(3, 1 + (int)ceil($points))),
         }];
-    if ($plot && !$issue && !$drawing && !str_contains($html, '<img')) $item['pendingBlankPlot'] = $plot;
+    if ($plot && !$issue) {
+        // An existing picture may be unrelated. Keep the manual check
+        // even if the drawing pass can recover that picture for print.
+        $item['pendingBlankPlot'] = $drawing || $scripts || $plane || str_contains($html, '<img')
+            ? ['review' => true] : $plot;
+    }
     if (!$drawing) return $item;
 
     // Use the real content validator before offering the replacement.

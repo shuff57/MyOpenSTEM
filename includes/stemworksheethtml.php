@@ -342,7 +342,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     if ($native) stemWorksheetChoiceLists($xp);
     // Inspect only visible native widgets, before converting fields to blanks.
     // A saved worksheet and its student-facing HTML never contain a plot spec.
-    if ($native && $blankPlot !== null && !$needsPaper && str_contains($html, 'stem-')) {
+    if ($native && $blankPlot !== null && str_contains($html, 'stem-')) {
         require_once __DIR__ . '/stemworksheetblankplot.php';
         $blankPlot = StemWorksheetBlankPlot::collect($xp);
     }
