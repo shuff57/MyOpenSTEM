@@ -731,6 +731,68 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-sample-card {
 .stem-chem .sc-phase-marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; min-height: 14px; }
 .stem-chem .sc-phase-marks span { width: 22px; height: 14px; border-radius: 4px; background: var(--sc-sea); }
 .stem-chem .sc-matter-row { min-width: 0; }
+.stem-chem[data-display="evidence"] .sc-sample-editors { grid-template-columns: 1fr; }
+.stem-chem[data-display="evidence"] .sc-sample-editors > :last-child:not(:first-child) .sc-atom-options {
+  grid-template-columns: 1fr;
+}
+html.stemui :is(#app.assess-player, .question) .stem-chem[data-display="evidence"] .sc-atom-options button {
+  display: block;
+  text-align: start;
+  padding: 10px;
+}
+.stem-chem .sc-sorted-names {
+  display: block;
+  white-space: pre-line;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: .92em;
+  font-weight: 500;
+}
+.stem-chem .sc-steps { margin-top: 8px; justify-content: center; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-steps button {
+  padding-inline: 8px;
+  font-size: .85em;
+}
+
+/* Measured density. Keep the supplied readings separate from the editable value. */
+.stem-chem .sc-density {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 42%);
+  align-items: center;
+  gap: 14px;
+}
+.stem-chem .sc-record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--sc-rule);
+  border-radius: 10px;
+}
+.stem-chem .sc-record > div { padding: 10px; }
+.stem-chem .sc-record > div:nth-child(2) { border-inline-start: 1px solid var(--sc-rule); }
+.stem-chem .sc-record :is(.sc-small, .sc-label) { display: block; margin: 0 0 3px; }
+.stem-chem .sc-density-value {
+  grid-column: 1 / -1;
+  background: var(--sc-wash);
+  border-top: 1px solid var(--sc-rule);
+  border-radius: 0 0 10px 10px;
+}
+.stem-chem .sc-density-value output {
+  color: var(--sc-slate);
+  font-size: 1.42em;
+  font-weight: 650;
+  letter-spacing: .03em;
+  white-space: pre-wrap;
+}
+.stem-chem .sc-density-value .sc-clear { float: inline-end; }
+.stem-chem .sc-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html.stemui :is(#app.assess-player, .question) .sc-keypad .sc-btn { font-size: 1.05em; }
+@container (max-width: 460px) {
+  .stem-chem .sc-density { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
 @container (max-width: 410px) {
   html.stemui :is(#app.assess-player, .question) .sc-model .sc-sample-card {
     grid-template-columns: repeat(2, minmax(0, 1fr));

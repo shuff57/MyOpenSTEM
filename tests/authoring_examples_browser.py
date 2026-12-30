@@ -209,7 +209,24 @@ def question(page, root, fixture, html, prompt, layout, case):
         assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
         page.locator('.sc-pieces').first.locator('button').last.press('Space')
         assert fields.evaluate_all("els => els.filter(e => e.value !== '-').length") == 1, case
-    if page.locator('.stem-chem[data-kind=matter-measure]').count():
+    if page.locator('.stem-chem[data-kind=sample-sort][data-display=evidence]').count():
+        page.locator('.sc-sample-card').last.press('Space')
+        categories, reasons = page.locator('.sc-atom-options').all()
+        categories.locator('button').first.press('Space')
+        assert categories.locator('.sc-sorted-names').first.inner_text() == 'Film', case
+        reasons.locator('button').last.press('Space')
+        changed = fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent.trim())")
+        assert changed == ['Film', 'Film'], case
+        categories.locator('button').first.press('Space')
+        assert fields.evaluate_all("els => els.filter(e => e.value !== '-').length") == 1, case
+    if page.locator('.stem-chem[data-kind=density-reading]').count():
+        for digit in '4.20':
+            page.locator('.sc-keypad button').filter(has_text=digit).press('Space')
+        assert fields.input_value() == page.locator('.sc-density-value output').inner_text() == '4.20', case
+    if page.locator('.stem-chem[data-kind=matter-measure][data-display=mass-change]').count():
+        page.locator('.sc-beam .sc-surface').press('ArrowLeft')
+        assert fields.input_value() == '-0.01', case
+    if page.locator('.stem-chem[data-kind=matter-measure][data-display=syringe]').count():
         page.locator('.sc-trial .sc-surface').press('Home')
         assert page.locator('.sc-trial output').inner_text() == '12.0 mL' and not fields.first.input_value(), case
         page.locator('.sc-beam .sc-surface').press('ArrowRight')

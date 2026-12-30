@@ -331,6 +331,43 @@ def matter_checks(check):
     check(density.replace('9|18|3', '9|18'), three, 'multipart', error='invalid stem-chem matter-measure')
 
 
+def property_checks(check):
+    reports = ('<div class="stem-chem" data-kind="sample-sort" data-display="evidence" data-labels="Change|Support" '
+               'data-samples="Foil|Disk" data-observations="Curled|Fused">'
+               '<div class="stem-work">$answerbox[0]</div><div class="stem-work">$answerbox[1]</div></div>')
+    support = 'A new shape with no detectable difference in the composition of the specimen.'
+    parts = ('$anstypes = array("matching","matching")\n'
+             '$questions[0] = array("Disk","Foil")\n$answers[0] = array("First","Second")\n$matchlist[0] = "1,0"\n'
+             f'$questions[1] = array("Foil","Disk")\n$answers[1] = array("{support}","Other")\n$matchlist[1] = "0,1"')
+    check(reports, parts, 'multipart')
+    for old, new in [('"First"', '"First","Third"'), ('First', support), (support, 'x' * 201),
+                     ('"Foil","Disk"', '"Foil","Tile"')]:
+        check(reports, parts.replace(old, new), 'multipart', error='invalid stem-chem sample-sort')
+    check(reports.replace('evidence', 'sort'), parts, 'multipart', error='invalid stem-chem sample-sort')
+
+    reading = '<div class="stem-chem" data-kind="density-reading" data-readings="14.0|5.00">$answerbox</div>'
+    check(reading, '$answer = "2.80"', 'string')
+    check(reading, '$answer = 2.8\n$reqsigfigs = "=3"')
+    check(reading, '$answer = "2.80 g"', 'string', error='density-reading needs a decimal answer')
+    for invalid in ['14.0', '0|9', '7|-2', 'a|5', '9|1|6', '2|5.1234567', '1000001|1']:
+        check(reading.replace('14.0|5.00', invalid), error='invalid stem-chem density-reading')
+    for key in ['max', 'precision', 'unit']:
+        check(reading.replace('data-readings', f'data-{key}="1" data-readings'), error='invalid stem-chem density-reading')
+
+    signed = ('<div class="stem-chem" data-kind="matter-measure" data-display="mass-change" data-labels="Difference" '
+              'data-max="5" data-precision="2">$answerbox</div>')
+    check(signed, '$answer = -4.20')
+    check(signed, '$answer = -5.01', error='reachable scale')
+    check(signed.replace('mass-change', 'mass'), '$answer = -1', error='reachable scale')
+    balances = ('<div class="stem-chem" data-kind="matter-measure" data-display="mass" data-labels="Left|Right" '
+                'data-max="75|20" data-precision="2|1">$answerbox[0] $answerbox[1]</div>')
+    pair = ('$anstypes = array("number","number")\n$answer = array(42.83,8.5)\n'
+            '$abstolerance = array(0.005,0.05)')
+    check(balances, pair, 'multipart')
+    check(balances.replace('75|20', '75|8'), pair, 'multipart', error='reachable scale')
+    check(balances.replace('mass"', 'mass-change"'), pair, 'multipart', error='invalid stem-chem matter-measure')
+
+
 def formula_checks(check):
     pair = '$anstypes = array("number","number")\n$answer = array(3,2)\n$abstolerance = 0.000001'
     counts = ('<div class="stem-chem" data-kind="formula-builder" data-display="inventory" '
@@ -636,6 +673,7 @@ Synthetic fixture
     check(alone.replace('data-max="4"', 'data-max="5"'), single, 'multipart', error='matching drawing')
     atom_checks(check)
     matter_checks(check)
+    property_checks(check)
     formula_checks(check)
     swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
     solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'
