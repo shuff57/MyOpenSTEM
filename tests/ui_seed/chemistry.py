@@ -328,7 +328,24 @@ def fixture():
              data-labels="Share J|Mass J|Share K|Mass K" data-max="1|80|1|80" data-precision="3|1|3|1">
           {number(322)} {number(323)} {number(324)} {number(325)}
         </div>
+        <div class="stem-chem" data-kind="sample-sort" id="reports" data-display="evidence" data-labels="Type|Support"
+             data-samples="Foil|Band" data-observations="Creased surface|Springy strip">
+          <div class="stem-work">{matching(330, ['Band', 'Foil'], ['Flexible', 'Rigid'])}</div>
+          <div class="stem-work">{matching(331, ['Foil', 'Band'], ['The sample changes shape and returns to the original shape when released.', 'A fold remains.'])}</div>
+        </div>
+        <div class="stem-chem" data-kind="density-reading" id="reading" data-readings="86.0|25.0">{number(332)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="mass-change" data-display="mass-change"
+             data-labels="Gain or loss" data-max="8" data-precision="2">{number(333)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="balances" data-display="mass"
+             data-labels="Larger pan|Smaller pan" data-max="500|20" data-precision="2|2">{number(334)} {number(335)}</div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="sample-sort" data-display="evidence" data-labels="Type" data-samples="Strip|Band">
+            <div class="stem-work">{matching(336, ['Band', 'Strip'], ['A', 'B', 'C'])}</div>
+          </div>
+          <div class="stem-chem" data-kind="density-reading" data-readings="14.5|0">{number(337)}</div>
+          <div class="stem-chem" data-kind="density-reading" data-readings="14.5|3.0" data-precision="2">{number(338)}</div>
+          <div class="stem-chem" data-kind="matter-measure" data-display="mass-change"
+               data-labels="Offset" data-max="-2" data-precision="1">{number(339)}</div>
           <div class="stem-chem" data-kind="sample-sort" data-display="sort" data-samples="Cup J|Cup K" data-labels="Tint">
             <div class="stem-work">{matching(326, ['Cup K', 'Cup K'], ['Gold', 'Rust'])}</div>
           </div>
@@ -788,6 +805,99 @@ def matter(page):
     shares.get_by_role('slider').nth(2).press('ArrowRight')
     assert values(shares) == ['', '0.1', '1.000', '']
     expect(shares.locator('.sc-fill').last).to_have_attribute('width', '284')
+
+
+def properties(page):
+    reports = page.locator('#reports')
+    cards = reports.locator('.sc-sample-card')
+    types, support = (row.locator('button') for row in reports.locator('.sc-atom-options').all())
+    fields = reports.locator('select')
+    members = types.first.locator('.sc-sorted-names')
+    expect(members).to_have_text('—')
+    types.first.tap()
+    support.last.press('Space')
+    cards.last.tap()
+    expect(reports.locator('.sc-evidence')).to_have_text('Band · Springy strip')
+    types.first.tap()
+    support.first.tap()
+    expect(cards.last).to_contain_text('original shape when released.')
+    expect(reports.locator('.sc-caption')).to_have_text('2 / 2')
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['0', '0', '1', '0']
+    assert members.text_content() == 'Foil\nBand'
+    types.last.tap()
+    expect(members).to_have_text('Foil')
+    types.last.tap()
+    expect(reports.locator('.sc-caption')).to_have_text('1 / 2')
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['-', '0', '1', '0']
+    fields.first.select_option('0')
+    expect(types.first).to_have_attribute('aria-pressed', 'true')
+    fields.first.evaluate('e => e.disabled = true')
+    expect(types.first).to_be_disabled()
+    support.first.tap()
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['0', '0', '1', '-']
+
+    reading = page.locator('#reading')
+    field, out = reading.locator('input'), reading.locator('output')
+    keypad = reading.locator('.sc-keypad')
+    dot = keypad.get_by_role('button', name='Decimal point')
+    erase = keypad.get_by_role('button', name='Delete last character')
+    assert reading.locator('.sc-record strong').all_text_contents() == ['86.0 g', '25.0 mL']
+    expect(erase).to_be_disabled()
+    keypad.get_by_text('3', exact=True).tap()
+    dot.press('Space')
+    expect(field).to_have_value('3.')
+    expect(dot).to_be_disabled()
+    for digit in '400':
+        keypad.get_by_text(digit, exact=True).tap()
+    expect(field).to_have_value('3.400')
+    erase.tap()
+    expect(out).to_have_text('3.40')
+    field.fill('2.00')
+    expect(out).to_have_text('2.00')
+    field.fill('2.1e')
+    expect(out).to_have_text('2.1e')
+    expect(keypad.locator('button:enabled')).to_have_count(1)
+    erase.press('Enter')
+    expect(field).to_have_value('2.1')
+    reading.locator('.sc-clear').tap()
+    expect(field).to_have_value('')
+    expect(out).to_have_text('—')
+    field.evaluate('e => e.maxLength = 3')
+    field.fill('.80')
+    expect(keypad.locator('button:enabled')).to_have_count(1)
+    field.evaluate('e => e.readOnly = true')
+    expect(reading.locator('button:enabled')).to_have_count(0)
+    expect(out).to_have_text('.80')
+
+    change = page.locator('#mass-change')
+    scale = change.get_by_role('slider')
+    scale.press('ArrowLeft')
+    assert values(change) == ['-0.01']
+    scale.press('Home')
+    assert values(change) == ['-8.00']
+    scale.press('End')
+    assert values(change) == ['8.00']
+    change.get_by_role('button', name='Set to zero').tap()
+    assert values(change) == ['0.00']
+    change.locator('.sc-clear').tap()
+    assert values(change) == ['']
+
+    balances = page.locator('#balances')
+    left, right = balances.locator('.sc-beam').all()
+    left.locator('.sc-steps button').last.tap()
+    assert values(balances) == ['', '']
+    left.get_by_role('button', name='Increase').tap()
+    right.get_by_role('button', name='Increase').tap()
+    assert values(balances) == ['10.00', '0.01']
+    left.get_by_role('slider').press('ArrowLeft')
+    right.locator('.sc-steps button').nth(1).press('Space')
+    assert values(balances) == ['9.99', '0.01']
+    right.get_by_role('button', name='Increase').tap()
+    assert values(balances) == ['9.99', '0.11']
+    balances.locator('input').first.evaluate('e => e.disabled = true')
+    expect(left.locator('button:enabled')).to_have_count(0)
+    right.locator('.sc-clear').tap()
+    assert values(balances) == ['9.99', '']
 
 
 def formulas(page):
@@ -1366,10 +1476,10 @@ def run(page, path, student):
         if (new Set(ids).size !== ids.length) throw Error('Duplicate fixture ID');
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(87)
+    expect(page.locator('.sc-model')).to_have_count(91)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(60)
-    expect(page.locator('#invalid select:visible')).to_have_count(10)
+    expect(page.locator('#invalid input:visible')).to_have_count(63)
+    expect(page.locator('#invalid select:visible')).to_have_count(12)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -1384,6 +1494,7 @@ def run(page, path, student):
     atoms(page)
     formulas(page)
     matter(page)
+    properties(page)
     bonding(page)
     reactions(page)
     aqueous(page)

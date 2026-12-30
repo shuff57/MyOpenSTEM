@@ -1770,7 +1770,7 @@ window.stemChemistry = function (ui) {
 
   // A movable rider with a separate range and resolution for each answer.
   // Swapping a sample changes the target field, never its submitted value.
-  function massBeam(parent, config) {
+  function massBeam(parent, config, steps = false) {
     const item = add(parent, 'div', 'sc-beam');
     const name = add(item, 'strong');
     const surface = add(item, 'div', 'sc-surface sc-ruler');
@@ -1790,16 +1790,40 @@ window.stemChemistry = function (ui) {
       const c = config();
       return {...c, title:c.title + ' · ' + c.unit, lo:0, step:10 ** -c.digits, map:point => (point.x - 32) * c.hi / 256};
     };
-    const adjust = adjustments(add(item, 'div', 'sc-tools sc-beam-edit'), range);
+    // Large readings may need hundreds of grams and hundredths on the same
+    // balance. Changing the button increment never rounds the current answer.
+    let increment;
+    const sizes = [];
+    const edit = add(item, 'div', 'sc-tools sc-beam-edit');
+    const adjust = adjustments(edit, () => {
+      const c = range();
+      return increment ? {...c, step:increment} : c;
+    });
+    if (steps) {
+      const chooser = group(item, t('Button step') + ' · ' + config().title, 'sc-steps');
+      add(chooser, 'span', 'sc-label', t('± step'));
+      increment = 0.01;
+      for (const step of [0.01, 0.1, 1, 10]) {
+        const pick = button(chooser, step + ' g', () => {
+          if (!locked(config().field)) { increment = step; sync(); }
+        });
+        sizes.push({step, pick});
+      }
+    }
     const note = add(item, 'div', 'sc-note');
-    return instrument(surface, svg, range, (c, v, display, outside) => {
+    const sync = instrument(surface, svg, range, (c, v, display, outside) => {
       text(name, c.title);
       text(maximum, c.hi);
       rider.setAttribute('visibility', v === null || outside ? 'hidden' : 'visible');
       if (v !== null) { rider.setAttribute('transform', 'translate(' + (32 + 256 * v / c.hi) + ' 0)'); }
       adjust(c, v, display);
+      for (const {step, pick} of sizes) {
+        pressed(pick, step === increment);
+        pick.disabled = locked(c.field);
+      }
       text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
     });
+    return sync;
   }
 
   function measureLimit(max, precision) {
@@ -2687,7 +2711,7 @@ window.stemChemistry = function (ui) {
 
   // Read matching labels after shuffling. Never guess the element, family
   // or letter from the row index, an atomic number or another answer.
-  function atomMatches(root, selects, names) {
+  function atomMatches(root, selects, names, optionLength = 64) {
     const options = [...root.querySelectorAll('.matchans > li')].map(item => {
       const copy = item.cloneNode(true);
       copy.querySelector('.matchletter')?.remove();
@@ -2696,24 +2720,36 @@ window.stemChemistry = function (ui) {
     const fields = names.map(name => selects.find(s => optionLabel(s) === name));
     if (fields.length !== selects.length || options.length < 2 || options.length > 12 ||
         new Set(selects.map(f => f.name.split('-')[0])).size !== 1 ||
-        new Set(options).size !== options.length || !options.every(valid) ||
+        new Set(options).size !== options.length || options.some(s => !s || s.length > optionLength) ||
         fields.some(f => !f || f.options.length !== options.length + 1 ||
           [...f.options].some((opt, j) => opt.value !== (j === 0 ? '-' : String(j - 1))))) { return null; }
     return {fields, options};
   }
 
-  function atomOptions(parent, matches, active) {
+  function atomOptions(parent, matches, active, observations) {
     const holder = group(parent, '', 'sc-atom-options');
-    const buttons = matches.options.map((name, i) => button(holder, name, () => {
-      const f = matches.fields[active()];
-      if (!locked(f)) { choose(f, f.value === String(i) ? '-' : String(i)); }
-    }));
+    const buttons = matches.options.map((name, i) => {
+      const b = button(holder, name, () => {
+        const f = matches.fields[active()];
+        if (!locked(f)) { choose(f, f.value === String(i) ? '-' : String(i)); }
+      });
+      // Each category lists the student's own assignments. Keep the category
+      // buttons and the original fields in a stable focus order as items move.
+      const members = observations && add(b, 'span', 'sc-sorted-names');
+      return {b, members};
+    });
     return name => {
       label(holder, name);
       const f = matches.fields[active()];
-      buttons.forEach((b, i) => {
+      buttons.forEach(({b, members}, i) => {
         b.disabled = locked(f);
-        label(b, name + ' · ' + matches.options[i]);
+        let caption = name + ' · ' + matches.options[i];
+        if (members) {
+          const assigned = observations.filter((s, j) => matches.fields[j].value === String(i));
+          text(members, assigned.join('\n') || '—');
+          if (assigned.length) { caption += ' · ' + assigned.join(', '); }
+        }
+        label(b, caption);
         pressed(b, f.value === String(i));
       });
     };
@@ -3162,14 +3198,16 @@ window.stemChemistry = function (ui) {
   function sampleSort({data, model, root, numbers, choices, selects}) {
     const names = list(data.samples), notes = list(data.observations), titles = list(data.labels);
     const paired = data.display === 'paired';
+    const evidenceSort = data.display === 'evidence';
     const blocks = [...root.querySelectorAll(':scope > div.stem-work')];
-    if (numbers.length || choices.length || !['sort', 'paired'].includes(data.display) ||
+    if (numbers.length || choices.length || !['sort', 'paired', 'evidence'].includes(data.display) ||
         names.length < 2 || names.length > 8 || new Set(names).size !== names.length || !names.every(valid) ||
         !titles.length || titles.length > 2 || !distinctLabels(data, titles.length) ||
         (data.observations !== undefined && (notes.length !== names.length || notes.some(s => !s || s.length > 200))) ||
         blocks.length !== (paired ? 1 : titles.length) || selects.length !== names.length * blocks.length) { return; }
-    const matches = blocks.map(block => atomMatches(block, selects.filter(s => block.contains(s)), names));
-    if (matches.some(m => !m) ||
+    const matches = blocks.map((block, k) => atomMatches(block, selects.filter(s => block.contains(s)), names,
+      evidenceSort && k === 1 ? 200 : 64));
+    if (matches.some(m => !m) || (evidenceSort && matches[0].options.length !== 2) ||
         new Set(matches.map(m => m.fields[0].name.split('-')[0])).size !== matches.length) { return; }
     const pieces = list(data.pieces);
     let pairs = list(data.pairs);
@@ -3183,11 +3221,13 @@ window.stemChemistry = function (ui) {
           pairs.some(s => !matches[0].options.includes(s))) { return; }
     } else if (data.pieces !== undefined || data.pairs !== undefined) { return; }
 
-    const badge = panel(model, paired ? t('Build a sample label') : t('Sort the samples'), paired ?
+    const badge = evidenceSort ? panel(model, t('Sort observations'),
+      t('Select a report, then choose its category. Choose it again to remove the report from that group.')) :
+      panel(model, paired ? t('Build a sample label') : t('Sort the samples'), paired ?
       t('Choose one piece from each group. Only a complete pair is saved. Tap a selected piece to remove it.') :
       t('Select a sample and give it a label. Choose another label to move it or the same label to clear it.'));
     let active = 0;
-    const cards = group(model, t('Samples'), 'sc-sample-cards');
+    const cards = group(model, evidenceSort ? t('Reports') : t('Samples'), 'sc-sample-cards');
     const rows = names.map((name, i) => {
       const card = button(cards, '', () => { active = i; sync(); }, 'sc-sample-card');
       add(card, 'strong', '', name);
@@ -3204,7 +3244,9 @@ window.stemChemistry = function (ui) {
     const controls = titles.map((title, k) => {
       const section = add(editors, 'div');
       add(section, 'div', 'sc-part-title', title);
-      if (!paired) { return atomOptions(section, matches[k], () => active); }
+      if (!paired) {
+        return atomOptions(section, matches[k], () => active, evidenceSort && k === 0 ? names : null);
+      }
       const side = group(section, title, 'sc-pieces');
       const picks = pieces.slice(k * 2, k * 2 + 2).map((name, j) => button(side, name, () => {
         const {fields, options} = matches[0], field = fields[active];
@@ -3245,7 +3287,8 @@ window.stemChemistry = function (ui) {
           text(cell, value || '—');
         });
       });
-      text(badge, names[active]);
+      const count = evidenceSort && matches[0].fields.filter(f => f.value !== '-').length;
+      text(badge, evidenceSort ? count + ' / ' + names.length : names[active]);
       if (evidence) { text(evidence, names[active] + ' · ' + notes[active]); }
       controls.forEach((update, k) => update(names[active] + ' · ' + titles[k]));
     }
@@ -3295,15 +3338,64 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  function measurement(s) {
+    return /^\d+(?:\.\d{1,6})?$/.test(s) && +s > 0 && +s <= 1000000;
+  }
+
+  // The student decides where to round. A decimal point, an unfinished
+  // reading and significant final zeros all have to survive as typed.
+  function densityReading({data, model, numbers, choices, selects}) {
+    const readings = list(data.readings);
+    if (numbers.length !== 1 || choices.length || selects.length ||
+        readings.length !== 2 || !readings.every(measurement) ||
+        data.precision !== undefined || data.max !== undefined || data.unit !== undefined) { return; }
+    const field = numbers[0];
+    panel(model, t('Report the density'),
+      t('Use the keys or type in the answer box. Include any final zeros your measurement needs.'));
+    const body = add(model, 'div', 'sc-density');
+    const record = add(body, 'div', 'sc-record');
+    for (const [i, title] of [t('Mass'), t('Volume')].entries()) {
+      const item = add(record, 'div');
+      add(item, 'span', 'sc-small', title);
+      add(item, 'strong', '', readings[i] + (i ? ' mL' : ' g'));
+    }
+    const display = add(record, 'div', 'sc-density-value');
+    add(display, 'span', 'sc-label', t('Your density'));
+    const value = add(display, 'output');
+    label(value, t('Density in grams per milliliter'));
+    add(display, 'span', '', ' g/mL');
+    const clear = button(display, t('Clear'), () => enter(field, null), 'sc-clear');
+    label(clear, t('Clear density'));
+    const pad = group(body, t('Density keypad'), 'sc-keypad');
+    const keys = Array.from('7894561230.', s => button(pad, s, () => {
+      enter(field, field.value + s);
+    }));
+    label(keys[10], t('Decimal point'));
+    const erase = button(pad, '⌫', () => enter(field, field.value.slice(0, -1)));
+    label(erase, t('Delete last character'));
+    return () => {
+      const raw = field.value;
+      text(value, raw || '—');
+      const disabled = locked(field);
+      const full = field.maxLength >= 0 && raw.length >= field.maxLength;
+      const decimal = /^\d*\.?\d*$/.test(raw);
+      keys.forEach(b => {
+        b.disabled = disabled || full || !decimal || (b.textContent === '.' && raw.includes('.'));
+      });
+      clear.disabled = erase.disabled = disabled || !raw;
+    };
+  }
+
   function matterMeasure({data, model, numbers, choices, selects}) {
     const mode = data.display, names = distinctLabels(data, numbers.length);
     const gas = mode === 'syringe' || mode === 'tank';
     const readings = list(data.readings), limits = list(data.max), digits = list(data.precision);
-    const sizes = {syringe:1, tank:1, volume:1, mass:1, density:3, fractions:4, phases:Math.min(2, numbers.length)};
+    const sizes = {syringe:1, tank:1, volume:1, 'mass-change':1, density:3, fractions:4,
+      mass:Math.min(2, numbers.length), phases:Math.min(2, numbers.length)};
     if (!numbers.length || choices.length || selects.length || !names || !Object.hasOwn(sizes, mode) ||
         numbers.length !== sizes[mode] || (gas || mode === 'volume' ? !['mL', 'L'].includes(data.unit) : data.unit !== undefined) ||
         readings.length !== (gas ? 2 : mode === 'density' ? 3 : 0) || data.readings === '' ||
-        readings.some(s => !/^\d+(?:\.\d{1,6})?$/.test(s) || +s <= 0 || +s > 1000000) ||
+        !readings.every(measurement) ||
         (gas && (+readings[0] === +readings[1] || (mode === 'tank' && +readings[0] > +readings[1])))) { return; }
     if (mode === 'phases') {
       if (data.max !== undefined || data.precision !== undefined) { return; }
@@ -3324,7 +3416,13 @@ window.stemChemistry = function (ui) {
     if (limits.length !== numbers.length || digits.length !== numbers.length ||
         limits.some((s, i) => !measureLimit(s, digits[i])) ||
         (mode === 'fractions' && (+limits[0] !== 1 || +limits[2] !== 1))) { return; }
-    const titles = {syringe:t('Move the plunger'), tank:t('Compare the two spaces'), mass:t('Set the balance'),
+    if (mode === 'mass-change') {
+      panel(model, t('Set the mass change'), t('Move left or right from zero. Use the arrow keys for a smaller step.'));
+      return atomScale(model, () => ({field:numbers[0], lo:-limits[0], hi:+limits[0], digits:+digits[0],
+        title:names[0] + ' · g', unit:'g'}));
+    }
+    const titles = {syringe:t('Move the plunger'), tank:t('Compare the two spaces'),
+      mass:numbers.length === 1 ? t('Set the balance') : t('Set each balance'),
       volume:t('Set the occupied volume'), fractions:t('Compare mass fractions'), density:t('Compare equal volumes')};
     const help = gas ? t('Drag between the two readings or tap an endpoint. Only the separate factor below records an answer.') :
       mode === 'density' ? t('Set each density on its own scale. Work out the ratio separately using unrounded values.') :
@@ -3341,7 +3439,11 @@ window.stemChemistry = function (ui) {
       const unit = mass ? 'g' : density ? 'g/mL' : mode === 'volume' ? data.unit : '';
       const title = names[i] + (mass || !unit ? '' : ' · ' + unit);
       const config = () => ({field, lo:0, hi:+limits[i], digits:+digits[i], title, unit});
-      if (mass) { updates.push(massBeam(masses || model, config)); return; }
+      if (mass) {
+        const steps = mode === 'mass' && +digits[i] === 2 && +limits[i] >= 10;
+        updates.push(massBeam(masses || model, config, steps));
+        return;
+      }
       const parent = density || mode === 'fractions' ? add(pair, 'div', 'sc-matter-row') : model;
       if (density) {
         add(parent, 'div', 'sc-given', readings[i] + ' g · ' + readings[2] + ' mL');
@@ -3352,7 +3454,7 @@ window.stemChemistry = function (ui) {
   }
 
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
-    'sample-sort':sampleSort, 'matter-measure':matterMeasure,
+    'sample-sort':sampleSort, 'matter-measure':matterMeasure, 'density-reading':densityReading,
     'formula-sort':formulaSort, 'name-builder':nameBuilder,
     'formula-builder':formulaBuilder, 'ion-symbol':ionSymbol,
     'particle-counts':particleCounts, 'isotope-symbol':isotopeSymbol, 'isotope-mass':isotopeMass, 'periodic-table':periodicTable,

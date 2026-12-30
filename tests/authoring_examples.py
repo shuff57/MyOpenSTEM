@@ -20,6 +20,7 @@ SETUP = {
     'ion-exchange': '', 'proton-transfer': '', 'chosen-product': '', 'oxidation': '', 'electrons': '', 'reaction-match': '',
     'ion-ratio': '', 'ion-charge': '', 'shared-pairs': '', 'bond-gap': '',
     'sample-sort': '', 'paired-label': '', 'matter-measure': '',
+    'evidence-sort': '', 'mass-change': '', 'density-reading': '',
     'formula-builder': '', 'ion-symbol': '', 'formula-sort': '', 'name-builder': '',
     'particle-counts': '', 'isotope-symbol': '', 'isotope-mass': '', 'periodic-table': '',
     'formula-count': '', 'formula-mass': '', 'element-mass': '', 'mole-conversion': '',
@@ -87,6 +88,7 @@ def writer_examples():
                                          'ion-exchange', 'proton-transfer', 'chosen-product', 'oxidation', 'electrons', 'reaction-match',
                                          'ion-ratio', 'ion-charge', 'shared-pairs', 'bond-gap',
                                          'sample-sort', 'paired-label', 'matter-measure',
+                                         'evidence-sort', 'mass-change', 'density-reading',
                                          'formula-builder', 'ion-symbol', 'formula-sort', 'name-builder',
                                          'particle-counts', 'isotope-symbol', 'isotope-mass', 'periodic-table',
                                          'formula-count', 'formula-mass', 'element-mass', 'mole-conversion',
@@ -147,6 +149,9 @@ def check_markup(name, qtype, control, prompt):
         'sample-sort': "div[@class='stem-chem'][@data-kind='sample-sort'][@data-display='sort'][@data-observations]",
         'paired-label': "div[@class='stem-chem'][@data-kind='sample-sort'][@data-display='paired'][@data-pieces]",
         'matter-measure': "div[@class='stem-chem'][@data-kind='matter-measure'][@data-display='syringe'][@data-readings]",
+        'evidence-sort': "div[@class='stem-chem'][@data-kind='sample-sort'][@data-display='evidence'][@data-observations]",
+        'mass-change': "div[@class='stem-chem'][@data-kind='matter-measure'][@data-display='mass-change']",
+        'density-reading': "div[@class='stem-chem'][@data-kind='density-reading'][@data-readings]",
         'formula-builder': "div[@class='stem-chem'][@data-kind='formula-builder'][@data-elements][@data-copies]",
         'ion-symbol': "div[@class='stem-chem'][@data-kind='ion-symbol']",
         'formula-sort': "div[@class='stem-chem'][@data-kind='formula-sort'][@data-display='types']",
@@ -260,7 +265,7 @@ def grade(examples):
                                ('oxidation', [0, 1, 0, -1]), ('electrons', [2, 2]),
                                ('ion-ratio', [2, -3, 3, 2]), ('ion-charge', [2, 2, 6, -2]),
                                ('shared-pairs', [3, 6, 1, 2]), ('bond-gap', [2, 3, 1.1, 2, .5, 1]),
-                               ('matter-measure', [2.25]), ('formula-builder', [2, 1, 8, 6, 3, 24]),
+                               ('mass-change', [-0.43]), ('matter-measure', [2.25]), ('formula-builder', [2, 1, 8, 6, 3, 24]),
                                ('particle-counts', [34, 30, 36, 30]), ('isotope-symbol', [45, 21, 3]),
                                ('isotope-mass', [63.42]), ('periodic-table', [13, 15, 18]),
                                ('formula-count', [3, 9]), ('element-mass', [3, 36.03, 2, 24.02]),
@@ -272,6 +277,8 @@ def grade(examples):
                                ('reagent', [15]), ('buret', [12.54, 12.52])]:
             assert [float(row.split('|')[-1]) for row in keys.splitlines()
                     if row.startswith('writer-' + name + '|')] == expected
+        assert [row.split('|')[-2:] for row in keys.splitlines()
+                if row.startswith('writer-density-reading|')] == [['string', '4.20']]
         assert [float(line.split('|')[-1]) for line in keys.splitlines()
                 if line.startswith('guided|')] == [4, 3, 2, 1]
 

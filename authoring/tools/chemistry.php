@@ -36,12 +36,12 @@ function chemistrySalt(array $cation, array $anion): string {
 // Validate a single matching exercise by the printed row labels. The player
 // shuffles both sides and uses the resulting option indices at run time.
 function chemistryMatching(DOMXPath $xp, DOMElement $g, ?array $names, ?string $pattern = null,
-        array|int|null $expected = null): bool {
+        array|int|null $expected = null, int $optionLength = 64): bool {
     $options = [];
     foreach ($xp->query('.//ul[contains(concat(" ", normalize-space(@class), " "), " matchans ")]/li', $g) as $li) {
         $parts = $xp->query('./node()[not(self::span[@class="matchletter"])]', $li);
         $option = trim(implode('', array_map(fn($p) => $p->textContent, iterator_to_array($parts))));
-        if ($option === '' || mb_strlen($option) > 64 || ($pattern && !preg_match($pattern, $option))) {
+        if ($option === '' || mb_strlen($option) > $optionLength || ($pattern && !preg_match($pattern, $option))) {
             return false;
         }
         $options[] = $option;
@@ -87,7 +87,7 @@ function chemistrySamples(DOMXPath $xp, DOMElement $g, int $selects): bool {
     $mode = $g->getAttribute('data-display');
     $paired = $mode === 'paired';
     $count = $paired ? 1 : count($labels);
-    if (!in_array($mode, ['sort', 'paired'], true) || count($samples) < 2 || count($samples) > 8
+    if (!in_array($mode, ['sort', 'paired', 'evidence'], true) || count($samples) < 2 || count($samples) > 8
             || count(array_unique($samples)) !== count($samples) || count($labels) < 1 || count($labels) > 2
             || count(array_unique($labels)) !== count($labels) || $selects !== $count * count($samples)
             || array_filter(array_merge($labels, $samples), fn($s) => $s === '' || mb_strlen($s) > 64)
@@ -118,8 +118,10 @@ function chemistrySamples(DOMXPath $xp, DOMElement $g, int $selects): bool {
     }
     $blocks = $xp->query('./div[contains(concat(" ", normalize-space(@class), " "), " stem-work ")]', $g);
     $groups = [];
-    foreach ($blocks as $block) {
-        if (!chemistryMatching($xp, $block, $samples, null, $expected)) {
+    foreach ($blocks as $k => $block) {
+        $categories = $mode === 'evidence' && $k === 0;
+        $reasons = $mode === 'evidence' && $k === 1;
+        if (!chemistryMatching($xp, $block, $samples, null, $categories ? 2 : $expected, $reasons ? 200 : 64)) {
             return false;
         }
         $groups[] = explode('-', $block->getElementsByTagName('select')->item(0)->getAttribute('name'))[0];
@@ -175,6 +177,10 @@ function chemistryGrid(DOMElement $g): bool {
     $symbols = plotList($g, 'data-symbols');
     return count($symbols) === count($groups) * count($periods) && count(array_unique($symbols)) === count($symbols)
         && !array_filter($symbols, fn($s) => !preg_match('/^[A-Z][a-z]?$/D', $s));
+}
+
+function chemistryReading(string $s): bool {
+    return preg_match('/^\d+(?:\.\d{1,6})?$/D', $s) && $s > 0 && $s <= 1000000;
 }
 
 // One [minimum, maximum, decimal places] per submitted field, in DOM order.
@@ -319,13 +325,13 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
         $readings = plotList($g, 'data-readings');
         $gas = in_array($mode, ['syringe', 'tank'], true);
         $count = match ($mode) {
-            'syringe', 'tank', 'volume', 'mass' => 1,
-            'density' => 3, 'fractions' => 4, 'phases' => min(2, $numbers), default => 0
+            'syringe', 'tank', 'volume', 'mass-change' => 1,
+            'density' => 3, 'fractions' => 4, 'phases', 'mass' => min(2, $numbers), default => 0
         };
         if ($size !== $numbers || $numbers !== $count
                 || ($gas || $mode === 'volume' ? !in_array($unit, ['mL', 'L'], true) : $g->hasAttribute('data-unit'))
                 || count($readings) !== ($gas ? 2 : ($mode === 'density' ? 3 : 0))
-                || array_filter($readings, fn($x) => !preg_match('/^\d+(?:\.\d{1,6})?$/D', $x) || $x <= 0 || $x > 1000000)
+                || array_filter($readings, fn($x) => !chemistryReading($x))
                 || ($gas && ($readings[0] == $readings[1] || ($mode === 'tank' && $readings[0] > $readings[1])))) {
             return null;
         }
@@ -337,7 +343,8 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
                 || ($mode === 'fractions' && ($limits[0] != 1 || $limits[2] != 1))) {
             return null;
         }
-        return array_map(fn($limit, $digits) => [0, (float)$limit, (int)$digits], $limits, $places);
+        return array_map(fn($limit, $digits) => [$mode === 'mass-change' ? -(float)$limit : 0,
+            (float)$limit, (int)$digits], $limits, $places);
     }
     if ($kind === 'formula-sort') {
         return $numbers === $size ? array_fill(0, $numbers, [0, 200, 0]) : null;
@@ -532,7 +539,13 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
             $selects++;
         } elseif ($type === 'text') {
             $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
-            if (!in_array($types[$i] ?? '', ['number', 'calculated'], true) || $field->hasAttribute('data-mq')) {
+            // The density pad preserves the exact decimal text, including final zeros.
+            if ($kind === 'density-reading') {
+                if (!in_array($types[$i] ?? '', ['number', 'string'], true) || $field->hasAttribute('data-mq')
+                        || !preg_match('/^(?:\d+\.?\d*|\.\d+)$/D', $key[$i][$name] ?? '')) {
+                    return 'density-reading needs a decimal answer in a plain number or string field';
+                }
+            } elseif (!in_array($types[$i] ?? '', ['number', 'calculated'], true) || $field->hasAttribute('data-mq')) {
                 return 'chemistry models need plain numeric fields for measurements and counts';
             }
             $numbers++;
@@ -782,6 +795,12 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
             break;
         case 'sample-sort':
             $valid = $selects === $fields->length && chemistrySamples($xp, $g, $selects);
+            break;
+        case 'density-reading':
+            $readings = plotList($g, 'data-readings');
+            $valid = $plain && $numbers === 1 && count($readings) === 2
+                && chemistryReading($readings[0]) && chemistryReading($readings[1])
+                && !$g->hasAttribute('data-unit') && !$g->hasAttribute('data-max') && !$g->hasAttribute('data-precision');
             break;
         case 'name-builder':
             $valid = $radios === $fields->length && $radios === 4 * count($groups)
