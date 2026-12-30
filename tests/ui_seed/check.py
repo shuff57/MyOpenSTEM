@@ -575,6 +575,8 @@ def check_teacher_facts_stay(browser):
         def grades(with_points):
             cells = page.locator("#myTable tbody tr:not(.stem-gb-average) .stem-gb-total")
             cells.first.wait_for()
+            link = page.locator("#myTable tr", has_text="Brooks").locator("td a[href*='aid=1&']")
+            assert link.inner_text() == ("10 of 50" if with_points else "20%"), link.inner_text()
             for cell in cells.all():
                 said = cell.inner_text()
                 assert re.search(r"\d+%", said) and bool(points.search(said)) == with_points, (with_points, said)
@@ -740,10 +742,14 @@ def check_gradebook_readable(browser):
     assert "may need help" in said["Whitfield"] and "2 missing" in said["Whitfield"], said
     assert "may need help" in said["Brooks"] and "1 missing" in said["Brooks"] and "1 to grade" in said["Nair"], said
     assert "missing" not in said["Chen"] and "to grade" not in said["Chen"] and "help" not in said["Chen"], said
+    assert "3 of 4 finished" in said["Chen"] and "0 of 4 finished" in said["Whitfield"], said
+    assert page.locator(".stem-gb-counts").is_visible() and page.locator(".stem-gb-key").is_visible()
     shown = page.locator("#myTable tbody td:visible")
     assert shown.count() == 0, "the wide table's cells are in the list"
     # one assignment at a time
     page.locator("#stem-gb-pick").select_option(label="Explain your reasoning")
+    assert "5 of 8 finished" in page.locator(".stem-gb-ways:visible").inner_text()
+    assert not page.locator(".stem-gb-counts").is_visible(), "the class rule is shown as the one assignment's rule"
     assert shown.count() == 9 and shown.filter(has_text="To grade").count() == 4, "unscored answers look like zeros: %s" % shown.all_inner_texts()
     assert shown.filter(has_text="Missing").count() == 3 and overflow(page) <= 0, shown.all_inner_texts()
     page.locator("#stem-gb-pick").select_option(index=0)

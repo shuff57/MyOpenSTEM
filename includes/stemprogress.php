@@ -365,8 +365,8 @@ function stemGradeButton($list, $cid, $root, $class = 'abutton primary stem-grad
     if (count($list) == 0) {
         return '';
     }
-    $shown = $words === '' ? sprintf(_('Start grading (%d)'), count($list)) : $words;
-    $said = $where === '' && $words === '' ? sprintf(_('Start grading (%d waiting)'), count($list)) : trim($shown . ' ' . $where);
+    $shown = $words === '' ? sprintf(_('Start grading (%d waiting)'), count($list)) : $words;
+    $said = trim($shown . ' ' . $where);
     return '<a class="' . $class . '" href="' . Sanitize::encodeStringForDisplay($root . stemWaitingUrl($cid, reset($list)))
         . '" aria-label="' . Sanitize::encodeStringForDisplay($said) . '">' . $shown . '</a>';
 }

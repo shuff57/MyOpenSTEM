@@ -1780,7 +1780,11 @@ thead .stem-gb-sub > span { display: block; white-space: nowrap; }
 .stem-paper-shell table#myTable.stem-gb-all thead th[data-pts]:has(.stem-gb-title) { min-inline-size: 7.25rem; max-inline-size: 10.5rem; }
 .stem-gb-title > span:first-child { text-wrap: balance; }
 .stem-gb-title > .stem-gb-done { white-space: nowrap; }
-.stem-paper-shell .midwrapper .stem-gb-order { margin: 0 0 .5rem; padding: 0; color: var(--stem-quiet); }
+.stem-gb-context { display: flex; gap: 0 1rem; flex-wrap: wrap; justify-content: space-between; }
+.stem-paper-shell .midwrapper .stem-gb-context > p { margin: 0 0 .5rem; padding: 0; color: var(--stem-quiet); font-size: .9375rem; }
+@media (min-width: 641px) {
+    .stem-paper-shell .midwrapper table#myTable.stem-gb-all .trld > label > a { display: inline-block; line-height: 2rem; vertical-align: middle; }
+}
 .stem-paper-shell .stem-gb-sub :is(small, .small, button) { font-size: inherit; }
 /* the sort arrow ends that line, not a line of its own */
 .stem-paper-shell th[aria-sort]:has(.stem-gb-sub)::after { content: none; }
@@ -1793,6 +1797,10 @@ th[aria-sort="descending"] :is(.stem-gb-sub:not(:has(> span)), .stem-gb-sub > sp
 /* one line: the score at the right end, and before it what is said about it */
 .stem-paper-shell table#myTable.stem-gb-all td.r > div { display: flex; flex-flow: row-reverse nowrap; align-items: center; gap: .5rem; }
 .stem-paper-shell table#myTable.stem-gb-all .stem-note { display: inline; }
+/* A partial score needs two short lines. Don't stretch one assignment across its neighbours. */
+.stem-paper-shell table#myTable.stem-gb-all td.r > div:has(> .stem-part) { display: grid; justify-items: end; line-height: 1.3; gap: 0 .375rem; }
+.stem-paper-shell table#myTable.stem-gb-all td.r > div:has(> .stem-part) > a { grid-area: 1 / 2; }
+.stem-paper-shell table#myTable.stem-gb-all td.r > div > .stem-part { grid-column: 1 / -1; grid-row: 2; }
 .stem-paper-shell table#myTable.stem-gb-all .stem-gb-total { border-inline-end: 1px solid var(--stem-border); font-weight: 600; }
 /* the grade alone on its line; the points, and what still waits, small under it */
 .stem-paper-shell table#myTable.stem-gb-all td.stem-gb-total > div { display: block; line-height: 1.3; }
@@ -1809,13 +1817,15 @@ td.stem-gb-total .stem-gb-sub { line-height: 1.3; }
 .stem-paper-shell table#myTable.stem-gb-all td.r a::before { content: ""; position: absolute; inset: 0; }
 :is(.stem-paper-shell table#myTable:is(.stem-gb-all, .stem-roster) td, .stem-who-how, .stem-low-key).stem-low { background-color: var(--stem-low-fill); }
 .stem-paper-shell table#myTable.stem-gb-all tbody th input { margin-inline-end: .5rem; }
-:is(.stem-help-mark, .stem-help-fact) { padding: .1rem .45rem; border: 1px solid var(--stem-control-border); border-radius: 1rem; background: var(--stem-surface); color: var(--stem-ink); font-size: .875rem; font-weight: 400; white-space: nowrap; }
+:is(.stem-help-mark, .stem-help-fact) { padding: .1rem .4rem; border-radius: var(--stem-radius); background: var(--stem-care-fill); color: var(--stem-ink); font-size: .875rem; font-weight: 500; white-space: nowrap; }
 .stem-help-mark { margin-inline-start: .5rem; }
 
 @media (max-width: 640px) {
     .stem-gb-picks { gap: .5rem; }
     .stem-gb-picks > label:has(#stem-gb-pick, #stem-gb-sort) { flex-direction: column; align-items: stretch; gap: .2rem; }
-    .stem-paper-shell .midwrapper :is(.stem-gb-key, .stem-gb-order), .stem-paper-shell #tblcontmyTable:has(> .stem-gb-empty) { display: none; } /* a phone shows no shaded cells */
+    .stem-paper-shell .midwrapper .stem-gb-order, .stem-paper-shell #tblcontmyTable:has(> .stem-gb-empty),
+    .stem-gb-context:has(+ #bigcontmyTable .stem-gb-one) { display: none; }
+    .stem-paper-shell .midwrapper .stem-gb-ways > span { align-self: center; font-size: .9375rem; color: var(--stem-quiet); }
     .stem-paper-shell .stem-gb-picks > label > select { inline-size: 100%; max-inline-size: none; }
     .stem-gb-picks > .stem-gb-section { flex: 1 1 100%; margin-block-end: 0; }
     .stem-gb-picks > label:has(#stem-gb-pick) { flex: 1 1 calc(58% - .5rem); }
@@ -1847,12 +1857,13 @@ td.stem-gb-total .stem-gb-sub { line-height: 1.3; }
     .stem-paper-shell table#myTable.stem-gb-all > tbody > .stem-gb-average { border-block-start: 2px solid var(--stem-control-border); border-radius: 0 0 var(--stem-panel-radius) var(--stem-panel-radius); background: var(--stem-paper); }
     .stem-paper-shell table#myTable.stem-gb-all > tbody > .stem-gb-average > * { border-block-start: 0; }
     .stem-paper-shell table#myTable.stem-gb-all > tbody > tr[hidden] { display: none; }
-    .stem-row-total.stem-low { padding: .1rem .5rem; margin-inline-end: -.5rem; border-radius: var(--stem-radius); background: var(--stem-low-fill); }
-    .stem-row-total[hidden] { display: block; grid-area: 1 / 2 / 3 / auto; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .stem-row-total.stem-low { padding: .1rem .4rem; margin-inline-end: -.4rem; border-radius: var(--stem-radius); background: var(--stem-low-fill); }
+    .stem-row-grade[hidden] { display: block; grid-area: 1 / 2 / 3 / auto; text-align: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .stem-row-grade > small { display: block; color: var(--stem-quiet); font-size: .875rem; font-weight: 400; }
     .stem-row-facts[hidden] { display: block; grid-column: 1; color: var(--stem-quiet); font-size: .95rem; font-weight: 400; }
     .stem-paper-shell table#myTable.stem-gb-all .stem-help-mark { display: none; }
     /* one assignment: its score in place of the percent, and a press on the row opens that work */
-    .stem-paper-shell .stem-gb-one :is(.stem-row-total, .stem-row-facts) { display: none; }
+    .stem-paper-shell .stem-gb-one :is(.stem-row-grade, .stem-row-facts) { display: none; }
     .stem-paper-shell table#myTable.stem-gb-one > tbody > tr > td.stem-picked { position: static; display: block; flex: none; max-inline-size: 60%; padding: .5rem .9rem; border: 0; background: none; }
     .stem-paper-shell table#myTable.stem-gb-one td.stem-picked > a { justify-content: end; }
     .stem-paper-shell table#myTable.stem-gb-one tbody th a::before { content: none; }
@@ -1862,7 +1873,7 @@ td.stem-gb-total .stem-gb-sub { line-height: 1.3; }
     .stem-paper-shell .stem-selecting table#myTable.stem-gb-all tbody th > div > input { grid-area: 1 / 1 / 3 / auto; margin: 0; }
     .stem-paper-shell .stem-selecting table#myTable.stem-gb-all tbody th > div > label { grid-area: 1 / 2; }
     .stem-paper-shell .stem-selecting .stem-row-facts { grid-column: 2; }
-    .stem-paper-shell .stem-selecting .stem-row-total { grid-column: 3; }
+    .stem-paper-shell .stem-selecting .stem-row-grade { grid-column: 3; }
 }
 /* By question: the numbers a teacher acts on; the rest come with "Show all columns" */
 .stem-by-question:not(.stem-all-columns) .stem-col-more { display: none; }
