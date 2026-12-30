@@ -3276,6 +3276,7 @@ def check_join_class(browser):
             forgot = page.locator("a[href*='action=resetpw']")
             assert forgot.count() == 2 and forgot.first.is_visible() and forgot.last.is_visible(), "no way to a new password"
             assert page.get_by_role("alert").get_by_role("link", name="reset your password").count() == 1, "the words of the mistake hold no way out of it"
+            assert "ask your teacher" in page.get_by_role("alert").inner_text(), "students with a sign-in card may have no email"
             assert forgot.last.bounding_box()["y"] > page.locator(".stem-login-submit").bounding_box()["y"], "the way to it has moved"
             # Caps Lock is said beside the password's name, so nothing under it moves
             before = page.locator("#password").bounding_box()["y"]
@@ -3387,7 +3388,7 @@ def check_join_corrections(browser):
             go(page, path)
             code, key = page.locator("#cid"), page.locator("#ekey")
             join = page.get_by_role("button", name="Join class")
-            text = '12sunny "<&>'
+            text = '12sunny "<&> &amp;'
             code.fill(text)
             join.click()
             page.locator("#join-problem").wait_for()
@@ -3409,6 +3410,16 @@ def check_join_corrections(browser):
             context.close()
             if size == "phone":
                 restore()
+        # A username created by an administrator may literally start with a space.
+        # An exact match must still open that account, even with a second, trimmed name.
+        database("UPDATE imas_users SET SID=' kmorgan' WHERE SID='nalvarez'")
+        context, page = open_page(browser, "laptop")
+        sign_in(page, " kmorgan ", "not-the-password")
+        assert page.locator("#stem-login-error").is_visible(), "a username with spaces still needs its password"
+        context.close()
+        context, page = open_page(browser, "laptop", " kmorgan")
+        assert "Algebra 1 - Period 5" in page.locator(".midwrapper").inner_text()
+        context.close()
     finally:
         restore()
 
@@ -3427,6 +3438,7 @@ def check_join_self_study(browser):
             choose, join = page.get_by_label("Choose a class"), page.get_by_role("button", name="Join class")
             note = page.locator("#selfenrollwarn")
             assert join.count() == 1 and join.is_visible(), size + ": nothing to press"
+            assert not page.locator("#cid").evaluate("e => e === document.activeElement"), "focus skipped the class picker"
             assert page.get_by_label("Class code or link").is_visible() and note.inner_text() == "", size
             choose.select_option(label="Algebra 1 - Period 5")
             assert "independent practice" in note.inner_text(), size + ": nothing says what a self-study course is"

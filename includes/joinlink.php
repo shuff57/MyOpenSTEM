@@ -107,12 +107,12 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 {
     global $staticroot;
     $said = [
-        'nocid' => _('Check the class number. Put a dash before the key, like 12-sunny.'),
+        'nocid' => _('Check the class ID. Put a dash before the key, like 12-sunny.'),
         'closed' => _('That class is not taking new students. Ask your teacher to add you.'),
         'nokey' => stemJoinNoMatch((int) $cid, ''),
         'badkey' => stemJoinNoMatch((int) $cid, 'x'),
     ][$why] ?? '';
-    $cid = Sanitize::encodeStringForDisplay($cid);
+    $cid = Sanitize::encodeStringForDisplay($cid, true);
     $atKey = in_array($why, ['nokey', 'badkey'], true);
     $wrong = '<p class="enrollment-wrong" id="join-problem" role="alert">' . $said . '</p>';
     // the one that is wrong is marked and ready to type in; the ID can hold the typo too, and a line under it says how to tell
@@ -121,7 +121,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         return ($said !== '' && $here ? ' autofocus onfocus="this.select()" aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint() : '');
+    $hint = $atKey ? sprintf(_('Check that %s is your class ID.'), $cid) : ($said === '' ? stemJoinHint() : '');
     $note = $atKey ? 'cid-compare' : 'cid-note';
     return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
         . ($hint === '' ? '' : '<span class="enrollment-hint" id="' . $note . '">' . $hint . '</span>')
@@ -130,7 +130,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         . '<div class="enrollment-field stem-join-key-field"><label for="ekey">' . _('Class key') . '</label>'
         . ($atKey ? '' : '<span class="enrollment-hint" id="key-note">' . _('The word your teacher gave you, if any.') . '</span>')
         . '<input type="text" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="'
-        . Sanitize::encodeStringForDisplay($key) . '"' . $mark($atKey ? '' : 'key-note', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
+        . Sanitize::encodeStringForDisplay($key, true) . '"' . $mark($atKey ? '' : 'key-note', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class code? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
@@ -140,7 +140,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
 function stemJoinHint()
 {
-    return _('A code like 12-sunny or a class number.');
+    return _('A code like 12-sunny or a class ID like 12.');
 }
 
 /** What a student does, for the teacher to paste into a message */

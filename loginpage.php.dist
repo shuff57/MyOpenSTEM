@@ -57,7 +57,7 @@ if ($haslogin) {
         // two short lines, so the form stays where it was; an email address typed as the username is the likeliest slip
         $loginHint = strpos(is_string($_POST['username'] ?? null) ? $_POST['username'] : '', '@') !== false
             ? _('Your username may not be your email address. You can also %sreset your password%s.')
-            : _('Try again or %sreset your password%s.');
+            : _('Try again, ask your teacher, or %sreset your password%s.');
     }
 }
 
@@ -138,7 +138,7 @@ require 'header.php';
             <p class="stem-login-recovery"><?= sprintf(_('Forgot %1$susername%3$s or %2$spassword%3$s?'),
                 '<a href="' . $imasroot . '/forms.php?action=lookupusername">', '<a href="' . $resetUrl . '">', '</a>') ?></p>
             <div class="stem-login-accounts">
-                <p><?= $loginWrong ? _('Lost your sign-in card? Ask your teacher.') : _('Have a sign-in card? Sign in above.') ?></p>
+                <p><?= _('Have a sign-in card? Sign in above.') ?></p>
                 <?php if ($leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
                     <a class="abutton stem-login-alt" href="<?= $imasroot ?>/requeststudent.php"><?= _('Join as a student') ?></a>
                 <?php } else { ?>
@@ -200,11 +200,8 @@ require 'header.php';
         field.addEventListener('mousedown', sayCaps);
         field.addEventListener('blur', function () { caps.textContent = ''; });
         button.addEventListener('click', function () { show(field.type === 'password'); });
-        field.form.addEventListener('submit', function () {
-            // Match account creation when a username was copied with extra space. Passwords stay literal.
-            username.value = username.value.trim();
-            show(false); // browsers would remember a visible password as plain text
-        });
+        // Never submit a visible password: browsers would remember it as plain text.
+        field.form.addEventListener('submit', function () { show(false); });
     })();
 </script>
 <?php /* no header here brings it, and the Help menu closes on Escape or a press elsewhere as every menu does */ ?>

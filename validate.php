@@ -230,8 +230,17 @@ if ($haslogin && !$hasusername) {
     ) {
         $query = "SELECT id,password,rights,groupid,jsondata,mfa FROM imas_users WHERE SID=:SID";
         $stm = $DBH->prepare($query);
-        $stm->execute(array(':SID' => Sanitize::onlyString($_POST['username'] ?? '')));
+        $enteredUsername = Sanitize::onlyString($_POST['username'] ?? '');
+        $stm->execute(array(':SID' => $enteredUsername));
         $line = $stm->fetch(PDO::FETCH_ASSOC);
+        // Keep exact names (including intentional leading spaces). For a copied name with
+        // stray whitespace, use the same password and login limits as a hand-typed name.
+        $trimmedUsername = trim($enteredUsername, " \t\r\n");
+        if ($line === false && $trimmedUsername !== $enteredUsername && $trimmedUsername !== ''
+            && strcasecmp($trimmedUsername, 'guest') !== 0) {
+            $stm->execute(array(':SID' => $trimmedUsername));
+            $line = $stm->fetch(PDO::FETCH_ASSOC);
+        }
         if ($line != false) {
             require_once __DIR__ . '/includes/loginlimit.php';
             if (login_isBlocked($line['jsondata'])) {
