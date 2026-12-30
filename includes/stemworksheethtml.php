@@ -57,6 +57,8 @@ function stemWorksheetTextEntry(DOMElement $node): bool {
     $field = $node->firstChild;
     if ($node->tagName !== 'span' || !($field instanceof DOMElement) ||
         $field->tagName !== 'input' || $field->getAttribute('type') !== 'text') return false;
+    // A fixed value can be part of the problem. Keep it on hold.
+    if ($field->hasAttribute('readonly') || $field->hasAttribute('disabled')) return false;
     $preview = $field->nextSibling;
     if (!$preview) return true;
     return $preview instanceof DOMElement && $preview->tagName === 'span' &&
