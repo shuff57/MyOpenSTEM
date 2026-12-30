@@ -14,7 +14,9 @@ function scale(panel) {
     // Thin fine scales to suit the actual printed length (205, 245 or
     // 542 px). Retain both bounds, even when the last interval is shorter.
     const limit = panel.x ? 27 : panel.vertical ? 40 : 100;
-    const pitch = panel.vertical ? [1, 2, 5].find(n => count <= n * limit) : Math.ceil(count / limit);
+    let pitch = panel.vertical ? [1, 2, 5].find(n => count <= n * limit) : Math.ceil(count / limit);
+    // On fine grids, prefer a nearby divisor that gives equal intervals.
+    if (panel.x && pitch >= 3 && count % pitch && !(count % (pitch + 1))) pitch++;
     const major = [5, 4, 6, 7, 3].map(n => count / n).find(n => !(n % pitch)) ||
         Math.max(pitch, Math.round(count / (5 * pitch)) * pitch);
     const zero = -min / step;
@@ -33,8 +35,14 @@ function scale(panel) {
     }
     const value = i => number(min + i * step);
     const gap = ticks[1].i;
-    const spacing = ticks.every(({i}, j) => i === j * gap)
-        ? ' every ' + number(gap * step) : ' at ' + ticks.map(({i}) => value(i)).join(', ');
+    let spacing = ' every ' + number(gap * step);
+    if (!ticks.every(({i}, j) => i === j * gap)) {
+        // Only the first and last gaps can differ. Avoid a long list of
+        // decimal coordinates in the description of a pair of grids.
+        spacing = ticks.length > 3
+            ? ' at both ends and every ' + number(pitch * step) + ' from ' + value(gap) + ' to ' + value(ticks.at(-2).i)
+            : ' at ' + ticks.map(({i}) => value(i)).join(', ');
+    }
     return {count, ticks, value, spacing};
 }
 

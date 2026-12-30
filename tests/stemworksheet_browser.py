@@ -1118,7 +1118,7 @@ def assert_blank_plots(page):
                     if (!pixels.some((v,i) => i%4 === 0 && v<120)) throw new Error('Unlabelled zero');
                 }
                 if (panel.max === 35) {
-                    if (!entry.alt.includes('guides at 0, 2, 4, 6, 8') || !entry.alt.includes('30, 32, 35.'))
+                    if (!entry.alt.includes('0 to 35.') || !entry.alt.includes('every 2 from 2 to 32.'))
                         throw new Error('Missing fine guides or crowded boundary');
                     continue;
                 }
@@ -1127,6 +1127,16 @@ def assert_blank_plots(page):
                     if (Math.min(row[0],row[4],row[8]) >= 230) throw new Error('Missing horizontal guide at ' + i);
                 }
             }
+        }
+        for (const max of [20, 24.25]) {
+            const panels = ['A', 'B'].map(ylabel => ({
+                min:0, max, step:0.25, x:[0,1,2], xlabel:'Time', ylabel
+            }));
+            const result = await addBlankPlots(worksheet, [{slot:0, version:0, panels}]);
+            const alt = result.sheet.questions[0].contextPictures?.[0].alt;
+            if (!alt || (alt.match(/Blank grid/g) || []).length !== 2 ||
+                !alt.includes(max === 20 ? 'guides every 1.' : 'guides at both ends and every 1 from 1 to 23.'))
+                throw new Error('Paired scales must fit a single picture description');
         }
         const over = {...worksheet, figures:{full:{data:'A'.repeat(2000000)}}};
         const skipped = await addBlankPlots(over, blankPlots);
