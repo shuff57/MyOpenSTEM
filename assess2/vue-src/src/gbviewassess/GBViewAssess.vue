@@ -2737,13 +2737,17 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     min-block-size: 2.75rem;
     line-height: 1.35;
   }
-  .gb-savebar .gb-change {
+  /* This link already has a full touch target. Extra padding on phone links would move both buttons. */
+  #app .gb-savebar .gb-change {
     display: inline-flex;
     flex: none;
     align-items: center;
     min-block-size: 2.75rem;
+    max-inline-size: max(5rem, 100% - 13.5rem);
     margin-inline-start: auto;
-    padding-inline-start: .75rem;
+    padding: 0;
+    padding-inline-start: .5rem;
+    text-align: center;
   }
   .gb-savebar .gb-saved:has(> .gb-change) {
     font-size: .9375rem;

@@ -1752,7 +1752,7 @@ def check_grading_stands_still(browser):
     try:
         restore()
         for size in SIZES:
-            for width in ((360, 390) if size == "phone" else (SIZES[size][0],)):
+            for width in ((320, 360, 390) if size == "phone" else (SIZES[size][0],)):
                 context, page = open_page(browser, size, "rrivera")
                 page.set_viewport_size({"width": width, "height": SIZES[size][1]})
                 there = "/assess2/gbviewassess.php?cid=1&aid=2&uid=9&from=waiting&of=4"
@@ -1773,6 +1773,11 @@ def check_grading_stands_still(browser):
                     return link.top > words.bottom - 4 || link.left - words.right >= 4; }"""), (size, width, "the link runs into the words")
                 if size == "phone":
                     assert page.locator(".gb-change").bounding_box()["height"] >= 44, "Change this score is too low for a finger"
+                    assert change.evaluate("""e => {
+                        const r = e.getBoundingClientRect();
+                        return [r.top + 2, r.bottom - 2].every(y =>
+                            e.contains(document.elementFromPoint(r.x + r.width/2, y)));
+                    }"""), (width, "Change this score is covered")
                 assert overflow(page) <= 0, (size, width)
                 # the first change here ends the note about the last student
                 page.locator("#scorebox0").fill("7")
