@@ -26,6 +26,7 @@
       :key="questionData.seed"
       ref = "thisqwrap"
       @focusin = "noteTypingHelp"
+      @input = "noteTypingHelp"
       @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
     />
@@ -37,8 +38,9 @@
     <answer-note
       v-if = "active && answerable"
       :qn = "qn"
-      :hint = "showResultLine ? '' : hint"
-      :more = "hint === '' ? '' : hintBox.longtip"
+      :hint = "showResultLine && onlyBox ? '' : hint"
+      :more = "commonHint ? commonHint.longtip : ''"
+      :part-tips = "partTips"
       :shared-help = "!onlyBox && buttonsOk"
       :unreadable = "unreadableSays"
       :no-try = "triesApply && (!(questionData.try > 0) || changed)"
@@ -160,6 +162,7 @@ export default {
       loadingAttempted: false,
       changed: false,
       typingPart: null,
+      visitedParts: [],
       note: null, // why a press on the button sent nothing
       unreadableSays: '', // what the only answer box can't read, said on the line under it
       previewGradeAppliedSeed: null,
@@ -415,6 +418,15 @@ export default {
       return this.answerBoxes.every(box => box?.qtype === 'number' && box.tip === first.tip &&
         box.longtip === first.longtip && box.calcformat === first.calcformat) ? first : null;
     },
+    partTips () {
+      // Tabbing to the help button may pass through other fields.
+      // Keep the instructions for each visited part, in question order.
+      return this.visitedParts.slice().sort((a, b) => a - b).map(id => ({
+        id,
+        label: this.partLabel(id),
+        more: this.questionData.jsparams?.[id]?.longtip
+      })).filter(part => part.more);
+    },
     hintBox () {
       if (!this.onlyBox && !(this.active && this.answerable)) {
         return null;
@@ -427,8 +439,7 @@ export default {
         return '';
       }
       if (!this.commonHint) {
-        const part = this.$t('gradebook-part_n', { n: Number(this.typingPart) % 1000 + 1 });
-        return part + ' · ' + box.tip.replace(/<br *\/?>/gi, ' ');
+        return this.partLabel(this.typingPart) + ' · ' + box.tip.replace(/<br *\/?>/gi, ' ');
       }
       const plain = (String(box.longtip).match(/<br/g) || []).length === 1; // no rounding or units to mention
       if (plain && !box.calcformat) {
@@ -582,6 +593,9 @@ export default {
         bad.textContent = '';
       }
     },
+    partLabel (id) {
+      return this.$t('gradebook-part_n', { n: Number(id) % 1000 + 1 });
+    },
     noteTypingHelp (event) {
       // When the parts need different instructions, identify the one
       // being edited. Keep its help available as focus moves to More.
@@ -594,6 +608,9 @@ export default {
       const id = entry?.id.match(/^(?:mqinput-)?qn(\d+)$/)?.[1];
       const box = this.questionData.jsparams?.[id];
       this.typingPart = box?.tip && box.longtip && ['number', 'calculated'].includes(box.qtype) ? id : null;
+      if (this.typingPart && !this.commonHint && !this.visitedParts.includes(id)) {
+        this.visitedParts.push(id);
+      }
       // The legacy dropdown otherwise reappears for 250 ms on blur.
       if (this.typingPart && window.curehdd === entry.id) {
         window.hideAllEhTips();
@@ -1002,6 +1019,7 @@ export default {
     'questionData.html': function () {
       // a new copy of the question, holding the answer the server has
       this.typingPart = null;
+      this.visitedParts = [];
       this.changed = false;
     },
     errorMsg: {

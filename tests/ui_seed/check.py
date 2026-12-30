@@ -7090,9 +7090,27 @@ def check_stacked_number_help(browser):
             boxes.first.fill("4")
             boxes.first.press("Tab")
             note.get_by_text("Progress saved", exact=True).wait_for()
-            more.press("Enter")
-            assert note.locator(".answer-more-text").is_visible() and overflow(page) <= 0
-            more.press("Escape")
+            if extra:
+                # A click need not focus the step button. Its change still selects the right part.
+                boxes.first.focus()
+                page.locator(".stem-entry").nth(1).locator(".stem-entry-step").last.evaluate("e => e.click()")
+                assert boxes.nth(1).input_value() and "Part 2 · Enter an integer" in said(page)
+                assert "decimal" not in said(page)
+            boxes.nth(1).focus()
+            for _ in range(12):
+                page.keyboard.press("Tab")
+                if more.evaluate("e => e === document.activeElement"):
+                    break
+            assert more.evaluate("e => e === document.activeElement")
+            page.keyboard.press("Enter")
+            help_text = note.locator(".answer-more-text")
+            assert help_text.is_visible() and overflow(page) <= 0
+            if extra:
+                parts = help_text.locator(":scope > div")
+                assert parts.count() == 3 and "Part 2" in said(page)
+                assert "integer" in parts.nth(1).inner_text() and "decimal" not in parts.nth(1).inner_text()
+                assert "decimal" in parts.last.inner_text()
+            page.keyboard.press("Escape")
             assert more.get_attribute("aria-expanded") == "false"
             boxes.nth(1).fill("8")
             boxes.last.fill("6")
@@ -7100,9 +7118,11 @@ def check_stacked_number_help(browser):
             page.locator(".scoreresult:visible", has_text="Partially correct").first.wait_for()
             boxes.nth(1).focus()
             assert more.is_visible() and not page.locator("#ehdd").is_visible()
+            if extra:
+                assert "Part 2 · Enter an integer" in said(page) and "decimal" not in said(page)
             boxes.nth(1).fill("7")
             answer_button(page).first.click()
-            page.locator(".scoreresult:visible", has_text="Correct").first.wait_for()
+            page.locator(".scoreresult.correct:visible", has_text="10 of 10").first.wait_for()
             context.close()
         finally:
             restore()
