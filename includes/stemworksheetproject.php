@@ -436,8 +436,9 @@ function stemWorksheetForms(PDO $db, int $cid, int $aid, array $draft, bool $can
         if ($blankPlots !== null) foreach ($form['questions'] as $slot => $item) {
             if (!isset($item['pendingBlankPlot'])) continue;
             unset($form['questions'][$slot]['pendingBlankPlot']);
-            // Still identify every omitted panel if the worksheet reaches the figure limit.
-            $blankPlots[] = ['slot' => $slot, 'version' => $i] + (count($blankPlots) < 150 ? $item['pendingBlankPlot'] : []);
+            // The editor counts unique images, not positions. Multiple
+            // questions and versions may share a single paper scale.
+            $blankPlots[] = ['slot' => $slot, 'version' => $i] + $item['pendingBlankPlot'];
         }
         // Separate temporary drawings before validating or caching the forms.
         // The ordinary worksheet remains safe if a client ignores the extra data.

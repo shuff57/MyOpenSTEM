@@ -1138,6 +1138,15 @@ def assert_blank_plots(page):
                 !alt.includes(max === 20 ? 'guides every 1.' : 'guides at both ends and every 1 from 1 to 23.'))
                 throw new Error('Paired scales must fit a single picture description');
         }
+        const repeated = {questions: Array.from({length:19}, () => ({
+            html:'Test', versions:Array.from({length:7}, () => ({html:'Test'}))
+        }))};
+        const scales = Array.from({length:152}, (_, i) => ({
+            slot:i%19, version:Math.floor(i/19), panels:blankPlots[0].panels
+        }));
+        const shared = await addBlankPlots(repeated, scales);
+        if (shared.added !== 152 || Object.keys(shared.sheet.figures).length !== 1 ||
+            !shared.sheet.questions[18].versions[6].contextPictures) throw new Error('Repeated graph lost');
         const over = {...worksheet, figures:{full:{data:'A'.repeat(2000000)}}};
         const skipped = await addBlankPlots(over, blankPlots);
         if (skipped.sheet !== over || skipped.skipped.length !== 2) throw new Error('Do not add excess pictures');

@@ -247,7 +247,7 @@ foreach (['', $angle, $nestedKey] as $illustration) {
 require_once 'assess2/AssessInfo.php';
 $snapshot = new class($axis, $calculation) extends AssessInfo {
     private array $fixture;
-    public function __construct(string $svg, array $example) {
+    public function __construct(string $svg, array $example, private int $slots = 1) {
         $this->fixture = ['id' => 8, 'qtype' => $example['type'], 'control' => $example['control'],
             'qtext' => $svg . $example['text'], 'qcontrol' => '', 'answer' => '', 'solution' => '',
             'solnopts' => 0, 'hasimg' => 0, 'a11yalttype' => 0, 'a11yalt' => 0, 'solutionopts' => 0,
@@ -256,7 +256,7 @@ $snapshot = new class($axis, $calculation) extends AssessInfo {
     public function getSetting($key) { return ['shuffle' => 4, 'name' => 'Fixture', 'intro' => ''][$key]; }
     public function overrideSetting($key, $value) {}
     public function assignQuestionsAndSeeds($ispractice = false, $attempt = 0, $oldquestions = false, $oldseeds = false) {
-        return [[31], [7]];
+        return [range(31, 30 + $this->slots), array_fill(0, $this->slots, 7)];
     }
     public function extractSettings($keys) { return []; }
     public function getQuestionSettings($id) { return ['questionsetid' => 8, 'points_possible' => 4]; }
@@ -334,6 +334,13 @@ checkPaper($newPaper === $oldPaper && count($blankPlots) === 2 && array_column($
     $blankPlots[0]['panels'] === $blankPlots[1]['panels'] && $blankPlots[0]['panels'][0]['x'] === [0.0, 1.0] &&
     !preg_match('/7723|PRIVATE|answer|qn[0-9]|<|>/', json_encode($blankPlots)) &&
     !str_contains(json_encode($newPaper), 'pendingBlankPlot'), 'Blank graph settings are public, per version and transient');
+
+$repeated = new $plotClass('', $plotQuestion, 19);
+$allPanels = [];
+$manyForms = stemWorksheetForms($DBH, 1, 2, [], false, '', $repeated, 0, 8, blankPlots: $allPanels);
+checkPaper(count($allPanels) === 152 && count(array_column($allPanels, 'panels')) === 152 &&
+    $allPanels[151] === ['slot' => 18, 'version' => 7, 'panels' => $blankPlots[0]['panels']] &&
+    !str_contains(json_encode($manyForms), 'pendingBlankPlot'), 'Repeated scales count as one picture across eight versions');
 
 $blank = static function (string $content, string $origin = 'native'): array {
     $scale = [];

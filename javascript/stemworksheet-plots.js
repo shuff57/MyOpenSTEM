@@ -156,6 +156,7 @@ export async function addBlankPlots(sheet, plots) {
     let bytes = Object.values(figures).reduce((sum, f) => sum + f.data.length, 0);
     let added = 0;
     const skipped = [];
+    const rendered = new Map();
     for (const {slot, version, panels} of plots) {
         const question = next.questions[slot];
         const item = version ? question?.versions?.[version - 1] : question;
@@ -164,13 +165,18 @@ export async function addBlankPlots(sheet, plots) {
                 item.contextPictures?.length || item.html.includes('<img') || item.context?.includes('<img') ||
                 (!slot && sheet.directionsHtml?.includes('<img')) ||
                 (slot === next.questions.length - 1 && sheet.endingHtml?.includes('<img'))) throw new Error('Plot not available');
-            const {figure, alt} = paper(panels);
-            const id = await mediaId(figure);
-            if (!figures[id]) {
-                if (Object.keys(figures).length >= 150 || bytes + figure.data.length > 2000000) throw new Error('Figure limit');
-                figures[id] = figure;
-                bytes += figure.data.length;
+            const spec = JSON.stringify(panels);
+            if (!rendered.has(spec)) {
+                const {figure, alt} = paper(panels);
+                const id = await mediaId(figure);
+                if (!figures[id]) {
+                    if (Object.keys(figures).length >= 150 || bytes + figure.data.length > 2000000) throw new Error('Figure limit');
+                    figures[id] = figure;
+                    bytes += figure.data.length;
+                }
+                rendered.set(spec, {id, alt});
             }
+            const {id, alt} = rendered.get(spec);
             const img = document.createElement('img');
             img.setAttribute('src', '#stem-worksheet-figure-' + id);
             img.alt = alt;
