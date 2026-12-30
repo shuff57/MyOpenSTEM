@@ -72,6 +72,32 @@ function compactGroups(body, height) {
     return groups;
 }
 
+// A short caption can belong to the context or to the prompt. Count
+// rendered lines so that a reading passage, table or answered part never
+// counts as a lone graph. Count text runs on the same line just once.
+function figureIntroduction(body, original) {
+    if (!original || !body.querySelector('.sheet-context img, .sheet-prompt img')) return false;
+    const prompt = body.querySelector('.sheet-prompt');
+    if (prompt && (prompt.textContent.trim() === original.textContent.trim() ||
+        prompt.querySelector('table, ol, ul, hr, .sheet-part, .sheet-choice-hint, .afterquestion'))) return false;
+    const doc = body.ownerDocument;
+    const measure = doc.createRange();
+    let lines = 0, bottom = -Infinity;
+    for (const block of body.querySelectorAll('.sheet-context, .sheet-prompt')) {
+        const walker = doc.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+            if (blank(walker.currentNode)) continue;
+            measure.selectNodeContents(walker.currentNode);
+            for (const rect of measure.getClientRects()) {
+                if (!rect.width || !rect.height) continue;
+                if (rect.top >= bottom && ++lines > 2) return false;
+                bottom = Math.max(bottom, rect.bottom);
+            }
+        }
+    }
+    return true;
+}
+
 function tableCuts(table, cuts) {
     const rows = [...table.rows];
     const header = table.tHead ? [...table.tHead.rows] :
@@ -204,21 +230,13 @@ export function splitPageSection(section, main) {
     }
     // A table and graph may each fit on a fresh page but not together.
     // In that case let the table split before detaching it from the graph.
-    function waitingForPrompt() {
-        const prompt = body.querySelector('.sheet-prompt');
-        if (prompt?.textContent.trim() || prompt?.querySelector('table, hr')) return false;
-        const original = source.querySelector('.sheet-prompt');
-        return original && (original.textContent.trim() || !prompt?.querySelector('img')) &&
-            body.querySelector('.sheet-context img, .sheet-prompt img');
-    }
-    if (waitingForPrompt()) {
+    const original = source.querySelector('.sheet-prompt');
+    if (figureIntroduction(body, original)) {
         if (cut !== cuts[low]) {
             cut = cuts[low];
             showPrefix(cut);
         }
-        // Try a new sheet only for a picture without any accompanying
-        // text. Never displace an illustrated reading passage.
-        if (main.childElementCount > 1 && waitingForPrompt() && !body.querySelector('.sheet-context')?.textContent.trim()) {
+        if (main.childElementCount > 1 && figureIntroduction(body, original)) {
             body.replaceChildren(source);
             return section;
         }

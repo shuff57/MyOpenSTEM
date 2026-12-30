@@ -2417,6 +2417,29 @@ def assert_paper_groups(page):
                 throw Error('Stranded illustrated introduction, captioned=' + captioned);
             }
         }
+        // A full reading passage can stay on this sheet without
+        // pulling a few options or rows out of the following response.
+        for (const widget of ['<table>' + '<tr><td>ROW</td></tr>'.repeat(6) + '</table>', hint + choices]) {
+            main.innerHTML = '<section><div class="sheet-context"><img width="80" height="70" alt="Chart">' +
+                '<p>A line of reading.</p>'.repeat(4) + '</div><div class="sheet-prompt"><p>LEAD</p>' + widget + '</div></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent.includes('LEAD') || !next.textContent.includes('LEAD') || next.querySelector('img') ||
+                first.querySelector('tr, li') || !next.querySelector('tr, li')) {
+                throw Error('Pulled part of a response into an illustrated passage');
+            }
+        }
+        // Some editors put the caption in the prompt. Try the opening
+        // of a table as well as a list with a separate answer instruction.
+        for (const widget of ['<table>' + '<tr><td>ROW</td></tr>'.repeat(6) + '</table>', hint + choices]) {
+            main.innerHTML = '<section><div class="sheet-prompt"><img width="80" height="130" alt="Chart">' +
+                '<p>Figure 1</p><p>USE THE GRAPH</p>' + widget + '</div></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (!first.textContent.includes('USE THE GRAPH') || !first.querySelector('tr, li') || next.querySelector('img')) {
+                throw Error('Stranded an inline picture and caption');
+            }
+        }
         // Don't strand a picture by itself under a preceding question.
         main.innerHTML = '<div style="height:100px">EARLIER</div><section>' +
             '<div class="sheet-context"><img width="100" height="110" alt="Chart" /></div>' +
