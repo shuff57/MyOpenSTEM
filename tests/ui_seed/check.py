@@ -567,7 +567,9 @@ def check_teacher_facts_stay(browser):
         database("UPDATE imas_users SET FirstName='Christopher',LastName='Montgomery-Vanderbilt' WHERE id=7",
                  "UPDATE imas_students SET timelimitmult=1.5 WHERE courseid=1 AND userid=7",
                  "UPDATE imas_students SET locked=UNIX_TIMESTAMP()-9 WHERE courseid=1 AND userid=8",
-                 "INSERT INTO imas_gbitems (id,courseid,name,points,showdate,gbcategory,outcomes) VALUES (71,1,'Paper quiz',10,UNIX_TIMESTAMP()-86400,0,'')")
+                 "UPDATE imas_students SET gbcomment='Keep it up' WHERE courseid=1 AND userid=6",
+                 "INSERT INTO imas_gbitems (id,courseid,name,points,showdate,gbcategory,outcomes) VALUES (71,1,'Paper quiz',10,UNIX_TIMESTAMP()-86400,0,'')",
+                 "INSERT INTO imas_grades (gradetype,gradetypeid,userid,score,feedback) VALUES ('offline',71,6,8,'')")
         context, page = open_page(browser, "laptop", "rrivera")
         go(page, "/course/gradebook.php?cid=1")
         points = re.compile(r"\b\d+(\.\d+)? of \d+\b")
@@ -575,6 +577,10 @@ def check_teacher_facts_stay(browser):
         def grades(with_points):
             cells = page.locator("#myTable tbody tr:not(.stem-gb-average) .stem-gb-total")
             cells.first.wait_for()
+            link = page.locator("#myTable tr", has_text="Brooks").locator("td a[href*='aid=1&']")
+            assert link.inner_text() == ("10 of 50" if with_points else "20%"), link.inner_text()
+            paper = page.locator("#myTable tr", has_text="Brooks").locator("td a[href*='gbitem=71']")
+            assert paper.inner_text() == ("8 of 10" if with_points else "80%"), paper.inner_text()
             for cell in cells.all():
                 said = cell.inner_text()
                 assert re.search(r"\d+%", said) and bool(points.search(said)) == with_points, (with_points, said)
@@ -600,6 +606,14 @@ def check_teacher_facts_stay(browser):
         paper = next(head for head in heads if "Paper quiz" in head)
         assert "10 pts" in paper and "Due" not in paper, "the day students see it is called a due date: " + paper
         assert any("Due" in head for head in heads), heads
+        locked = page.locator("#myTable tbody label.greystrike")
+        assert locked.count() == 1 and locked.evaluate("""label =>
+            getComputedStyle(label).textDecorationLine.includes('line-through') &&
+            getComputedStyle(label.querySelector('a')).display === 'inline'"""), "locked names lose their strikethrough"
+        # The comment opens the student like the name, without ticking a selection box.
+        page.locator("#myTable tbody th .stem-feedback-sign").click()
+        page.wait_for_url("**/gradebook.php?cid=1&stu=6")
+        assert page.locator("#stem-stu-notes[open]").count() == 1
         context.close()
 
         for size, width in (("laptop", 1280), ("laptop", 768), ("laptop", 601), ("phone", 390)):
@@ -740,12 +754,25 @@ def check_gradebook_readable(browser):
     assert "may need help" in said["Whitfield"] and "2 missing" in said["Whitfield"], said
     assert "may need help" in said["Brooks"] and "1 missing" in said["Brooks"] and "1 to grade" in said["Nair"], said
     assert "missing" not in said["Chen"] and "to grade" not in said["Chen"] and "help" not in said["Chen"], said
+    assert "3 of 4 finished" in said["Chen"] and "0 of 4 finished" in said["Whitfield"], said
+    assert page.locator(".stem-gb-counts").is_visible() and page.locator(".stem-gb-key").is_visible()
+    assert "Ungraded answers count as 0 for now." in page.locator(".stem-gb-counts").inner_text()
+    assert not page.locator(".stem-gb-key .stem-feedback-sign").is_visible()
+    shade = lambda box: box.evaluate("e => getComputedStyle(e).backgroundColor")
+    tinted = shade(page.locator(".stem-gb-key .stem-low-key"))
+    assert tinted != "rgba(0, 0, 0, 0)" and shade(rows.filter(has_text="Price").locator(".stem-row-facts .stem-missing")) == tinted
     shown = page.locator("#myTable tbody td:visible")
     assert shown.count() == 0, "the wide table's cells are in the list"
     # one assignment at a time
     page.locator("#stem-gb-pick").select_option(label="Explain your reasoning")
+    assert "5 of 8 finished" in page.locator(".stem-gb-ways:visible").inner_text()
+    assert not page.locator(".stem-gb-counts").is_visible(), "the class rule is shown as the one assignment's rule"
     assert shown.count() == 9 and shown.filter(has_text="To grade").count() == 4, "unscored answers look like zeros: %s" % shown.all_inner_texts()
     assert shown.filter(has_text="Missing").count() == 3 and overflow(page) <= 0, shown.all_inner_texts()
+    assert shade(shown.filter(has_text="Missing").first) == tinted
+    page.locator("#stem-gb-pick").select_option(label="Linear equations practice")
+    assert page.locator(".stem-gb-key .stem-feedback-sign").is_visible()
+    assert shade(shown.filter(has_text="10 of 50").first) == tinted
     page.locator("#stem-gb-pick").select_option(index=0)
     assert shown.count() == 0, "the list does not come back"
     page.locator("#stem-gb-sort").select_option(label="Lowest first")
@@ -763,6 +790,10 @@ def check_gradebook_readable(browser):
     heading = page.locator("#myTable thead th", has_text="Linear equations practice")
     heading.wait_for()
     assert heading.bounding_box()["width"] >= 80, "column headings squeezed"
+    part = page.locator("#myTable td .stem-part", has_text="3 of 5 answered")
+    score = part.locator("..").locator("a").bounding_box()
+    note = part.bounding_box()
+    assert note["y"] > score["y"] and abs(note["x"] + note["width"] - score["x"] - score["width"]) <= 2, (score, note)
     assert page.locator("#myTable tbody td .stem-to-grade").count() == 4, "unscored answers look like zeros"
     assert page.get_by_role("link", name="Start grading (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
@@ -2633,6 +2664,8 @@ def check_gradebook_phone_links(browser):
                 page.set_viewport_size({"width": width, "height": 800})
                 go(page, "/course/gradebook.php?cid=1")
                 picks = page.locator(".stem-gb-picks > label:visible")
+                assert page.locator(".stem-gb-mixed").is_visible(), "mixed work needs a key for completion counts"
+                assert "3 of 4 finished" in page.locator("#myTable tr", has_text="Chen").inner_text()
                 boxes = [box.bounding_box() for box in picks.all()]
                 assert len(boxes) == 2 + sections and overflow(page) <= 0, (width, sections, boxes)
                 assert abs(boxes[-1]["y"] - boxes[-2]["y"]) < 2, "%d: the order drops to its own line" % width
@@ -2650,6 +2683,27 @@ def check_gradebook_phone_links(browser):
         links.first.click()
         page.wait_for_url("**/isolateassessgrade.php*")
         assert page.locator("h1").inner_text() == "Linear equations practice"
+        # Excusing everyone from one assignment leaves completion counts for the other three.
+        database("INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) "
+                 "SELECT userid,courseid,'A',4,UNIX_TIMESTAMP() FROM imas_students WHERE courseid=1")
+        go(page, "/course/gradebook.php?cid=1")
+        assert "3 of 3 finished" in page.locator("#myTable tr", has_text="Chen").inner_text()
+        # A visible assignment outside the grade can have answers to grade without any zeros in the total.
+        database("UPDATE imas_assessments SET cntingb=3 WHERE courseid=1 AND id=2")
+        go(page, "/course/gradebook.php?cid=1&gbmode=3")
+        assert "Explain your reasoning" in page.locator("#stem-gb-pick").text_content()
+        assert "Ungraded answers" not in page.locator(".stem-gb-counts").inner_text()
+        database("UPDATE imas_assessments SET cntingb=1 WHERE courseid=1 AND id=2")
+        # When the class has just opened, work can be counted before a grade exists.
+        database("UPDATE imas_assessments SET startdate=UNIX_TIMESTAMP()-3600,enddate=UNIX_TIMESTAMP()+86400 WHERE courseid=1 AND id IN (1,2,3)",
+                 "UPDATE imas_gbitems SET cntingb=0 WHERE courseid=1",
+                 "UPDATE imas_forums SET cntingb=0 WHERE courseid=1",
+                 "UPDATE imas_students SET locked=UNIX_TIMESTAMP()-60 WHERE courseid=1 AND userid IN "
+                 "(SELECT userid FROM imas_assessment_records WHERE assessmentid=2)")
+        go(page, "/course/gradebook.php?cid=1")
+        sam = page.locator("#myTable tr", has_text="Whitfield")
+        assert "0 of 3 finished" in sam.inner_text() and not sam.locator(".stem-row-total").count(), sam.inner_text()
+        assert "Ungraded answers" not in page.locator(".stem-gb-counts").inner_text()
         context.close()
     finally:
         restore()
