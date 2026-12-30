@@ -93,6 +93,7 @@ if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
 <style media="print">
 div.breadcrumb { display:none;}
 #headerlogo { display:none;}
+.stem-shading { display:none;}
 </style>
 <script>
 var imasroot = '<?php echo $imasroot; ?>'; var cid = <?php echo (isset($cid) && is_numeric($cid))?$cid:0; ?>;

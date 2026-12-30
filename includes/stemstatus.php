@@ -10,6 +10,19 @@ require_once __DIR__ . '/stemwords.php';
 require_once __DIR__ . '/exceptionfuncs.php';
 require_once __DIR__ . '/reqscorefuncs.php';
 
+/** A zero on unopened work may be an explicit grade or just the empty record's default. */
+function stemRecordedScore($record)
+{
+    if ($record['score'] > 0) {
+        return true;
+    }
+    if (empty($record['paper'])) {
+        return false;
+    }
+    $data = json_decode(Sanitize::gzexpand($record['paper']), true);
+    return isset($data['scoreoverride']);
+}
+
 /**
  * Where one assessment record stands.
  * @param array|null $rec  imas_assessment_records row (status, lastchange, timelimitexp, scoreddata) or null;
@@ -337,10 +350,15 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
     $scored = [];
     if ($closed = array_merge($past, $older)) {
         $ph = Sanitize::generateQueryPlaceholders($closed);
-        $stm = $DBH->prepare("SELECT assessmentid FROM imas_assessment_records
-            WHERE userid=? AND score>0 AND assessmentid IN ($ph)");
+        $stm = $DBH->prepare("SELECT assessmentid,score,
+            IF(lastchange=0 AND (status&3)=0 AND score=0,scoreddata,NULL) AS paper
+            FROM imas_assessment_records WHERE userid=? AND assessmentid IN ($ph)");
         $stm->execute(array_merge([$uid], array_column($closed, 'id')));
-        $scored = array_flip($stm->fetchAll(PDO::FETCH_COLUMN));
+        while ($record = $stm->fetch(PDO::FETCH_ASSOC)) {
+            if (stemRecordedScore($record)) {
+                $scored[$record['assessmentid']] = true;
+            }
+        }
     }
     $notDone = 0;
     $before = 0; // the part of that which was due before this student joined

@@ -137,6 +137,10 @@ $count('done long ago still counts', [1, 4], function () use ($age) {
 $count('missed long ago is not done', [1, 4], function () use ($age) {
     $age('explain');
 });
+$count('a zero entered on paper is still recorded work', [2, 4], function () use ($run, $aid, $uid) {
+    $run('INSERT INTO imas_assessment_records (assessmentid,userid,score,scoreddata) VALUES (?,?,0,?)',
+        [$aid['explain'], $uid, gzcompress(json_encode(['scoreoverride' => 0]))]);
+});
 $count('a score typed in for old work done on paper', [2, 4], function () use ($age, $run, $aid, $uid) {
     $age('explain');
     $run("INSERT INTO imas_assessment_records (assessmentid,userid,score,scoreddata) VALUES (?,?,8,'')", [$aid['explain'], $uid]);

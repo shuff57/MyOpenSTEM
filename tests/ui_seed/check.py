@@ -561,6 +561,30 @@ def check_paper_work_not_missing(browser):
         page.locator(".stem-scores > summary").click()
         row = page.locator("#myTable tr", has_text="Whitfield")
         assert "Missing" in row.inner_text() and row.locator("a[href*='uid=8']").first.inner_text().strip() == "0"
+        # A teacher can deliberately enter the very same score. Only the saved override distinguishes it.
+        database("UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=1 AND userid=8"
+                 % zlib.compress(json.dumps({"scoreoverride": 0}).encode()).hex())
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "0 of 50" in page.locator(".stem-who-finished li", has_text="Whitfield").inner_text()
+        assert page.locator(".stem-who-none, .stem-who-sum form").count() == 0
+        page.locator(".stem-scores > summary").click()
+        assert "Score entered" in row.inner_text() and "Missing" not in row.inner_text()
+        context.close()
+    finally:
+        restore()
+
+
+def check_results_missing_matches_roster(browser):
+    """Do not mark unopened work missing if the student might not be responsible for it."""
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        for settings in ("cntingb=0", "cntingb=1,reqscorejson='[3,1,1]'"):
+            database("UPDATE imas_assessments SET %s WHERE id=1" % settings)
+            go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+            no_work = page.locator(".stem-who-none li", has_text="Whitfield")
+            assert no_work.is_visible() and "Missing" not in no_work.inner_text(), settings
+            page.locator(".stem-scores > summary").click()
+            assert "Not started" in page.locator("#myTable tr", has_text="Whitfield").inner_text(), settings
         context.close()
     finally:
         restore()
@@ -632,6 +656,7 @@ def check_teacher_screens_lead(browser):
         first = trouble.locator("li").first
         page.emulate_media(media="print")
         assert "Question 1 Slope between two points" in " ".join(first.inner_text().split())
+        assert not page.locator(".stem-low-key").is_visible(), "the printed key explains shading that does not print"
         page.emulate_media(media="screen")
         first.scroll_into_view_if_needed()
         assert first.evaluate("""row => {
