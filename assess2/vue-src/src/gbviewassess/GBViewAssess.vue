@@ -313,7 +313,7 @@
             >
               {{ $t('gradebook-clear_attempt') }}
             </button>
-            <template v-if="!isByQuestion && canEdit && aData.keepscore === 'last' && curAver < aData.assess_versions.length - 1">
+            <template v-if="!isByQuestion && canEdit && aData.keepscore === 'last' && curAver < lastAttempt">
               <button
                 type="button"
                 :disabled="mustSaveBeforeMove || !canSubmit || isSaving"
@@ -758,7 +758,7 @@
           v-if = "showCategories"
           :data = "curQuestionVers"
         />
-        <gb-clear-attempts />
+        <gb-clear-attempts :must-save="mustSaveBeforeMove" :busy="!canSubmit || isSaving" />
       </div>
     </div>
     <p v-if="openingVersion" role="status" class="gb-loading-version">{{ $t('loading') }}</p>
@@ -776,7 +776,7 @@
 </template>
 
 <script>
-import { store, actions } from './gbstore';
+import { store, actions, lastAttemptIndex, freshAttemptsUrl } from './gbstore';
 import { needsGrade } from './needsGrade';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
@@ -874,6 +874,9 @@ export default {
     openingVersion () {
       return store.openingVersion;
     },
+    lastAttempt () {
+      return lastAttemptIndex();
+    },
     mustSaveBeforeMove () {
       return this.dirty || this.isFailed || store.unsure;
     },
@@ -881,11 +884,7 @@ export default {
       return store.orderUnknown;
     },
     attemptsUrl () {
-      // A link to the old position could now select a different attempt.
-      const url = new URL(window.location.href);
-      url.searchParams.delete('av');
-      url.searchParams.delete('qv');
-      return url.href;
+      return freshAttemptsUrl().href;
     },
     canSave () {
       return this.canSubmit && Object.keys(store.badScores).length === 0;
@@ -1458,15 +1457,30 @@ export default {
       }
       store.confirmObj = { body, ok: 'gradebook-discard_switch', action };
     },
+    // Put focus back on the button before its menu closes. If the new version
+    // has to load, that button becomes inert until the response arrives.
+    switchFrom (id, warning, load) {
+      const button = document.getElementById(id);
+      button?.focus({ preventScroll: true });
+      const open = () => {
+        load();
+        if (store.openingVersion) {
+          this.versionButton = button;
+        }
+      };
+      if (warning) {
+        this.confirmSwitch(warning, open);
+      } else {
+        open();
+      }
+    },
     changeAssessVersion (val) {
       if (val === store.curAver) {
         return; // not a change - abort
       }
-      if (this.dirty) {
-        this.confirmSwitch('gradebook-unsaved_warn', () => this.doChangeAssessVersion(val, this.discardAll));
-      } else {
-        this.doChangeAssessVersion(val);
-      }
+      const discard = this.dirty;
+      this.switchFrom('assess_select', discard && 'gradebook-unsaved_warn',
+        () => this.doChangeAssessVersion(val, discard ? this.discardAll : null));
     },
     doChangeAssessVersion (val, beforeSet) {
       if (val !== store.curAver) {
@@ -1501,12 +1515,8 @@ export default {
       if (Object.keys(store.badScores).some(key => key.startsWith(qn + '-'))) {
         hasUnsaved = true;
       }
-      if (hasUnsaved) {
-        this.confirmSwitch('gradebook-unsaved_question', () =>
-          actions.loadGbQuestionVersion(qn, val, false, () => actions.discardQuestion(qn)));
-      } else {
-        actions.loadGbQuestionVersion(qn, val);
-      }
+      this.switchFrom('qselect' + qn, hasUnsaved && 'gradebook-unsaved_question',
+        () => actions.loadGbQuestionVersion(qn, val, false, hasUnsaved ? () => actions.discardQuestion(qn) : null));
     },
     updateFeedback (val) {
       actions.setFeedback(null, val);
@@ -1730,6 +1740,16 @@ export default {
     },
     clearError () {
       store.errorMsg = null;
+      this.restoreVersionFocus();
+    },
+    restoreVersionFocus () {
+      const button = this.versionButton;
+      this.versionButton = null;
+      this.$nextTick(() => {
+        if (document.activeElement === document.body && button?.isConnected) {
+          button.focus();
+        }
+      });
     },
     closeConfirm () {
       store.confirmObj = null;
@@ -1884,6 +1904,10 @@ export default {
       }
     },
     openingVersion (loading) {
+      if (!loading && this.versionButton && !this.hasError) {
+        this.restoreVersionFocus();
+        return;
+      }
       // An automatic question load on the next student's page can temporarily
       // make the first empty score inert. Keep the keyboard there after it loads.
       if (!loading && this.saysGraded && !this.hasError && window.matchMedia('(hover: hover)').matches) {

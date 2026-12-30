@@ -2601,6 +2601,7 @@ def check_feedback_on_other_versions(browser):
             assert showing() == initial and comment() == "Do not send this." and box.input_value() == "7"
             change(1 - initial).get_by_role("button", name="Discard and switch").click()
             wait_until(page, lambda: showing() != initial, "did not switch")
+            page.wait_for_function("id => document.activeElement.id === id", arg=menu)
             assert comment() == "Prior comment." and box.input_value() != "7"
             if question:
                 assert page.locator("#scorebox1").input_value() == "5", "switching erased a different question’s score"
@@ -2617,6 +2618,7 @@ def check_feedback_on_other_versions(browser):
             field.fill("Temporary comment.")
             change(initial).get_by_role("button", name="Discard and switch").click()
             wait_until(page, lambda: showing() == initial, "did not return")
+            page.wait_for_function("id => document.activeElement.id === id", arg=menu)
             assert comment() == "Prior comment." and record(aid, uid) == after
             # The server recorded this save, but the browser never saw its reply.
             field.fill("Did that save?")
@@ -2692,9 +2694,11 @@ def check_move_attempt(browser):
         return [(q["tries"][0][0]["stuans"], q.get("feedback")) for q in questions]
 
     try:
-        for lost in (False, True):
+        for lost, practice in ((False, False), (True, False), (False, True), (True, True)):
             restore()
             work = record(2, 7)[2]
+            if practice:
+                database("UPDATE imas_assessment_records SET practicedata=scoreddata,status=status|16 WHERE assessmentid=2 AND userid=7")
             versions = work["assess_versions"]
             versions.append(json.loads(json.dumps(versions[0])))
             for version, word in zip(versions, ("First", "Second")):
@@ -2712,6 +2716,9 @@ def check_move_attempt(browser):
             move = page.get_by_role("button", name="Make this the last attempt", exact=True)
             move.wait_for()
             assert field.input_value() == "First saved comment."
+            if practice and lost:
+                # A teacher may have followed a link to the question without an attempt number.
+                page.evaluate("history.replaceState(null, '', '?cid=1&aid=2&uid=7#qwrap1')")
             requests = []
             page.on("request", lambda r: requests.append(r) if "gbsetlast.php" in r.url else None)
             field.fill("Only for first.")
@@ -2739,6 +2746,7 @@ def check_move_attempt(browser):
                 reload.wait_for()
                 assert score.count() == 0 and field.count() == 0, "editable attempts in an unknown order"
                 assert overflow(page) <= 0 and "av=" not in reload.get_attribute("href")
+                assert "#" not in reload.get_attribute("href")
                 reload.click()
             else:
                 held[0].continue_()
@@ -2746,6 +2754,86 @@ def check_move_attempt(browser):
             assert len(requests) == 1 and score.input_value() == "7" and field.input_value() == "Only for first."
             assert attempts() == [("Second explanation.", "Second saved comment."), ("First explanation.", "Only for first.")]
             assert record(2, 7)[0] == 7
+            assert move.count() == 0, "practice is separate from the graded attempts"
+            if practice:
+                original = database(ask="SELECT HEX(practicedata) FROM imas_assessment_records WHERE assessmentid=2 AND userid=7")
+                field.fill("Still for the first.")
+                score.fill("8")
+                field.press("Control+Enter")
+                page.locator(".gb-saved", has_text=SAVED).wait_for()
+                assert database(ask="SELECT HEX(practicedata) FROM imas_assessment_records WHERE assessmentid=2 AND userid=7") == original
+                assert record(2, 7)[0] == 8
+                assert attempts() == [("Second explanation.", "Second saved comment."), ("First explanation.", "Still for the first.")]
+                menu = page.locator("#assess_select")
+                menu.click()
+                page.locator("#assess_select_2").click()
+                wait_until(page, lambda: "Practice" in plain(menu), "practice disappeared")
+                menu.click()
+                page.locator("#assess_select_1").click()
+                wait_until(page, lambda: "Attempt 2" in plain(menu), "moved attempt disappeared")
+                assert field.input_value() == "Still for the first." and score.input_value() == "8"
+            context.close()
+    finally:
+        restore()
+
+
+def check_delete_attempt_feedback(browser):
+    """Pending feedback cannot follow a position when the underlying attempt is deleted."""
+    try:
+        for lost in (False, True):
+            restore()
+            work = record(2, 7)[2]
+            versions = work["assess_versions"]
+            versions.append(json.loads(json.dumps(versions[0])))
+            for version, word in zip(versions, ("First", "Second")):
+                question = version["questions"][0]["question_versions"][0]
+                question["feedback"] = word + " comment."
+                question["tries"][0][0]["stuans"] = word + " answer."
+            database("UPDATE imas_assessments SET defattempts=2,keepscore='last' WHERE id=2",
+                     "UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=2 AND userid=7" %
+                     zlib.compress(json.dumps(work).encode()).hex(),
+                     "DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                     "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',0,id FROM imas_users WHERE SID='rrivera'")
+            context, page = open_page(browser, "phone" if lost else "laptop", "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&av=0")
+            field = page.locator("textarea#fb0")
+            page.wait_for_function("() => document.getElementById('fb0')?.value === 'First comment.'")
+            before = record(2, 7)
+            field.fill("Only on the deleted answer.")
+            details = page.locator("details.gb-more")
+            if not details.evaluate("e => e.open"):
+                details.locator("summary").click()
+            delete = page.get_by_role("button", name="Delete this attempt", exact=True)
+            dialog = page.get_by_role("alertdialog")
+            delete.click()
+            assert "Save your changes" in plain(dialog) and dialog.get_by_role("button").count() == 1
+            dialog.get_by_role("button", name="Cancel").click()
+            assert record(2, 7) == before and field.input_value() == "Only on the deleted answer."
+            field.press("Control+Enter")
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            held = []
+            page.route("**/gbclearattempt.php*", lambda route: held.append(route))
+            delete.click()
+            dialog.get_by_role("button", name="Delete work").click()
+            wait_until(page, lambda: len(held) == 1, "no delete request")
+            assert not dialog.count() and field.evaluate("e => !!e.closest('[inert]')")
+            if lost:
+                held[0].fetch()
+                held[0].abort()
+                reload = page.get_by_role("link", name="Reload attempts")
+                reload.wait_for()
+                assert not field.count()
+                reload.click()
+            else:
+                held[0].continue_()
+            page.wait_for_function("() => document.getElementById('fb0')?.value === 'Second comment.'")
+            page.locator("#scorebox0").fill("6")
+            field.press("Control+Enter")
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            score, _, saved, _ = record(2, 7)
+            assert score == 6 and len(saved["assess_versions"]) == 1 and len(held) == 1
+            remaining = saved["assess_versions"][0]["questions"][0]["question_versions"][0]
+            assert remaining["feedback"] == "Second comment." and remaining["tries"][0][0]["stuans"] == "Second answer."
             context.close()
     finally:
         restore()

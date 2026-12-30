@@ -211,7 +211,7 @@
 </template>
 
 <script>
-import { store, actions } from './gbstore';
+import { store, actions, lastAttemptIndex } from './gbstore';
 import { needsGrade } from './needsGrade';
 import GbAllTries from '@/gbviewassess/GbAllTries.vue';
 import GbPenalties from '@/gbviewassess/GbPenalties.vue';
@@ -350,11 +350,7 @@ export default {
       return store.ispractice;
     },
     isLastVersion () {
-      let avercnt = store.assessInfo.assess_versions.length - 1;
-      if (store.assessInfo.has_practice) {
-        avercnt--;
-      }
-      return (store.curAver === avercnt);
+      return store.curAver === lastAttemptIndex();
     },
     maxTry () {
       let maxtry = 0;

@@ -43,6 +43,21 @@ let lastSave = null; // the last one sent: { number, body, release, go }
 let request = null; // the one now on its way
 let unsure = {}; // keys sent in a save that got no answer: they may be on the server, so later saves repeat them
 
+// Practice is listed after the submissions but has a separate record.
+export function lastAttemptIndex () {
+  return store.assessInfo.assess_versions.length - (store.assessInfo.has_practice ? 2 : 1);
+}
+
+// A previous position might now point to another answer. An anchor alone can also
+// turn a reload into a jump within the same page.
+export function freshAttemptsUrl () {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('av');
+  url.searchParams.delete('qv');
+  url.hash = '';
+  return url;
+}
+
 export const actions = {
   loadGbAssessData (loadtexts, callback, keepversion) {
     if (store.inTransit) {
@@ -567,7 +582,8 @@ export const actions = {
   setVerAsLast () {
     // Saves address attempts by position. Don't queue a move behind a save or
     // let the teacher edit an attempt while its position is changing.
-    if (store.inTransit || store.orderUnknown || store.unsure) {
+    const last = lastAttemptIndex();
+    if (store.inTransit || store.orderUnknown || store.unsure || store.curAver >= last) {
       return;
     }
     store.inTransit = true;
@@ -592,11 +608,14 @@ export const actions = {
           store.orderUnknown = true;
           return;
         }
-        // move attempt in local store
-        const vertomove = store.assessInfo.assess_versions[store.curAver];
-        store.assessInfo.assess_versions.splice(store.curAver, 1);
-        store.assessInfo.assess_versions.push(vertomove);
-        store.curAver = store.assessInfo.assess_versions.length - 1;
+        const versions = store.assessInfo.assess_versions;
+        const [moved] = versions.splice(store.curAver, 1);
+        versions.splice(last, 0, moved);
+        store.curAver = last;
+        // A refresh of a link to the old position should still show the moved work.
+        const url = freshAttemptsUrl();
+        url.searchParams.set('av', last);
+        window.history.replaceState(window.history.state, '', url.href);
         // update score details
         store.assessInfo.gbscore = response.gbscore;
         store.assessInfo.scored_version = response.scored_version;
@@ -613,6 +632,12 @@ export const actions = {
       });
   },
   clearAttempt (keepver) {
+    const deleting = store.clearAttempts.type !== 'practiceview';
+    if (store.inTransit || store.orderUnknown || (deleting && store.unsure)) {
+      return;
+    }
+    store.inTransit = true;
+    store.openingVersion = deleting;
     const data = {
       type: store.clearAttempts.type,
       keepver: keepver
@@ -628,6 +653,7 @@ export const actions = {
     }
     window.$.ajax({
       url: store.APIbase + 'gbclearattempt.php' + store.queryString,
+      timeout: 30000,
       type: 'POST',
       dataType: 'json',
       data: data,
@@ -637,76 +663,40 @@ export const actions = {
       crossDomain: true
     })
       .done(response => {
-        if (response.hasOwnProperty('error')) {
+        if (response?.error) {
           this.handleError(response.error);
-          return;
-        }
-        // TODO: update displayed data rather than just exiting
-        if (store.clearAttempts.type === 'all' && data.keepver === 0) {
-          // cleared all - exit
-          window.location = window.exiturl;
-        } else if (store.clearAttempts.type === 'all') {
-          // reload whole mess
-          actions.loadGbAssessData();
-        } else if (store.clearAttempts.type === 'practiceview') {
-          store.assessInfo.latepass_status = data.latepass_status;
-        } else {
-          store.assessInfo.gbscore = response.gbscore;
-          store.assessInfo.scored_version = response.scored_version;
-          if (store.clearAttempts.type === 'attempt') {
-            // clear out any score overrides associated with this version
-            const regex = new RegExp('^' + data.aver + '-');
-            for (const key in store.scoreOverrides) {
-              if (key.match(regex)) {
-                delete store.scoreOverrides[key];
-              }
-            }
-            if (response.hasOwnProperty('newver')) {
-              // replace assessment attempt
-              store.assessInfo.assess_versions[data.aver] = response.newver;
-            } else {
-              // delete version
-              store.assessInfo.assess_versions.splice(data.aver, 1);
-              actions.loadGbAssessVersion(response.scored_version, false);
-            }
-            if (data.aver > 0) {
-              store.curAver = data.aver - 1;
-            }
-          } else if (store.clearAttempts.type === 'qver') {
-            // clear out any score overrides associated with this version
-            const regex = new RegExp('^' + data.aver + '-' + data.qn + '-' + data.qver + '-');
-            for (const key in store.scoreOverrides) {
-              if (key.match(regex)) {
-                delete store.scoreOverrides[key];
-              }
-            }
-            store.assessInfo.assess_versions[data.aver].score = response.assessinfo.score;
-            store.assessInfo.assess_versions[data.aver].status = response.assessinfo.status;
-            if (response.hasOwnProperty('newver')) {
-              // replace assessment attempt
-              store.assessInfo.assess_versions[data.aver].questions[data.qn][data.qver] = response.newver;
-              // set scored
-              store.assessInfo.assess_versions[data.aver].questions[data.qn][response.qinfo.scored_version].scored = true;
-            } else {
-              // update curQver to new scored version, and set that version as scored
-              // use callback to delete this version on response
-              actions.loadGbQuestionVersion(data.qn, response.qinfo.scored_version, true,
-                () => {
-                  store.assessInfo.assess_versions[data.aver].questions[data.qn].splice(data.qver, 1);
-                  store.assessInfo.assess_versions[data.aver].questions[data.qn][response.qinfo.scored_version].scored = true;
-                }
-              );
-            }
+        } else if (!deleting) {
+          store.assessInfo.latepass_status = response.latepass_status;
+        } else if (data.type === 'all' && !data.keepver && response?.success === 'saved') {
+          store.leaving = true;
+          window.location.replace(window.exiturl || freshAttemptsUrl().href);
+        } else if (response?.hasOwnProperty('scored_version')) {
+          // Deleting can renumber attempts and questions, or create a replacement.
+          // Read their new positions together, before accepting another edit.
+          const url = freshAttemptsUrl();
+          if (data.type === 'qver') {
+            url.searchParams.set('av', data.aver);
+            url.hash = 'qwrap' + (data.qn + 1);
           }
+          store.leaving = true;
+          window.history.replaceState(window.history.state, '', url.href);
+          window.location.reload();
+        } else {
+          store.orderUnknown = true;
         }
-        // clear out any affected score overrides
       })
-      .fail(response => {
-        this.handleError('send_fail');
+      .fail(() => {
+        if (deleting) {
+          store.orderUnknown = true;
+        } else {
+          this.handleError('send_fail');
+        }
       })
-      .always(response => {
-        store.inTransit = false;
-        store.clearAttempts.show = false;
+      .always(() => {
+        if (!store.leaving) {
+          store.openingVersion = false;
+          store.inTransit = false;
+        }
       });
   },
   endAssess () {
