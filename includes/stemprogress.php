@@ -847,8 +847,8 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
         $due = ($row['enddate'] < 2000000000 ? sprintf(_('Due %s.'), stemDate($row['enddate'])) : _('No due date.'))
             . ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
     }
-    // with nobody in the class yet it is ready rather than done, and what is left comes next
-    $said = $noStudents ? [sprintf(_('%s is ready.'), $name) . ' ' . _('Students will see it once you add them.'), $due]
+    // The assignment is published even if nobody has joined the class yet.
+    $said = $noStudents ? [sprintf(_('%s is ready and assigned to this class.'), $name) . ' ' . _('Students will see it once you add them.'), $due]
         : [trim(sprintf(_('%s is assigned.'), $name) . ' ' . $due)];
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
         $said[] = sprintf(_('Students will first see it %s.'), stemDate($row['startdate']));
@@ -861,8 +861,9 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
         $out .= '<p>' . $more . '</p>';
     }
     if ($noStudents) {
-        $out .= '<p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">' . _('Add students') . '</a></p>'
-            . stemSetupSaid([false, true, true]);
+        $out .= stemSetupSaid([false, true, true])
+            . '<p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">' . _('Add students') . '</a>'
+            . ' <a href="addstudents.php?cid=' . (int) $cid . '#join">' . _('Class join link') . '</a></p>';
     }
     return $out . '</div>';
 }
@@ -873,18 +874,21 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
  */
 function stemSetupSaid($done)
 {
+    $names = stemSetupNames();
     $next = array_search(false, $done, true);
     $out = '<ol class="stem-steps stem-steps-line" aria-label="' . _('Setting up this class') . '">';
-    foreach (stemSetupNames() as $i => $name) {
+    // A teacher may have made and assigned work before inviting anyone.
+    foreach (array_merge(array_keys($done, true, true), array_keys($done, false, true)) as $position => $i) {
+        $name = $names[$i];
         $out .= '<li' . ($done[$i] ? ' class="done"' : ($i === $next ? ' aria-current="step"' : '')) . '><span class="stem-step-mark" aria-hidden="true">'
-            . ($i + 1) . '</span> <strong>' . $name . '</strong>' . ($done[$i] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</li>';
+            . ($position + 1) . '</span> <strong>' . $name . '</strong>' . ($done[$i] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</li>';
     }
     return $out . '</ol>';
 }
 
 function stemSetupNames()
 {
-    return [_('Add students'), _('Make an assignment'), _('Assign it to students')];
+    return [_('Add students'), _('Make an assignment'), _('Assign to the class')];
 }
 
 /**
@@ -898,8 +902,8 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
     $stm->execute([$cid]);
     [$made, $shown, $draft] = $stm->fetch(PDO::FETCH_NUM);
     [$add, $make, $assign] = stemSetupNames();
-    return [
-        ['name' => $add, 'done' => $students > 0,
+    $steps = [
+        ['name' => $students > 0 ? $add : _('Class list'), 'done' => $students > 0,
             'url' => 'addstudents.php?cid=' . (int) $cid, 'button' => _('Add students'), 'how' => ''],
         ['name' => $make, 'done' => $made > 0,
             'url' => $newAssignmentUrl, 'button' => _('New assignment'), 'how' => ''],
@@ -907,10 +911,11 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
             'url' => $draft > 0 ? 'addquestions2.php?cid=' . (int) $cid . '&aid=' . (int) $draft : '',
             'button' => _('Finish and assign'), 'how' => _('After step 2')],
     ];
+    return array_merge(array_filter($steps, fn($s) => $s['done']), array_filter($steps, fn($s) => !$s['done']));
 }
 
 /**
- * The setup steps as numbered rows. The one to do now is its button and nothing else; a step that is done has a tick.
+ * The setup steps as numbered rows. Each action lines up with its label. A step that is done has a tick.
  * @param string $root   path from the page to the course folder
  * @param string $filled ' primary' when that button may be the page's filled one
  * Later steps show their button too, or why they have none yet.
@@ -922,9 +927,7 @@ function stemSetupRows($steps, $root, $filled = ' primary')
     foreach ($steps as $n => $step) {
         $class = $step['done'] ? 'stem-step-done' : ($current ? 'stem-step-now" aria-current="step' : 'stem-step-later');
         $out .= '<li class="' . $class . '"><span class="stem-step-mark" aria-hidden="true">' . ($step['done'] ? '&#10003;' : $n + 1) . '</span>';
-        if ($step['done'] || !$current) {
-            $out .= '<span class="stem-step-name">' . $step['name'] . ($step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</span>';
-        }
+        $out .= '<span class="stem-step-name">' . $step['name'] . ($step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</span>';
         if (!$step['done']) {
             $out .= $step['url'] === '' ? ' <span class="stem-step-said">' . $step['how'] . '</span>'
                 : ' <a class="abutton' . ($current ? $filled : '') . '" href="' . Sanitize::encodeStringForDisplay($root . $step['url']) . '">' . $step['button'] . '</a>';
@@ -933,6 +936,12 @@ function stemSetupRows($steps, $root, $filled = ' primary')
         $current = $current && $step['done'];
     }
     return $out . '</ol>';
+}
+
+/** Home and the class show the same count. Draw the bar only when there is progress to show. */
+function stemSetupBar($did, $total)
+{
+    return $did === 0 ? '' : '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * $did / $total) . '%"></span></div>';
 }
 
 /**
@@ -949,7 +958,7 @@ function stemSetupList($cid, $students, $newAssignmentUrl)
     return '<section id="class-setup" class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '" aria-labelledby="class-setup-heading">'
         . '<div class="stem-setup-head"><h2 id="class-setup-heading">' . _('Get your class ready') . '</h2><p class="stem-setup-count">'
         . sprintf(_('%1$d of %2$d done'), $did, count($steps)) . '</p></div>'
-        . '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * $did / count($steps)) . '%"></span></div>'
+        . stemSetupBar($did, count($steps))
         . stemSetupRows($steps, '') . '</section>';
 }
 

@@ -1297,13 +1297,8 @@ body.stem-paper-shell .mainbody form.stem-add-students textarea { display: block
 .stem-name-doubt > td:first-child > span { display: block; color: var(--stem-quiet); }
 .stem-paper-shell .stem-name-preview table { inline-size: 100%; margin-block-start: .25rem; border-collapse: collapse; }
 .stem-paper-shell .stem-name-preview :is(th, td) { padding: .35rem .5rem .35rem 0; border: 0; border-block-end: 1px solid var(--stem-border); background: none; text-align: start; overflow-wrap: anywhere; }
-.stem-add-do { margin-block-start: 1rem; }
-/* where a file can be let go, inside the empty box: the names take its place */
-.stem-names-in { position: relative; }
-body.stem-paper-shell .mainbody form.stem-add-students .stem-names-in:has(> .stem-names-drop:not([hidden])) > textarea { min-block-size: 9.25rem; padding-block-end: 4.25rem; }
-.stem-names-drop { position: absolute; inset: auto .75rem .75rem; display: grid; place-items: center; min-block-size: 3rem; border: 1px dashed var(--stem-control-border); border-radius: var(--stem-radius); color: var(--stem-quiet); pointer-events: none; }
-.stem-names-drop[hidden] { display: none; }
-.stem-names-over + .stem-names-drop { border-color: transparent; color: var(--stem-action); font-weight: 600; }
+.stem-names-how { color: var(--stem-quiet); }
+.stem-paper-shell .midwrapper .stem-names-file > button.linkbutton { min-block-size: var(--stem-control-height); margin: 0; }
 /* a file held over the box: let go and it is read */
 body.stem-paper-shell .mainbody form.stem-add-students textarea.stem-names-over { border: 2px dashed var(--stem-action); background: var(--stem-tint); }
 .stem-new-signins ul { margin: 0 0 1rem; padding-inline-start: 1.25rem; }
@@ -1342,7 +1337,13 @@ body.stem-paper-shell .mainbody form.stem-add-students textarea.stem-names-over 
 .stem-paper-shell .stem-signins thead th { background: var(--stem-tint, #e6edf4); }
 .stem-signins td { font: 1rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; overflow-wrap: anywhere; }
 .stem-signins td.pii-security { white-space: nowrap; }
-.stem-added-actions { margin-block-end: 1.5rem; }
+.stem-added-actions { margin-block-end: .75rem; }
+.stem-long-list { max-block-size: min(50vh, 28rem); margin-block-end: 1rem; overflow: auto; }
+.stem-paper-shell .stem-long-list table { margin-block-end: 0; overflow: visible; }
+.stem-long-list thead { position: sticky; inset-block-start: 0; }
+.stem-paper-shell .midwrapper .stem-signins > .stem-quiet { margin: 0; padding: 0; }
+.stem-signins > .stem-card-help { margin-block-end: 1rem; }
+.stem-paper-shell .midwrapper details.stem-card-help > summary { display: flex; align-items: center; gap: .5rem; width: fit-content; min-block-size: var(--stem-control-height); padding: 0; border: none; color: var(--stem-action); background: none; }
 .stem-quiet { color: var(--stem-quiet); }
 .stem-no-new { margin-block-end: 1.25rem; }
 .stem-paper-shell .stem-no-new > :is(p, ul) { margin: 0; }
@@ -1413,17 +1414,19 @@ body.stem-paper-shell details.stem-onboarding[open] > summary { border-bottom: 1
 .stem-paper-shell .midwrapper .stem-setup h2 { margin: 0; }
 .stem-setup-head > .stem-setup-count { margin: 0; color: var(--stem-muted); font-weight: 600; }
 .stem-setup-rows { margin: .5rem 0 0; padding: 0; list-style: none; }
-.stem-setup-rows > li { display: flex; align-items: center; gap: .75rem; box-sizing: border-box; min-block-size: 3.5rem; }
+.stem-setup-rows > li { display: grid; grid-template-columns: 1.75rem minmax(min-content, 12rem) minmax(0, 12rem); gap: .75rem; align-items: center; box-sizing: border-box; padding-block: .375rem; min-block-size: 3.5rem; }
 .stem-setup-rows > li + li { border-block-start: 1px solid var(--stem-border); }
 .stem-step-mark { flex: none; display: inline-grid; place-items: center; inline-size: 1.6rem; block-size: 1.6rem; border: 1px solid currentColor; border-radius: 50%; color: var(--stem-muted); font-weight: 700; }
 .stem-step-mark::after { content: none; }
 .stem-step-now > .stem-step-mark { border-color: var(--stem-action); background: var(--stem-action); color: #fff; }
 .stem-step-done > .stem-step-mark { border-color: var(--stem-ok, #2b6b3f); background: var(--stem-ok, #2b6b3f); color: #fff; }
 .stem-step-name { min-inline-size: min-content; overflow-wrap: break-word; color: var(--stem-ink); }
-.stem-step-later > .stem-step-name:not(:last-child) { flex: 0 1 11rem; }
-.stem-step-said { color: var(--stem-muted); }
-.stem-paper-shell .midwrapper .stem-setup-rows > li > a.abutton { margin: 0; }
-@media (max-width: 640px) { .stem-setup-rows > li { gap: .5rem; } }
+.stem-step-said { color: var(--stem-muted); text-align: center; }
+.stem-paper-shell .midwrapper .stem-setup-rows > li > a.abutton { margin: 0; inline-size: 100%; }
+@media (max-width: 640px) {
+    .stem-setup-rows > li { gap: .5rem; grid-template-columns: 1.75rem minmax(min-content, 1fr) minmax(0, 10.5rem); }
+    .stem-paper-shell .midwrapper .stem-setup-rows > li > a.abutton { padding-inline: .5rem; }
+}
 .stem-paper-shell .midwrapper .stem-done > p { margin: 0; padding: 0; max-inline-size: none; }
 .stem-paper-shell .midwrapper .stem-done > p + p { margin-block-start: .25rem; }
 .stem-paper-shell .midwrapper .stem-done > p.stem-done-next { margin-block-start: 1rem; }

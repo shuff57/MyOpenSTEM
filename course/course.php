@@ -813,7 +813,12 @@ if ($overwriteBody==1) {
        // waiting work comes first; a brand-new class has its buttons in the setup steps instead
        echo stemGradeButton($stemWaitingNow ?? [], $cid, '../');
        if ($stemReady || count($items) > 0) {
-           echo '<a class="abutton'.(!$stemReady || $stemWaitingNow ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
+           $newWork = '<a class="abutton'.(!$stemReady || $stemWaitingNow ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
+           if ($stemSaid !== '' && $stemNoStudents) {
+               $stemSaid .= '<p class="stem-after-assigned">' . $newWork . '</p>';
+           } else {
+               echo $newWork;
+           }
        }
        if (!isset($stemToolGroups)) {
            echo stemAddMenu($_GET['folder'], count($items) > 0 ? 'b' : 't');

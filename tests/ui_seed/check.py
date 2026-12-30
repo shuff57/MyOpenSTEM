@@ -2982,6 +2982,9 @@ def check_create_assignment(browser):
             assert ("first see it" in said) == later, said
             assert "is ready" in said and "Students will see it once you add them." in said, said
             assert done.get_by_role("link", name="Add students").is_visible(), said
+            assert "assigned to this class" in said and done.locator("li:last-child[aria-current=step]").inner_text().endswith("Add students")
+            done.get_by_role("link", name="Class join link").click()
+            page.locator("details[open] #join .stem-join-link").wait_for()
             assert overflow(page) <= 0, size
             context.close()
     finally:
@@ -6331,8 +6334,15 @@ def check_cards_printed_said(browser):
             page.add_init_script("window.print = function () {}")
             go(page, "/course/addstudents.php?cid=2")
             page.locator("#names").fill("Ana Lopez\nCarter, Ben")
+            page.get_by_role("link", name="Cancel", exact=True).click()
+            page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+            assert page.locator("#names").input_value() == "Ana Lopez\nCarter, Ben", "lost the draft class list"
             page.get_by_role("button", name="Add 2 students").click()
             page.locator(".stem-added-count").wait_for()
+            cards = page.locator(".stem-signins table").bounding_box()
+            controls = page.locator(".stem-added-actions").bounding_box()
+            assert 0 <= cards["y"] - controls["y"] - controls["height"] <= 18, (cards, controls)
+            assert page.locator(".stem-signins-next").bounding_box()["y"] > cards["y"] + cards["height"]
             shown = page.locator(".stem-added-actions :is(button, a)").all()
             assert "primary" in page.locator(".stem-signins-print").get_attribute("class"), size
             assert len([one for one in shown if "primary" in (one.get_attribute("class") or "")]) == 1, size + ": more than one filled button"
@@ -6348,6 +6358,9 @@ def check_cards_printed_said(browser):
                 assert ("If the cards printed" in notice.inner_text()) == (words == "Print again"), notice.inner_text()
                 assert ("stem-done" in notice.get_attribute("class")) == (words == "Copied"), size + ": printing is called done"
                 assert abs(button.bounding_box()["width"] - wide) <= 1, "%s: the button changed its width" % size
+                if words == "Print again":
+                    page.locator(".stem-signins-next").click()
+                    page.get_by_role("dialog", name="Do you have the printed cards?").get_by_role("button", name="Stay on this page").click()
             assert overflow(page) <= 0, size
             context.close()
             restore()

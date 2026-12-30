@@ -73,5 +73,5 @@ echo stemNamesForm($cid, $typed, '<a class="stem-cancel" href="listusers.php?cid
 echo '<details class="stem-other-ways"><summary><h2>' . _('Other ways to add students') . '</h2></summary>'
     . stemJoinSection($cid, $coursename, $course, LeftHandDevAuth::accessRequestsEnabled($CFG))
     . stemWaysHtml(array_slice(stemOtherWaysToAdd($cid), 1)) . '</details>'
-    . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=5" defer></script>';
+    . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=6" defer></script>';
 require_once "../footer.php";
