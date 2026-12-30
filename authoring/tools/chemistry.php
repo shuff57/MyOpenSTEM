@@ -12,6 +12,27 @@ function chemistrySymbols(string $formula): array {
     return array_unique($symbols[0]);
 }
 
+// Read a printed ion as [body, charge magnitude, sign, polyatomic]. Accept only
+// the superscript charge the drawing understands.
+function chemistryIon(string $ion): ?array {
+    if (mb_strlen($ion) > 64 || !preg_match('/^([A-Z][A-Za-z₀-₉0-9]*)([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])$/uD', $ion, $m)
+            || !chemistrySymbols($m[1])) {
+        return null;
+    }
+    $charge = $m[2] === '' ? 1 : (int)strtr($m[2], array_combine(mb_str_split('⁰¹²³⁴⁵⁶⁷⁸⁹'), range(0, 9)));
+    return $charge >= 1 && $charge <= 4 ? [$m[1], $charge, $m[3], preg_match_all('/[A-Z0-9₀-₉]/u', $m[1]) > 1] : null;
+}
+
+// Neutral formula for a pair of ions, used only to match printed checkboxes.
+function chemistrySalt(array $cation, array $anion): string {
+    for ($divisor = $cation[1]; $cation[1] % $divisor || $anion[1] % $divisor; $divisor--);
+    $part = function (array $ion, int $n): string {
+        $body = $n > 1 && $ion[3] ? '(' . $ion[0] . ')' : $ion[0];
+        return $body . ($n > 1 ? strtr((string)$n, array_combine(range(0, 9), mb_str_split('₀₁₂₃₄₅₆₇₈₉'))) : '');
+    };
+    return $part($cation, intdiv($anion[1], $divisor)) . $part($anion, intdiv($cation[1], $divisor));
+}
+
 // One [minimum, maximum, decimal places] per submitted field, in DOM order.
 // The wet-gas dial uses its native axis, which check.php scores separately.
 function chemistryRanges(DOMElement $g, int $numbers): ?array {
@@ -24,6 +45,30 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
     $places = plotList($g, 'data-precision');
     $hi = plotValue($g, 'data-max');
     $decimal = '/^(?:\d+\.?\d*|\.\d+)$/D';
+    if ($kind === 'oxidation') {
+        $species = plotList($g, 'data-species');
+        $elements = plotList($g, 'data-elements');
+        $change = $g->getAttribute('data-display') === 'change';
+        if ($numbers < 1 || $numbers > 12 || count($species) !== $numbers || count($elements) !== $numbers
+                || !in_array($g->getAttribute('data-display'), ['', 'change'], true) || ($change && $numbers % 2)) {
+            return null;
+        }
+        $names = [];
+        foreach ($species as $i => $printed) {
+            foreach (preg_split('/\s*\+\s*/', $printed) as $formula) {
+                $symbols = chemistrySymbols(preg_replace('/[⁰¹²³⁴⁵⁶⁷⁸⁹]*[⁺⁻]$/u', '', $formula));
+                if (!in_array($elements[$i], $symbols, true)) {
+                    return null;
+                }
+            }
+            if ($change && $elements[$i] !== $elements[$i - $i % 2]) {
+                return null;
+            }
+            $names[] = $change ? $elements[$i] : $elements[$i] . '|' . $printed;
+        }
+        return count(array_unique($names)) === ($change ? $numbers / 2 : $numbers)
+            ? array_fill(0, $numbers, [-8, 8, 0]) : null;
+    }
     if ($kind === 'formula-count') {
         $formula = $g->getAttribute('data-formula');
         $symbols = chemistrySymbols($formula);
@@ -83,6 +128,9 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             return null;
         }
         return array_map(fn($limit, $p) => [0, $limit, (int)$p], $limits, $places);
+    }
+    if ($kind === 'electrons') {
+        return $size === $numbers && $size <= 4 ? array_fill(0, $size, [0, 60, 0]) : null;
     }
     if ($kind === 'mole-ratio') {
         return $size === 2 && $numbers === 2 ? [[1, 999, 0], [1, 999, 0]] : null;
@@ -169,19 +217,57 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
         case 'balance':
             $equation = $g->getAttribute('data-equation');
             $terms = preg_split('/\s*(?:→|\+)\s*/u', $equation);
+            // The last product can come from a radio group of complete formulas.
+            $open = (bool)preg_match('/→\s*□\s*$/uD', $equation);
+            $formula = '/^[A-Z(][A-Za-z()0-9₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]*$/uD';
+            if ($open) {
+                array_pop($terms);
+                $terms[] = 'H';
+                $products = array_map(fn($o) => trim($o->textContent), plotRadioLabels($xp, $g));
+                $plain = $numbers > 0 && $radios >= 2 && count($groups) === 1 && $numbers + $radios === $fields->length
+                    && !array_filter($products, fn($s) => !preg_match($formula, $s));
+            }
             $valid = $plain && substr_count($equation, '→') === 1 && count($terms) === $numbers && $numbers <= 12
-                && !array_filter($terms, fn($s) => !preg_match('/^[A-Z(][A-Za-z()0-9₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]*$/uD', $s))
+                && !array_filter($terms, fn($s) => !preg_match($formula, $s))
                 && in_array($g->getAttribute('data-display'), ['', 'compare'], true);
             break;
         case 'trace':
             $fixed = $labels('equation');
-            $valid = ($fixed || ($radios >= 2 && count($groups) === 1))
+            $valid = ($fixed || ($radios >= 2 && count($groups) === 1)) && (!$selects || ($fixed && $selects === $fields->length))
                 && !array_filter($fixed, fn($s) => substr_count($s, '→') !== 1)
                 && ($g->getAttribute('data-display') === 'sides' ? $numbers === 2 && $fixed
                     : count($labels('elements')) === $numbers);
             break;
         case 'ions':
             $valid = $checks >= 2 && count($groups) === 1 && $checks === $fields->length;
+            break;
+        case 'ion-exchange':
+            $ions = array_map('chemistryIon', $labels('ions'));
+            $valid = count($ions) === 4 && !in_array(null, $ions, true) && count(array_unique($labels('ions'))) === 4
+                && array_column($ions, 2) === ['⁺', '⁻', '⁺', '⁻'] && count($groups) === 1
+                && ($radios >= 2 || $checks === 4) && max($radios, $checks) === $fields->length;
+            if ($valid && $checks) {
+                $printed = array_map(fn($o) => trim($o->textContent), iterator_to_array($xp->query('.//label[@for]', $g)));
+                $pairs = [chemistrySalt($ions[0], $ions[1]), chemistrySalt($ions[0], $ions[3]),
+                    chemistrySalt($ions[2], $ions[1]), chemistrySalt($ions[2], $ions[3])];
+                sort($printed);
+                sort($pairs);
+                $valid = $printed === $pairs;
+            }
+            break;
+        case 'proton-transfer':
+            $acid = $g->getAttribute('data-acid');
+            $moves = $bases = [];
+            foreach (plotRadioLabels($xp, $g) as $option) {
+                if (preg_match('/^(\S+)\(aq\) \+ H₂O\(l\) ([⇌→]) (\S+)\(aq\) \+ (H₃O⁺|OH⁻)\(aq\)$/uD',
+                        trim($option->textContent), $m) && $m[1] === $acid) {
+                    $moves[] = $m[2] . $m[4];
+                    $bases[$m[4]][$m[3]] = true;
+                }
+            }
+            $valid = $radios === 4 && $radios === $fields->length && count($groups) === 1 && trim($acid) !== ''
+                && count(array_unique($moves)) === 4 && count($moves) === 4
+                && count($bases['H₃O⁺']) === 1 && count($bases['OH⁻']) === 1;
             break;
         case 'solution':
             $valid = $radios >= 2 && count($groups) === 1 && $radios === $fields->length && $labels('solute');
@@ -358,6 +444,8 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                     && round($hi, (int)$precision) == $hi && abs(plotValue($axis, 'data-step') * 10 ** (int)$precision - 1) <= 1e-9;
             }
             break;
+        case 'oxidation':
+        case 'electrons':
         case 'formula-count':
         case 'formula-mass':
         case 'mole-conversion':

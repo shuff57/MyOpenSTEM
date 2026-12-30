@@ -450,7 +450,76 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-tray {
   .stem-chem .sc-factor .sc-counter, .stem-chem .sc-trays ~ .sc-counter { justify-content: center; }
   .stem-chem .sc-factor .sc-counter-label, .stem-chem .sc-trays ~ .sc-counter .sc-counter-label { flex-basis: 100%; }
   .stem-chem .sc-role-cards { grid-template-columns: minmax(0, 1fr); }
+  .stem-chem .sc-electron-row .sc-counter-label, .stem-chem .sc-charge-row .sc-counter-label { flex-basis: 100%; }
 }
+
+/* Ions, protons, electrons and oxidation states. Color repeats the printed sign. */
+.stem-chem .sc-beakers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.stem-chem .sc-beaker {
+  justify-content: center;
+  align-content: start;
+  padding: 10px 6px 14px;
+  border: 2px solid var(--sc-rule);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(transparent 26px, var(--sc-wash) 26px);
+}
+.stem-chem .sc-beaker strong { flex-basis: 100%; text-align: center; font-size: .85em; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-ion-pick { border-radius: 22px; color: var(--sc-sea); }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-ion-pick.sc-anion { color: var(--sc-copper); }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-ion-pick[aria-pressed=true] { color: #fff; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-ion-pick.sc-anion[aria-pressed=true] {
+  background: var(--sc-copper);
+  border-color: var(--sc-copper);
+}
+.stem-chem .sc-charge-board { margin-top: 12px; }
+.stem-chem .sc-built { text-align: center; font-size: 1.15em; font-weight: 650; min-height: 1.6em; }
+.stem-chem .sc-charges, .stem-chem .sc-electrons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.stem-chem .sc-charges span, .stem-chem .sc-electrons span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--sc-sea);
+}
+.stem-chem .sc-charges.sc-anion span { background: var(--sc-copper); border-radius: 5px; }
+.stem-chem .sc-electrons span { background: var(--sc-slate); font-size: 11px; }
+.stem-chem .sc-electron-row + .sc-electron-row { border-top: 1px solid var(--sc-rule); margin-top: 10px; }
+.stem-chem .sc-electron-row .sc-note:empty { display: none; }
+.stem-chem .sc-givers, .stem-chem .sc-arrows { justify-content: center; gap: 10px; margin-top: 8px; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-molecule-pick { gap: 8px; font-size: 1.1em; }
+.stem-chem .sc-proton {
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--sc-copper);
+  color: #fff;
+  font-size: .8em;
+}
+/* The proton has left this molecule. */
+.stem-chem [aria-pressed=true] > .sc-proton { background: transparent; border: 1px dashed currentColor; }
+.stem-chem .sc-state-formula { font-size: 1.25em; font-weight: 600; margin-top: 4px; }
+.stem-chem .sc-state-formula mark { background: var(--sc-amber); color: var(--sc-copper); border-radius: 4px; padding-inline: 2px; }
+.stem-chem .sc-state-atoms { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 6px 0; }
+.stem-chem .sc-state-atom {
+  display: inline-flex;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--sc-rule);
+  border-radius: 14px;
+  font-size: .88em;
+}
+.stem-chem .sc-state-value { color: var(--sc-sea); font-weight: 700; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-samples .sc-answered::after { content: "•"; margin-inline-start: 5px; }
 .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: 100%; }
 .stem-chem .sc-instrument-edit { text-align: center; min-width: 0; }
 .stem-chem .sc-instrument-edit .sc-counter { justify-content: center; }

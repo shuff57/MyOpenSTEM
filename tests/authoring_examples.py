@@ -17,6 +17,7 @@ FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 
 # Only fill in the context the writer supplies. Keep the named guide blocks intact.
 SETUP = {
     'response-tools': '', 'balance': '', 'geometry': '', 'piston': '',
+    'ion-exchange': '', 'proton-transfer': '', 'chosen-product': '', 'oxidation': '', 'electrons': '', 'reaction-match': '',
     'formula-count': '', 'formula-mass': '', 'element-mass': '', 'mole-conversion': '',
     'mole-ratio': '', 'reactant-comparison': '', 'reactant-roles': '', 'particle-pairs': '', 'yield': '',
     'gas-volumes': '', 'amounts': '', 'scientific': '', 'gas-formula': '', 'gas-collection': '',
@@ -79,6 +80,7 @@ def writer_examples():
     assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools',
                                          'balance', 'geometry', 'piston', 'solubility', 'dilution',
                                          'reagent', 'buret', 'indicator', 'gas-volumes', 'amounts',
+                                         'ion-exchange', 'proton-transfer', 'chosen-product', 'oxidation', 'electrons', 'reaction-match',
                                          'formula-count', 'formula-mass', 'element-mass', 'mole-conversion',
                                          'scientific', 'gas-formula', 'gas-collection', 'mole-ratio',
                                          'reactant-comparison', 'reactant-roles', 'particle-pairs', 'yield'}
@@ -124,6 +126,12 @@ def check_markup(name, qtype, control, prompt):
         'buret': "div[@class='stem-chem'][@data-kind='buret'][@data-initial]",
         'indicator': "div[@class='stem-chem'][@data-kind='indicator'][@data-observations]",
         'piston': "div[@class='stem-chem'][@data-kind='piston']/div[@class='stem-axis'][@data-step]",
+        'ion-exchange': "div[@class='stem-chem'][@data-kind='ion-exchange'][@data-ions]",
+        'proton-transfer': "div[@class='stem-chem'][@data-kind='proton-transfer'][@data-acid]",
+        'chosen-product': "div[@class='stem-chem'][@data-kind='balance'][@data-equation]",
+        'oxidation': "div[@class='stem-chem'][@data-kind='oxidation'][@data-species][@data-elements][@data-display]",
+        'electrons': "div[@class='stem-chem'][@data-kind='electrons'][@data-labels]",
+        'reaction-match': "div[@class='stem-chem'][@data-kind='trace'][@data-equation]",
         'formula-count': "div[@class='stem-chem'][@data-kind='formula-count'][@data-formula][@data-group]",
         'formula-mass': "div[@class='stem-chem'][@data-kind='formula-mass'][@data-formula][@data-masses]",
         'element-mass': "div[@class='stem-chem'][@data-kind='formula-mass'][@data-element][@data-labels]",
@@ -226,6 +234,7 @@ def grade(examples):
         for name, expected in [('balance', [2, 1, 2]), ('geometry', [3, 1, 4]), ('piston', [3]),
                                ('gas-volumes', [5.60, 5.60 / 2]), ('gas-formula', [1, 3]),
                                ('amounts', [0.175, 0.175 / 2]), ('scientific', [2.4, -2, 6, -1]),
+                               ('oxidation', [0, 1, 0, -1]), ('electrons', [2, 2]),
                                ('formula-count', [3, 9]), ('element-mass', [3, 36.03, 2, 24.02]),
                                ('formula-mass', [1, 40.08, 2, 32, 2, 2.016, 74.10]),
                                ('mole-conversion', [32, 16, 20.18, 0.250]),

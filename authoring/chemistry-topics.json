@@ -8,6 +8,7 @@
         "solubilit(?:y|ies)|(?:super)?saturated solutions?|crystalli[sz](?:e[ds]?|ation|ing)|aqueous solutions?",
         "dilut(?:e[ds]?|ing|ion) (?:an? |the )?(?:stock|aqueous|solutions?|calculations?|problems?)|stock solutions?|(?:serial|solution) dilutions?",
         "titra(?:nt|tion)s?|titrating|burett?es?|burets?|(?:indicator|titration) end ?points?|(?:reagent|titrant) volumes?|phenolphthalein",
+        "oxidation (?:states?|numbers?)|redox|(?:oxidizing|reducing) agents?|electrons? (?:transferred|lost|gained)|electron transfer|precipitates?|precipitation reactions?|(?:swap|exchange) ions|ion exchange|proton (?:transfer|donors?|acceptors?)|weak acids?|acid[-–]base (?:neutralizations?|reactions?)|neutralization reactions?|(?:classify|classifying) (?:chemical )?reactions?|(?:single|double)[- ](?:displacement|replacement) reactions?",
         "(?:formula|atomic|molecular|molar) mass(?:es)?|moles? and molar mass|(?:grams?|mass) (?:to|into) moles?|moles? (?:to|into) (?:grams?|mass)|mole conversions?|(?:count|counting) (?:the )?(?:atoms?|molecules?|formula units?)|Avogadro(?:['’]s)? (?:number|constant)",
         "(?:reaction |chemical )?stoichiometry|stoichiometric ratios?|mole ratios?|(?:limiting|excess) (?:reactants?|reagents?)|(?:percent(?:age)?|theoretical|actual) yields?|pair(?:ing)? molecules",
         "gas(?:eous)? stoichiometry|gas[- ]volume ratios?|gas(?:es)? collected over water|collect(?:ing)? (?:a )?gas over water|dry gas pressure|partial pressures?|molecular formula from (?:gas )?volumes?",
