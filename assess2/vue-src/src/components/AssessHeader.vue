@@ -2,7 +2,7 @@
   <div id="assess-header" :class="{'assess-header': true, 'headerpane': true, 'practice': ainfo.in_practice, 'one-line': skip}"
     role="region" :aria-label="$t('regions-aheader')"
   >
-    <a v-if="skip && exitUrl" class="assess-back" :href="exitUrl" @click="leave" :aria-label="$t('assessment-back_to_course')">
+    <a v-if="skip && exitUrl" class="assess-back" :href="exitUrl" @click="leave" :aria-label="$t('assessment-back_to_course')" :title="$t('assessment-back_to_course')">
       <icons name="left" size="medium" color="currentColor" alt="" />
       <span class="assess-back-word" aria-hidden="true">{{ $t('assessment-back') }}</span>
     </a>
@@ -16,7 +16,7 @@
           :class="{practicenotice: ainfo.in_practice, 'med-left':isDrill}"
         >
           {{ curScorePoints }}
-        </span> <span v-if="!isDrill" class="med-left subdued">
+        </span> <span v-if="!isDrill" class="med-left subdued" :class="{ 'answered-count': standing.countsAnswers }">
           {{ standing.said }}<template v-if="standing.again">{{ standing.between }}<span class="again-says"><span class="again-dot" aria-hidden="true"></span>{{ standing.again }}</span></template>
         </span>
       </div>
@@ -220,6 +220,7 @@ export default {
     answered () {
       return {
         said: this.$t('header-answered', { n: this.qAttempted, tot: this.ainfo.questions.length }),
+        countsAnswers: true,
         between: ', ',
         again: this.again
       };
@@ -232,6 +233,7 @@ export default {
       const tot = this.ainfo.questions.length;
       if (this.ainfo.submitby === 'by_assessment') {
         return {
+          countsAnswers: this.qAttempted < tot || store.turnInBelow,
           said: this.qAttempted === tot && !store.turnInBelow // the bar with "Turn in" says it there
             ? this.$t('header-ready_to_turn_in', { tot })
             : this.$t('header-n_answered', { n: this.qAttempted, tot })

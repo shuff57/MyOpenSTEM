@@ -117,6 +117,7 @@ setlist-questions =
 setlist-saves = Your answers save as you go, so you can stop and come back.
 setlist-saves_timed = Your answers save as you go.
 setlist-turn_in_once = You can turn it in once.
+setlist-score_at_end = You’ll see your score so far when you turn it in.
 setlist-nothing_to_turn_in = There is nothing to turn in.
 setlist-no_timelimit = no time limit
 setlist-originally_due = Originally due {$date}.
@@ -219,7 +220,8 @@ question-skip = Skip for now
 question-try_again = Try again
 question-opens_after_check = Question {$n} is still being checked. This question opens right after that.
 question-opens_after_send = Your answer to question {$n} is still being sent. This question opens right after that.
-question-uses_try = Each check uses 1 try.
+question-uses_try = Each check uses 1 try. It turns in your answer.
+question-unchecked_edit = This edit hasn’t been checked. Checking it uses 1 try.
 question-go_to = Go to question {$n}
 question-all_saved = Your work is saved, and there is nothing to turn in.
 question-saved_some_open = This answer is saved. There is nothing to turn in at the end.
@@ -336,8 +338,8 @@ header-ready_to_turn_in =
     }
 
 # The line under an answer
-answer-hint_number = Type a number, like 4 or 2.5.
-answer-hint_whole = Type a whole number, like 4.
+answer-hint_number = Type a number. Decimals are OK.
+answer-hint_whole = Type an integer with no decimal point.
 answer-more = More about typing answers
 answer-no_try = This didn’t use a try.
 answer-kept = Your answer was saved.
@@ -346,8 +348,8 @@ answer-noanswer = Answer the question first.
 answer-nochange = Change your answer first. No try was used.
 answer-held = No try was used. Press again to send it as it is.
 answer-slow = Slow connection. Keep this page open so your answer gets through.
-answer-slow_checking = Slow connection. Still checking your answer. You can go on, but keep this page open.
-answer-slow_sending = Slow connection. Still sending your answer. You can go on, but keep this page open.
+answer-slow_checking = Slow connection. Still checking your answer. You can go on to another question. Keep this tab open.
+answer-slow_sending = Slow connection. Still sending your answer. You can go on to another question. Keep this tab open.
 answer-other_checking = Question {$n} is still being checked. What you enter here is saved after that.
 answer-other_sending = Your answer to question {$n} is still being sent. What you enter here is saved after that.
 answer-waited = { $n } seconds so far.
@@ -420,7 +422,7 @@ error-workafter_submitting = The time for adding work is over. Saving now.
 error-out_of_regens = You can’t get another similar question
 error-need_group = Cannot start the assignment until you have been added to a group
 error-out_of_attempts = You have used all your assignment attempts
-error-already_submitted = This was not taken in. You turned in this assignment somewhere else after opening it here, so this page may be out of date.
+error-already_submitted = We already received a submission. No new changes were saved. Check what’s shown before trying again.
 error-no_active_attempt = You do not have an active attempt
 error-no_session = You have been signed out. Sign in again to go on.
 error-lti_no_session = Your session expired. Please go back to your LMS and open the assignment again.
@@ -959,4 +961,5 @@ latepass-reason6 = You do not have enough LatePasses to open this assignment aga
 latepass-reason7 = LatePasses cannot be used because you opened this assignment for practice.
 latepass-reason8 = LatePasses cannot be used because you opened this assignment from your grades.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`;window.stemWords=(function(){function e(e){return typeof window._==`function`?window._(e):e}function t(e,t,n){var r=t>0?Math.round(1e8*e/t)/1e6:0,i=Math.round(r);return[5*Math.ceil(r/5)].concat(n||[]).forEach(function(e){r<e&&e<=i&&(i=Math.floor(r))}),i+`%`}function n(e){return isNaN(e)||e===``||e===null?e:Math.round(e*1e3)/1e3}function r(t,r){return isNaN(t)?String(t):e(`%1 of %2`).replace(`%1`,n(t)).replace(`%2`,n(r))}function i(e,n,i){return r(e,n)+(n>0&&!isNaN(e)?` (`+t(e,n,i)+`)`:``)}return{percent:t,points:r,score:i}})();var ud={install(e){let{score:t,points:n,percent:r}=window.stemWords;Object.assign(e.config.globalProperties,{$score:t,$points:n,$percent:r})}},dd=new uu(`en`);dd.addResource(new Fu(ld));var fd=sd({bundles:[dd]});async function pd(e){let t=await Rl(Object.assign({"./locales/de.ftl":()=>vl(()=>import(`./de.js?v=DQCja7ZG`),[],import.meta.url),"./locales/en.ftl":()=>vl(()=>Promise.resolve().then(()=>cd),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new uu(e);n.addResource(new Fu(t.default)),fd.bundles=[n,dd]}var md=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);md!==`en`&&pd(md);export{$t as $,sr as A,Hn as B,Cs as C,Ns as D,Bo as E,q as F,ei as G,Tn as H,ja as I,Zr as J,ti as K,Y as L,J as M,Ca as N,js as O,X as P,Wt as Q,wr as R,xs as S,bs as T,K as U,Ia as V,Vn as W,Rn as X,Kn as Y,zn as Z,cc as _,bl as a,A as at,So as b,dl as c,Kc as d,Gt as et,Bc as f,fc as g,_c as h,Ol as i,me as it,ao as j,U as k,el as l,Fc as m,ud as n,rn as nt,yl as o,Ic as p,Yr as q,Ll as r,k as rt,vl as s,fd as t,en as tt,Xc as u,sc as v,ws as w,Ls as x,Bs as y,oo as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.
+`;window.stemWords=(function(){function e(e){return typeof window._==`function`?window._(e):e}function t(e,t,n){var r=t>0?Math.round(1e8*e/t)/1e6:0,i=Math.round(r);return[5*Math.ceil(r/5)].concat(n||[]).forEach(function(e){r<e&&e<=i&&(i=Math.floor(r))}),i+`%`}function n(e){return isNaN(e)||e===``||e===null?e:Math.round(e*1e3)/1e3}function r(t,r){return isNaN(t)?String(t):e(`%1 of %2`).replace(`%1`,n(t)).replace(`%2`,n(r))}function i(e,n,i){return r(e,n)+(n>0&&!isNaN(e)?` (`+t(e,n,i)+`)`:``)}return{percent:t,points:r,score:i}})();var ud={install(e){let{score:t,points:n,percent:r}=window.stemWords;Object.assign(e.config.globalProperties,{$score:t,$points:n,$percent:r})}},dd=new uu(`en`);dd.addResource(new Fu(ld));var fd=sd({bundles:[dd]});async function pd(e){let t=await Rl(Object.assign({"./locales/de.ftl":()=>vl(()=>import(`./de.js?v=U6Raap7y`),[],import.meta.url),"./locales/en.ftl":()=>vl(()=>Promise.resolve().then(()=>cd),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new uu(e);n.addResource(new Fu(t.default)),fd.bundles=[n,dd]}var md=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);md!==`en`&&pd(md);export{$t as $,sr as A,Hn as B,Cs as C,Ns as D,Bo as E,q as F,ei as G,Tn as H,ja as I,Zr as J,ti as K,Y as L,J as M,Ca as N,js as O,X as P,Wt as Q,wr as R,xs as S,bs as T,K as U,Ia as V,Vn as W,Rn as X,Kn as Y,zn as Z,cc as _,bl as a,A as at,So as b,dl as c,Kc as d,Gt as et,Bc as f,fc as g,_c as h,Ol as i,me as it,ao as j,U as k,el as l,Fc as m,ud as n,rn as nt,yl as o,Ic as p,Yr as q,Ll as r,k as rt,vl as s,fd as t,en as tt,Xc as u,sc as v,ws as w,Ls as x,Bs as y,oo as z};

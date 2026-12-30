@@ -79,6 +79,15 @@ $include_from_assess_info = array(
 );
 $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 
+// On a quiz the attempt's showwork_after flag is set only at the end.
+// Check both the default and overrides before promising a score at turn-in.
+if ($assessInfoOut['submitby'] === 'by_assessment' && $assessInfoOut['allowed_attempts'] == 1 &&
+    $assessInfoOut['showscores'] === 'at_end' && !($assessInfoOut['singleshowwork'] & 2)) {
+  $stm = $DBH->prepare('SELECT 1 FROM imas_questions WHERE assessmentid=? AND showwork >= 0 AND (showwork & 2) <> 0 LIMIT 1');
+  $stm->execute(array($aid));
+  $assessInfoOut['score_on_turn_in'] = !$stm->fetchColumn();
+}
+
 // livepoll server location, if needed
 if ($assessInfoOut['displaymethod'] === 'livepoll') {
   $port = $CFG['GEN']['livepollserverport'] ?? '3000';

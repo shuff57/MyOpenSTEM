@@ -1781,12 +1781,13 @@ function cantReadNumber(str, whole) {
   }
   var out = _('We can’t read that.') + ' ';
   if (extra.length > 0 && extra.length < 4 && extra.join('').length < 20) {
+    extra = extra.map(function (bit) { return '“' + bit + '”'; });
     var last = $('<i>').text(extra.pop()).html();
     var list = extra.length == 0 ? last : $('<i>').text(extra.join(', ')).html() + ' ' + _('and') + ' ' + last;
     return out + _('Take out %s.').replace('%s', function() { return list; }) + ' ' +
-      (whole ? _('Type a whole number, like 4.') : _('Type a number, like 4 or 2.5.'));
+      (whole ? _('Type an integer with no decimal point.') : _('Type just the number.'));
   }
-  return out + (whole ? _('Type just a whole number, like 4.') : _('Type just a number, like 4 or 2.5.'));
+  return out + (whole ? _('Type an integer with no decimal point.') : _('Type a number. Decimals are OK.'));
 }
 
 function processCalculated(fullstr, format) {
