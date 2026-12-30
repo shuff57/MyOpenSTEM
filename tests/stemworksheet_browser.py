@@ -911,7 +911,7 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source
         let attempted = false;
         const api = async (name, body) => {
             if (name === 'worksheetSource' && source) {
-                if (body.drawings !== 1 || body.checkPlotLabels !== true) throw new Error('Missing plot capability');
+                if (body.drawings !== 1 || body.checkPlotLabels !== true || body.blankPlots !== true) throw new Error('Missing plot capability');
                 return structuredClone(source);
             }
             if (name === 'checkWorksheet' && source) {
@@ -1045,6 +1045,133 @@ def assert_point_plot(page):
     assert data['key']['questions'][0]['key'] == response['drawings'][0]['key']
     assert edit_pictures(page, None, source=response)['sheet'] == painted
     assert edit_pictures(page, None, answer_text='reject', source=response)['sheet'] == held
+
+
+def assert_blank_plots(page):
+    response = json.loads(subprocess.check_output(
+        [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--blank-plot'], cwd=ROOT))
+    sheet = response['worksheet']
+    assert 'panels' not in json.dumps(sheet) and '77231' not in json.dumps(response['blankPlots'])
+    for failure in ('large', 'reject'):
+        assert edit_pictures(page, None, answer_text=failure, source=response)['sheet'] == sheet
+    edited = edit_pictures(page, None, source=response)
+    assert edited['checks'] == 2
+    loaded = edited['sheet']
+    assert len(loaded['figures']) == 1
+    original = project(sheet)
+    saved = project(loaded)
+    original_record = exchange(page, original['vershion'])['file']['questionBanks'][0]['record']['bank']['questions'][0]
+    package = exchange(page, saved['vershion'])['file']
+    after = deepcopy(package['questionBanks'][0]['record']['bank']['questions'][0])
+    assert original_record['type'] == after['type'] == 'multipart'
+    images = [a for a in after['stem']['content'] if a['type'] == 'block-image']
+    assert len(images) == 1 and images[0]['worksheetSection'] == 'context'
+    after['stem']['content'].remove(images[0])
+    assert after == original_record, 'Do not collapse or change the separately scored answers'
+    question = saved['json']['questions'][0]
+    assert question['key'] == sheet['questions'][0]['key'] and question['html'] == sheet['questions'][0]['html']
+    alt = question['contextPictures'][0]['alt']
+    assert 'Height (m)' in alt and '−5' in alt and '20' in alt
+    assert question['versions'][0]['contextPictures'][0]['alt'] == alt
+    for data in [saved, project(package)]:
+        assert 'error' not in data, data.get('error')
+        assert alt in data['print']['questions'][0]['context']
+        assert all(token not in json.dumps(data['print']) for token in ('77231', '77232', 'PRIVATE_FIXTURE_MARKER', 'panels'))
+        with word_archive(page, data['docx']) as archive:
+            word = ElementTree.fromstring(archive.read('word/document.xml'))
+            assert [p.get('descr') for p in word.iterfind('.//{*}docPr')] == [alt]
+    # Directions follow the first and last included questions, even
+    # when the teacher changes that selection after loading the plots.
+    for location, slot in [('directions', 1), ('ending', 0)]:
+        pictured = deepcopy(sheet)
+        neighbor = deepcopy(sheet['questions'][0])
+        neighbor['id'] = '00000000000000ab'
+        neighbor['versions'][0]['id'] = '00000000000000cd'
+        pictured['questions'].append(neighbor)
+        pictured[location + 'Html'] = loaded['questions'][0]['context']
+        pictured[location + 'Pictures'] = loaded['questions'][0]['contextPictures']
+        pictured['figures'] = loaded['figures']
+        staged = page.evaluate("""async ([w, p]) => {
+            const {addBlankPlots} = await import('/javascript/stemworksheet-plots.js');
+            return addBlankPlots(w, [p]);
+        }""", [pictured, dict(response['blankPlots'][0], slot=slot)])
+        assert staged['added'] == 0 and staged['skipped'] == [{'slot': slot, 'version': 0}]
+        staged['sheet']['questions'][1 - slot]['include'] = False
+        assert 'file' in exchange(page, project(staged['sheet'])['vershion'])
+    page.evaluate("""async ({worksheet, blankPlots}) => {
+        const {addBlankPlots} = await import('/javascript/stemworksheet-plots.js');
+        const original = JSON.stringify(worksheet);
+        const battery = [
+            {min:-7.5, max:0, step:0.25, marker:-3, vertical:false, label:''},
+            {min:-10, max:10, step:1, marker:0, vertical:true, label:'Position'},
+            {min:0, max:23, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-3, max:4, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-1, max:22, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:0, max:35, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-5, max:5, step:0.1, marker:0, vertical:true, label:'Residual'}
+        ];
+        for (const panel of battery) {
+            const {sheet, added} = await addBlankPlots(worksheet, [{slot:0,version:0,panels:[panel]}]);
+            if (added !== 1 || sheet.questions[0].versions[0].contextPictures) throw new Error('Wrong version');
+            const entry = sheet.questions[0].contextPictures[0];
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + sheet.figures[entry.asset].data;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            if (panel.vertical && panel.step === 0.1) {
+                if (!entry.alt.includes('Ticks every 0.5.')) throw new Error('Wrong printed tick interval');
+                // At the zero tick, then halfway to the next tick.
+                if (ctx.getImageData(632,337,1,1).data[0] >= 140 || ctx.getImageData(632,325,1,1).data[0] < 240)
+                    throw new Error('Fine ticks merged into a bar');
+            }
+            if (panel.x) {
+                const tick = value => Math.round((246 - 205 * (value - panel.min) / (panel.max-panel.min)) * 2);
+                if (panel.min === -1 && panel.max === 22) {
+                    // With the lower bound already at left, zero is labelled at right.
+                    const pixels = ctx.getImageData(1232, tick(0)-19, 36, 38).data;
+                    if (!pixels.some((v,i) => i%4 === 0 && v<120)) throw new Error('Unlabelled zero');
+                }
+                if (panel.max === 35) {
+                    if (!entry.alt.includes('0 to 35.') || !entry.alt.includes('every 2 from 2 to 32.'))
+                        throw new Error('Missing fine guides or crowded boundary');
+                    continue;
+                }
+                for (let i=panel.min; i<=panel.max; i++) {
+                    const row = ctx.getImageData(190, tick(i) - 1, 1, 3).data;
+                    if (Math.min(row[0],row[4],row[8]) >= 230) throw new Error('Missing horizontal guide at ' + i);
+                }
+            }
+        }
+        for (const max of [20, 24.25]) {
+            const panels = ['A', 'B'].map(ylabel => ({
+                min:0, max, step:0.25, x:[0,1,2], xlabel:'Time', ylabel
+            }));
+            const result = await addBlankPlots(worksheet, [{slot:0, version:0, panels}]);
+            const alt = result.sheet.questions[0].contextPictures?.[0].alt;
+            if (!alt || (alt.match(/Blank grid/g) || []).length !== 2 ||
+                !alt.includes(max === 20 ? 'guides every 1.' : 'guides at both ends and every 1 from 1 to 23.'))
+                throw new Error('Paired scales must fit a single picture description');
+        }
+        const repeated = {questions: Array.from({length:19}, () => ({
+            html:'Test', versions:Array.from({length:7}, () => ({html:'Test'}))
+        }))};
+        const scales = Array.from({length:152}, (_, i) => ({
+            slot:i%19, version:Math.floor(i/19), panels:blankPlots[0].panels
+        }));
+        const shared = await addBlankPlots(repeated, scales);
+        if (shared.added !== 152 || Object.keys(shared.sheet.figures).length !== 1 ||
+            !shared.sheet.questions[18].versions[6].contextPictures) throw new Error('Repeated graph lost');
+        const over = {...worksheet, figures:{full:{data:'A'.repeat(2000000)}}};
+        const skipped = await addBlankPlots(over, blankPlots);
+        if (skipped.sheet !== over || skipped.skipped.length !== 2) throw new Error('Do not add excess pictures');
+        const mixed = await addBlankPlots(worksheet, [{slot:0,version:0,review:true},blankPlots[1]]);
+        if (mixed.added !== 1 || mixed.skipped[0].version !== 0) throw new Error('Missing review position');
+        if (JSON.stringify(worksheet)!==original) throw new Error('Changed original worksheet');
+    }""", response)
 
 
 def assert_native_drawing(page):
@@ -2231,6 +2358,7 @@ def main():
         print('Passed student descriptions and numbered Word fields through package reopen and re-export')
         assert_native_drawing(page)
         assert_point_plot(page)
+        assert_blank_plots(page)
         print('Passed static native graphics, descriptions, version review and conversion holds')
         assert_section_pictures(page)
         assert_composite_pictures(page)

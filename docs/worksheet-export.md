@@ -17,6 +17,12 @@ Open the assignment in **Assessment Studio → Worksheet**. Only **Print student
 
 When the key says **One score for all parts**, follow the original question's scoring rule. Some questions allow partial credit. Others require every answer to be correct. The verSHion package keeps these parts together as one written response with a suggested answer for manual grading. Older saved worksheets keep their existing allocations. Use **Reload questions** to take a fresh copy from the assignment after saving any edits you want to keep.
 
+## Check blank graphs
+
+When you load questions, Studio can add a blank number line or graph to the shared directions. A pair of matching grids of the same kind stays together in one picture. Each version keeps its own scale, and the original answer fields and point values stay in place.
+
+Check the labels, bounds and exact-value blanks in each version. A fine scale may show fewer ticks than the on-screen control. Its picture description lists the printed spacing. An existing illustration or a second kind of graph can still require a separate paper graph. With illustrated opening or closing directions, Studio asks you to check all graphs manually. This keeps the directions intact in verSHion when you uncheck questions. Replace directions for dragging, tapping or typing with instructions your students can use on paper. For a graph with supplied points, a fitted line or linked controls, check that the necessary data is visible. A chemistry activity may also rely on an instrument that only appears on screen. Check the questions Studio names. Supply the missing graphs or readings on paper or leave those questions out. Saving the worksheet keeps your edits and the printable picture. Reloading questions creates a new copy from the assignment.
+
 ## Choose an output
 
 | Control | Result |

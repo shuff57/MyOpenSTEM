@@ -162,7 +162,7 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
 }
 
 function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version, bool $draft,
-    float $points, ?array $override = null, bool $fixedSeed = false, bool $collectDrawing = false): array {
+    float $points, ?array $override = null, bool $fixedSeed = false, bool $collectDrawing = false, bool $collectPlots = false): array {
     // Studio's paired values cycle in the order entered, even for A. This copy
     // of Common Control is never written back to the assignment or its bank.
     $control = $source['control'];
@@ -220,7 +220,9 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $plane = $type === 'draw' && str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"')
         && str_contains($control, '$snaptogrid = "1:1"')
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
-    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native', $pie ? $control : null);
+    $plot = $collectPlots ? [] : null;
+    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native',
+        $pie ? $control : null, blankPlot: $plot);
     // Keep the current hold until the editor has made a real PNG. A
     // drawing may replace only its own warning, never a second omission.
     $drawing = null;
@@ -255,6 +257,12 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
             'multipart', 'conditional' => 0,
             default => min(6, max(3, 1 + (int)ceil($points))),
         }];
+    if ($plot && !$issue) {
+        // An existing picture may be unrelated. Keep the manual check
+        // even if the drawing pass can recover that picture for print.
+        $item['pendingBlankPlot'] = $drawing || $scripts || $plane || str_contains($html, '<img')
+            ? ['review' => true] : $plot;
+    }
     if (!$drawing) return $item;
 
     // Use the real content validator before offering the replacement.
@@ -281,7 +289,8 @@ function stemWorksheetItem(int $slot, string $title, float $points, int $qid, in
         'issue' => 'preview', 'pageBreak' => false];
 }
 
-function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $version, string $name, bool $collectDrawings = false): array {
+function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $version, string $name,
+    bool $collectDrawings = false, bool $collectPlots = false): array {
     $items = [];
     foreach (stemStudioDraftItems($draft) as $slot => $entry) {
         $seed = 311 + $slot + 1009 * $version;
@@ -291,7 +300,8 @@ function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $vers
         try {
             $source = stemStudioCompileQuestion($entry, $canGradeAxes);
             $item = stemWorksheetRenderItem($db, $source, $seed, $version, true, $source['points'],
-                collectDrawing: $collectDrawings && !isset($entry['diagram'])) + $item;
+                collectDrawing: $collectDrawings && !isset($entry['diagram']),
+                collectPlots: $collectPlots && !isset($entry['diagram'])) + $item;
             if (isset($entry['diagram'])) $item['diagram'] = stemWorksheetDiagram($entry['diagram']);
         } catch (InvalidArgumentException | RuntimeException | TypeError $error) {
             // An incomplete or held draft stays visible. Never set its approval
@@ -369,7 +379,7 @@ function stemWorksheetSeeds(array $seeds, array $fixed, bool $same, int $version
 }
 
 function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = null, ?AssessInfo $snapshot = null,
-    bool $collectDrawings = false): array {
+    bool $collectDrawings = false, bool $collectPlots = false): array {
     $version ??= 0;
     $info = $snapshot ?? stemWorksheetAssessment($db, $cid, $aid);
     // Use AssessInfo's fixed-seed mode on this local instance only. It handles
@@ -414,7 +424,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
             $item['title'] = mb_substr((string)$source['description'], 0, 254);
             $override = $info->getQuestionSetting($qid, 'partpoints') ?: null;
             $fixedSeed = !empty($fixed[$slot]) || (($shuffle & 2) && array_filter($fixed));
-            $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override, $fixedSeed, $collectDrawings) + $item;
+            $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override, $fixedSeed, $collectDrawings, $collectPlots) + $item;
         } catch (InvalidArgumentException | RuntimeException | TypeError $error) {
             if ($error instanceof PDOException) throw $error;
             // The unresolved slot remains in the editor and prevents export.
