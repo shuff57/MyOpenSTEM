@@ -1772,13 +1772,18 @@ def assert_intro_data_rows(page):
         const tall = await measure(regular.room+210);
         const dense = await measure(regular.room+66);
         const popup = await measure(regular.room+66, true);
+        // A single nonbreaking space attaches a unit to its value.
+        // Longer runs in the editor can be intentional handwriting gaps.
+        base = prompt(10, text => text.startsWith('V') ? text + '&nbsp;cm' : text);
+        const units = await measure(regular.room+90);
         // Reopened worksheets also put paragraphs in the cells of short
         // tables. This prompt has five rows/list entries, with 7 paragraphs.
         base = prompt(3, text => '<p>' + text + '</p>');
         const short = await measure(0);
-        return [regular, tall, dense, popup, short, await measure(short.room+36)];
+        return [regular, tall, dense, popup, units, short, await measure(short.room+36)];
     }""", project(data)['print'])
-    regular, tall, dense, popup, short, reopened = result
+    regular, tall, dense, popup, units, short, reopened = result
+    assert units['compact'] and units['first'] and units['count'] == 2
     assert short['first'] and not short['compact']
     assert reopened['compact'] and reopened['first'] and reopened['count'] == 2
     assert reopened['work'] == short['work']
@@ -1787,7 +1792,8 @@ def assert_intro_data_rows(page):
     assert len(regular['work']) == 3
     for item in result:
         length = 3 if item is short or item is reopened else 10
-        assert item['valid'] and item['last'] and item['rows'] == [f'V{i}' for i in range(length)]
+        suffix = '\u00a0cm' if item is units else ''
+        assert item['valid'] and item['last'] and item['rows'] == [f'V{i}{suffix}' for i in range(length)]
         assert item['fields'] == regular['fields'] and item['type'] == regular['type']
         assert len(item['work']) == 3
         # A continuation without the points label can have wider rules.

@@ -297,7 +297,7 @@ function fitIntroduction(main, section) {
         // Only tighten simple data. A label can precede a writing blank
         // and a spanning cell can inherit height from other rows.
         const filled = node => node.textContent.trim() &&
-            !/_{2,}|[\u00a0\u2000-\u200b\u3000]|\\[(\[]/.test(node.textContent);
+            !/_{2,}|\u00a0\s*\u00a0|[\u2000-\u200b\u3000]|\\[(\[]/.test(node.textContent);
         const data = blocks.filter(el => {
             if (el.closest('.sheet-part, td, th, table:has([rowspan])') ||
                 (el.tagName === 'P' && el.closest('li')) ||
