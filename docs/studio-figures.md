@@ -67,7 +67,9 @@ The `figureImages` map takes a generator slug to a `vs-<PNG SHA256>` image ID. A
 
 ## What matches at this pin
 
-The coordinate grid now supports independent horizontal and vertical tick marks. Turn on `x_tick_marks` or `y_tick_marks` to mark an axis even when gridlines and numbers are hidden. Both default to off. The 222 existing figures retain their previous 4,950 settings. All 222 opening PNGs and 182 student PNGs match the preceding Studio revision (`1c97eb36`) byte for byte.
+Compared with the previous Studio pin (`aa2c97e3`), `c03f86cf` keeps all 222 figures and 4,952 settings in the same order. Only the `buffer-curves` opening image changed. The previous PNG remains available to saved worksheets. All 182 student PNGs are byte-for-byte identical.
+
+The coordinate grid supports independent horizontal and vertical tick marks. Turn on `x_tick_marks` or `y_tick_marks` to mark an axis even when gridlines and numbers are hidden. Both default to off.
 
 | Comparison | Result |
 | --- | --- |
