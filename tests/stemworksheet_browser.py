@@ -1595,6 +1595,22 @@ def assert_teacher_word(page):
         assert maths == ['u<8', 'a>-0.25b+3', '-2<z<1', 'x3>2', 'x<0ory>1', 'x<5'], maths
         assert root.find('.//{*}f') is not None and root.find('.//{*}rad') is not None
 
+    labels = project(worksheet({
+        'html': r"<table><tr><td>\(\displaystyle{y}'=\)</td><td>____</td></tr></table>"
+                r"<p>\(\theta=\) ____ and \(|x|=\) ____ and \(5!=\) ____.</p>",
+        'key': '`x lt theta`, `(x+1)/2 lt 5`',
+    }))
+    with word_archive(page, labels['print']) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(m.itertext()) for m in root.findall('.//{*}oMath')]
+        assert len(maths) == 4 and all('=' not in m for m in maths), maths
+        assert 'θ' in maths[1] and 'x' in maths[2] and '5!' in maths[3]
+        assert ''.join(root.itertext()).count('=') == 4
+    with word_archive(page, labels['key'], teacher=True) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        assert len(root.findall('.//{*}oMath')) == 2 and root.find('.//{*}f') is not None
+        assert ''.join(root.itertext()).count('<') == 2 and 'θ' in ''.join(root.itertext())
+
     # A page-tall non-splitting row can swallow the last line in Writer.
     large = deepcopy(shown['key'])
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
@@ -1626,7 +1642,7 @@ def assert_teacher_word(page):
             '\\begin{array}{c@{=}c}x&y\\end{array}', '\\begin{array}{cc}1&2\\\\\\hline3&4\\end{array}',
             '\\begin{gathered}x+1\\\\=3\\end{gathered}', '\\begin{gathered}x+1\\\\ =3\\end{gathered}',
             '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '{>}{5}', '{x}{<}', '\\frac{x}{>}{5}',
-            '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
+            '\\frac{}{x}{y}{<}{5}', '\\sqrt{}{x}{<}{5}', '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }

@@ -87,6 +87,8 @@ async function wordWriter(root) {
     return createWeavon(fetch(base + 'weavon_wasm.wasm'));
 }
 
+const mathSymbol = /\\(?:alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega|varepsilon|vartheta|varpi|varrho|varsigma|varphi|infty|circ|prime)(?![a-z])/gi;
+
 // A label like “f(x) = ____” puts the blank in the surrounding prose.
 // Writer inserts a missing operand in an equation ending in "=". Keep the
 // expression editable and put just that sign in the adjoining Word run.
@@ -96,7 +98,11 @@ function studentWordMath(_, node) {
     const tex = node.c[1].trimEnd();
     if (!tex.endsWith('=')) return node;
     const left = tex.slice(0, -1).trimEnd();
-    if (!/[a-zA-Z0-9)}\]]$/.test(left) || /\\[a-zA-Z]+$/.test(left)) return node;
+    // A sign can itself be the argument of a command. Leave that syntax
+    // intact. Ignore spacing commands only when checking the last operand.
+    if (/\\(?:overset|underset|stackrel)(?![a-zA-Z])|\{[<>]\}$/.test(left)) return node;
+    const operand = left.replace(mathSymbol, 'x').replace(/\\[,;:! ]/g, '').trimEnd();
+    if (!/(?:[a-zA-Z0-9)}\]'|!]|\\%|\\right\.)$/.test(operand) || /\\[a-zA-Z]+$/.test(operand)) return node;
     node.c[1] = left;
     return {t: 'Span', c: [['', [], []], [node, {t: 'Str', c: '\u00a0='}]]};
 }
@@ -241,13 +247,13 @@ function keyMath(tex) {
 // those groups for validation only. Do not treat a command argument such
 // as the denominator of \frac{x}{<} as an independent comparison.
 function comparisonLayout(layout) {
-    if (!/\{[<>]\}/.test(layout) || layout.includes('@')) return layout;
-    let reduced = layout.replace(/\\pi(?![a-zA-Z])/g, '@');
+    if (!/\{[<>]\}/.test(layout) || layout.includes('@') || layout.includes('{}')) return layout;
+    let reduced = layout.replace(mathSymbol, '@');
     // Only fold complete atoms. Bound the work even for deeply nested
     // input, leaving any unrecognised command to the usual strict check.
     for (let i = 0; i < 8; i++) {
         const next = reduced
-            .replace(/\{(?:[a-zA-Z]|\d+(?:\.\d+)?|@|\([+-]?@\))\}/g, '@')
+            .replace(/\{(?:[a-zA-Z]@?|\d+(?:\.\d+)?|\([+-]?@\)|\|@\||[+-]?@+(?:[-+^_*]@+)*)\}/g, '@')
             .replace(/\\frac@@|\\(?:sqrt|sin|cos|tan)@/g, '@');
         if (next === reduced) break;
         reduced = next;
@@ -273,9 +279,8 @@ function unsupportedKeyMath(tex) {
         .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
         .replace(/\\[,;:! ]|\\hspace\*?\{[^{}]*\}|[\s~]+/g, '')
         .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
-        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}')
-        .replace(/\{\}/g, '');
-    const checked = comparisonLayout(layout);
+        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}');
+    const checked = comparisonLayout(layout).replace(/\{\}/g, '');
     return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(checked);
 }
 
