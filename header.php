@@ -271,8 +271,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=123006a">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=123003">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=123007">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=123004">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -319,7 +319,9 @@ if (!isset($flexwidth) && !isset($hideAllHeaderNav)) {
 	if ($stemHeaderBrand !== null) {
 		echo '<div class="stem-workspace-home">';
 		$stemAtHome = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/index.php';
-		echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php"' . ($stemAtHome ? ' aria-current="page"' : '') . '>' .
+		$stemAtJoin = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/forms.php' && ($_GET['action'] ?? '') === 'enroll';
+		echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php"'
+			. ($stemAtHome ? ' aria-current="page"' : ($stemAtJoin ? ' aria-current="location"' : '')) . '>' .
 			$stemHeaderBrand . '<span class="stem-brand-word">' . stemHomeName() . '</span></a>';
 		echo '</div>';
 	}
@@ -356,7 +358,9 @@ if ($stemNavCid && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($no
 		$coursemsgset = $stemHomeClass['msgset'] % 5;
 		$coursetoolset = $stemHomeClass['toolset'];
 	}
-	echo '<div id="navlistcont" role="navigation" aria-label="'._('Class pages').'">';
+	$stemNavName = !empty($cid) ? ($coursename ?? '') : ($stemHomeClass['name'] ?? '');
+	$stemNavLabel = $stemNavName === '' ? _('Class pages') : sprintf(_('Class pages for %s'), $stemNavName);
+	echo '<div id="navlistcont" role="navigation" aria-label="'.Sanitize::encodeStringForDisplay($stemNavLabel).'">';
 	echo '<ul id="navlist">';
 	$stemNavBadges = $stemNavBadges ?? [];
 	$a = array('course'=>'', 'msg'=>'', 'forum'=>'', 'cal'=>'', 'gb'=>'', 'roster'=>'');

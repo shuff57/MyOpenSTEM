@@ -103,57 +103,25 @@
     display: none;
 }
 
-/* on a phone a tab's page has the way back to all classes there: its tabs have no room for it (myopenstem-paper.css) */
+/* The global Home link stays in the header. Each tab links up to its class on every size. */
+.stem-workspace.stem-tab-page .breadcrumb > a[href$="/index.php"] {
+    display: none;
+}
+.stem-workspace.stem-tab-page.stem-course-page .breadcrumb {
+    display: none;
+}
+.stem-workspace.stem-tab-page.stem-course-page .breadcrumb ~ * {
+    --stem-title-top: 2.75rem;
+}
+
 @media (max-width: 640px) {
     .stem-workspace.stem-tab-page.stem-tab-page .breadcrumb {
-        display: flex;
-        margin-block: .5625rem .1875rem; /* this line and a button beside the title stand clear of each other, the title stays put */
+        margin-block: .5625rem .1875rem;
     }
 
-    .stem-workspace.stem-tab-page .breadcrumb > a[href$="/index.php"] {
-        position: relative;
-        z-index: 1;
-        display: block;
-        flex: none;
-        padding-block: .65rem;
-        font: 1rem/1.5 var(--stem-ui-font);
-    }
-
-    .stem-workspace.stem-tab-page .breadcrumb > a[href$="/index.php"]::before {
-        content: "\2039\00a0";
-    }
-
-    .stem-workspace.stem-tab-page .breadcrumb > a[href$="/index.php"] ~ a:last-of-type {
-        flex-shrink: 1;
-    }
-
-    .stem-workspace.stem-tab-page .breadcrumb > a[href$="/index.php"] ~ a:last-of-type::before {
-        content: "\00a0\B7\00a0";
-    }
-
-    /* that line is long enough to reach over a button beside the title: the button's own room stays the button's */
     .stem-workspace.stem-tab-page .stem-title-actions > a.abutton {
         position: relative;
         z-index: 2;
-    }
-}
-
-.stem-workspace.stem-tab-page .breadcrumb > a:last-of-type:not([href$="/index.php"]) {
-    color: var(--stem-quiet);
-}
-
-@media (min-width: 641px) {
-    .stem-workspace.stem-tab-page .breadcrumb > a:last-of-type::before {
-        content: none;
-    }
-
-    /* the class page is named after its class, so the line above it stays empty */
-    .stem-workspace.stem-tab-page.stem-course-page .breadcrumb {
-        display: none;
-    }
-
-    .stem-workspace.stem-tab-page.stem-course-page .breadcrumb ~ * {
-        --stem-title-top: 2.75rem;
     }
 }
 
@@ -495,12 +463,12 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .st
     text-decoration: none;
 }
 
-body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .stem-item-options):where(:not(.stem-title-actions *, .gb-more-top *, .stem-roster-bar *)):not(:hover, [open] > *, .open > *, [aria-expanded="true"]) {
+body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .stem-item-options):where(:not(.stem-title-actions *, .gb-more-top *, .stem-roster-bar *, .stem-home .courselist > li > .coursedd *, .stem-class-options *)):not(:hover, [open] > *, .open > *, [aria-expanded="true"]) {
     border-color: transparent;
     background: transparent;
 }
 
-body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .stem-item-options):where(:not(.stem-title-actions *, .gb-more-top *, .stem-roster-bar *)) {
+body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .stem-item-options):where(:not(.stem-title-actions *, .gb-more-top *, .stem-roster-bar *, .stem-home .courselist > li > .coursedd *, .stem-class-options *)) {
     border-color: transparent;
 }
 
@@ -765,7 +733,7 @@ body.stem-paper-shell :is(.stem-standing, .stem-sofar:not(.stem-standing *)) {
 body.stem-paper-shell .midwrapper details:where(:not(.stem-menu-button, .gb-more-top, .delx, .tox *, .mce-content-body *, .stem-studio *)) {
     box-sizing: border-box;
     padding: 0;
-    border: 1px solid var(--stem-border);
+    border: 1px solid var(--stem-control-border);
     border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
 }
@@ -1271,6 +1239,17 @@ body.stem-paper-shell .midwrapper details.stem-fold-group.stem-fold-group > summ
     }
 }
 
+/* Keep the text of table controls on the same line, with more room above and below for a click. */
+@media (min-width: 641px) {
+    .stem-paper-shell .midwrapper th button.tsortbtn:not(.sr-only),
+    .stem-paper-shell .midwrapper :is(.stem-change, .stem-qname, .stem-names-file .linkbutton, .gb-key .keybtn) {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: 2rem;
+        margin-block: -.25rem;
+    }
+}
+
 /* ---- A finger's room on a phone: 44 px, for everything that can be pressed ---- */
 @media (max-width: 640px) {
     /* room around the words of a link moves nothing on the page; it lies over what is not a link beside it. The ones
@@ -1295,8 +1274,16 @@ body.stem-paper-shell .midwrapper details.stem-fold-group.stem-fold-group > summ
     }
 
     /* the student's name is the whole row's link: the words under it do not stand in its way */
-    .stem-paper-shell .stem-gb-all :is(.stem-row-facts, .stem-row-total) :not(a, a *, button, button *) {
+    .stem-paper-shell .stem-gb-all :is(.stem-row-facts, .stem-row-grade) :not(a, a *, button, button *) {
         pointer-events: none;
+    }
+
+    .stem-paper-shell .midwrapper .stem-state .stem-change {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--stem-control-height);
+        padding-block: 0;
+        margin-block: -.625rem;
     }
 
     .stem-paper-shell .midwrapper :is(select, .stem-switch > a:any-link):where(:not(#userselect, .question *, .tox *, .stem-studio *)) {

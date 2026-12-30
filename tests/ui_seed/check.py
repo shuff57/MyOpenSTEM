@@ -143,6 +143,12 @@ def check_long_name_keeps_one_row(browser):
                     assert button["x"] >= logo["x"] + logo["width"] and button["width"] >= 44, where + ": %s" % button
                     assert page.locator(".stem-workspace-bar").bounding_box()["height"] <= 100, where + ": the header is taller"
                     assert name in account.inner_text(), where + ": the name is not read out whole"
+                    home = page.locator(".stem-brand-word").bounding_box()
+                    assert home["width"] >= 44 and home["height"] >= 44 and home["x"] + home["width"] <= button["x"] + 1, (where, home)
+                    tabs = page.locator("#navlist a").all()
+                    for before, after in zip(tabs, tabs[1:]):
+                        a, b = before.bounding_box(), after.bounding_box()
+                        assert a["height"] >= 44 and b["height"] >= 44 and b["x"] - a["x"] - a["width"] >= 3.9, (where, a, b)
                     assert overflow(page) <= 0, where
             context.close()
     finally:
@@ -2895,6 +2901,7 @@ def check_add_students(browser):
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         assert page.locator(".stem-card-help > summary").is_visible()
         assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
+        assert "Reset password or edit details" in page.locator(".stem-card-help").text_content()
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
@@ -3803,10 +3810,15 @@ def check_join_focus(browser):
         assert page.locator("#username:focus").count() == 1
         go(page, "/join.php?cid=2&ekey=maple57")
         assert page.locator(".stem-login-joining a").is_visible() and not page.locator("#username:focus").count()
+        assert "sign-in card" in page.locator(".stem-login-joining").inner_text()
         context.close()
         context, page = open_page(browser, "laptop", "kmorgan")
         go(page, "/index.php")
         assert page.locator("#cid:focus").count() == 1
+        go(page, "/forms.php?action=enroll")
+        assert page.locator(".stem-workspace-brand[aria-current=location]").is_visible()
+        if page.locator("select#courseselect").count() == 0:
+            assert page.locator("#cid:focus").count() == 1
         database("INSERT INTO imas_tutors (userid,courseid,section,hidefromcourselist) SELECT id,2,'',1 FROM imas_users WHERE SID='kmorgan'")
         go(page, "/index.php")
         assert page.locator("#unhidelinktutor a").is_visible() and not page.locator("#cid:focus").count()

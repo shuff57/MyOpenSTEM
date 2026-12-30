@@ -56,7 +56,7 @@ if ($haslogin) {
         $loginError = _('That username and password don’t match.');
         // two short lines, so the form stays where it was; an email address typed as the username is the likeliest slip
         $loginHint = strpos(is_string($_POST['username'] ?? null) ? $_POST['username'] : '', '@') !== false
-            ? _('Your username may not be your email address. You can also %sreset your password%s.')
+            ? _('Your username may not be your email address. Try your sign-in card, ask your teacher, or %sreset your password%s.')
             : _('Try again, ask your teacher, or %sreset your password%s.');
     }
 }
@@ -77,7 +77,7 @@ require 'header.php';
                 <p><?= _('Sign in to the MyOpenSTEM account you want to connect.') ?></p>
             <?php } ?>
             <?php if ($joinQuery !== '' && $loginError === '') { ?>
-                <p class="stem-login-joining"><?= sprintf(_('Sign in to join your class. New here? %sCreate a student account%s first.'),
+                <p class="stem-login-joining"><?= sprintf(_('Sign in to join your class. Have a sign-in card? Use it below. No account? %sCreate a student account%s.'),
                     '<a href="' . $imasroot . '/forms.php?action=newuser' . Sanitize::encodeStringForDisplay($joinQuery) . '">', '</a>') ?></p>
             <?php } ?>
             <?php if ($loginError !== '') { ?>

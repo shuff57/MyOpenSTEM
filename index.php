@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=123001\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=123002\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -525,7 +525,7 @@ if ($stemTodoClasses) {
 }
 //with one class to go to, its tabs are in the bar above, as they are inside it
 if ($myrights <= 10 && count($page_studentCourseData) === 1 && count($page_tutorCourseData) === 0 && count($stemTodoClasses) === 1) {
-	$stm = $DBH->prepare('SELECT id,msgset,toolset FROM imas_courses WHERE id=?');
+	$stm = $DBH->prepare('SELECT id,name,msgset,toolset FROM imas_courses WHERE id=?');
 	$stm->execute([array_key_first($stemTodoClasses)]);
 	$stemHomeClass = $stm->fetch(PDO::FETCH_ASSOC);
 }

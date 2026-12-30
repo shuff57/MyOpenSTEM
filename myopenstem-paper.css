@@ -54,6 +54,13 @@ body.stem-workspace {
     min-inline-size: 0;
 }
 
+@media (min-width: 1001px) {
+    .stem-workspace #navlistcont {
+        padding-inline-start: .5rem;
+        border-inline-start: 1px solid var(--stem-border);
+    }
+}
+
 .stem-workspace #navlist {
     display: flex;
     flex-wrap: wrap;
@@ -223,21 +230,9 @@ body.stem-workspace {
         padding-inline: .35rem;
     }
 
-    /* in a class the tabs are the one bar: the way back to all classes is the link above the title of each of their pages,
-       and the wordmark, which keeps the words for a screen reader */
-    .stem-workspace .stem-workspace-bar:has(> #navlistcont) .stem-workspace-brand:not([aria-current]) > .stem-brand-word {
-        position: absolute;
-        inline-size: 1px;
-        min-block-size: 0;
-        block-size: 1px;
-        padding: 0;
-        overflow: hidden;
-        clip-path: inset(50%);
-    }
-
     .stem-workspace #navlist {
         justify-content: space-between;
-        gap: 0;
+        gap: 0 .25rem;
     }
 
     .stem-workspace #navlist li {
@@ -247,8 +242,11 @@ body.stem-workspace {
     .stem-workspace #navlist li a {
         position: relative;
         justify-content: center;
-        padding-inline: .1rem;
-        font-size: min(1rem, 4.1vw);
+        padding-inline: 0;
+    }
+
+    .stem-workspace #navlist:has(li:nth-child(4)) li a {
+        font-size: clamp(.875rem, 3.85vw, 1rem);
     }
 
     /* a count sits on the corner and takes no width from the words */
@@ -1222,15 +1220,25 @@ body.stem-guide {
     overflow-wrap: anywhere;
 }
 
-.stem-work > .title a::after {
+.stem-work > .title > b > a::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: var(--stem-panel-radius);
 }
 
+/* Keep the whole card as the link's hit area even when a phone adds padding to inline links. */
+.stem-course-page #centercontent .stem-work > .title > b > a {
+    position: static;
+}
+
 .stem-work-dates {
     color: var(--stem-muted);
+}
+
+.stem-work-dates a {
+    position: relative;
+    z-index: 1;
 }
 
 .stem-paper-shell .midwrapper .stem-work .stem-work-dates {
@@ -1260,8 +1268,12 @@ body.stem-guide {
     align-items: center;
     min-block-size: var(--stem-control-height);
     margin-block: -.65rem;
+    padding-inline: .5rem;
+    margin-inline-end: -.5rem;
+    border-radius: var(--stem-radius);
     font-weight: 600;
 }
+.stem-work-grade:is(:hover, :focus-visible) { background: var(--stem-tint); }
 
 .stem-work > .itemhdrdd {
     grid-column: 3;
@@ -1284,6 +1296,14 @@ body.stem-guide {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: start;
         column-gap: .5rem;
+    }
+
+    .stem-course-page #centercontent .stem-work > .title > b > a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--stem-control-height);
+        padding-block: 0;
+        margin-block: -.625rem;
     }
 
     .stem-work-done {
