@@ -4896,6 +4896,17 @@ def check_assignment_settings(browser):
             rest = lambda: "No changes yet" in bar.inner_text() and not bar.get_by_role("button", name="Undo").is_visible()
             changed = "document.querySelector('#addform .stem-save-said').textContent === 'Changes not saved'"
             assert bar.is_visible() and rest(), "the save bar does not say that nothing has changed: " + bar.inner_text()
+            page.get_by_label("Only me").check()
+            hide = bar.get_by_role("button", name="Save and hide", exact=True)
+            hide.wait_for()
+            assert overflow(page) <= 0 and "stops anyone still working" in page.locator("#stem-hiding").inner_text()
+            page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+            warning = page.get_by_role("dialog")
+            assert "stops anyone still working" in warning.inner_text() and warning.get_by_role("button", name="Save and hide").is_visible()
+            warning.get_by_role("button", name="Keep editing").click()
+            page.get_by_label("Students, on these dates").check()
+            bar.get_by_role("button", name="Save", exact=True).wait_for()
+            assert rest() and page.locator("#stem-hiding").count() == 0
             assert not page.get_by_text("Copy options from").is_visible(), "rare options are on the first screen"
             assert due.is_visible() and overflow(page) <= 0, size
             more = page.locator(".stem-assessment-rest > summary")

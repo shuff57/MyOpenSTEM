@@ -215,7 +215,7 @@ $vueData = array(
 		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Students, on these dates');?></label>
 	</div>
 	<?php if (!empty($taken)) { ?>
-	<div aria-live="polite"><p v-if="avail == 0" ref="hiding"<?= $line['avail'] > 0 ? ' class="stem-why"' : '' ?>><?= $line['avail'] > 0
+	<div aria-live="polite"><p v-if="avail == 0" ref="hiding"<?= $line['avail'] > 0 ? ' id="stem-hiding" class="stem-why"' : '' ?>><?= $line['avail'] > 0
 		? stemHidingWords($cid, (int) $_GET['id']) : _('Students have started. Their work and scores are kept, but they can’t open it.') ?></p></div>
 	<?php } ?>
 	</div>

@@ -1075,6 +1075,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	var next = null, again = false; // where to after the save on its way, and whether it was asked for once more
 	if (!bar) { return; }
 	var undo = bar.querySelector(".linkbutton");
+	// If this save will interrupt work, say so even after the teacher scrolls past the warning.
+	var save = bar.querySelector(".primary"), usual = save.textContent;
+	var hideLabel = '.json_encode(_('Save and hide')).';
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
 	var dirty = function () { return !leaving && opened !== null && (typed || held() !== opened); };
 	var waiting = function () { return sent !== null && !typed && held() === sent; }; // nothing new since the save on its way
@@ -1082,6 +1085,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		setTimeout(function () {
 			if (opened === null || (happened && happened.type === "click" && bar.dataset.state === "failed")) { return; } // what went wrong stands until something is typed
 			var changed = sent !== null ? !waiting() : dirty();
+			var label = form.querySelector("#stem-hiding") ? hideLabel : usual;
+			if (save.textContent !== label) { save.textContent = label; }
 			stemSaveBar.state(bar, changed ? "changed" : sent !== null ? "saving" : "rest");
 			undo.hidden = !changed;
 		}, 0);
@@ -1099,7 +1104,10 @@ document.addEventListener("DOMContentLoaded", function () {
 	var page = {
 		dirty: dirty,
 		words: function () {
-			return { title: "'._('Save your changes?').'", save: "'._('Save').'", stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
+			var warning = form.querySelector("#stem-hiding");
+			return { title: "'._('Save your changes?').'", save: warning ? hideLabel : usual,
+				body: warning && warning.textContent, careful: !!warning,
+				stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
 		},
 		save: function (to) {
 			if (window.tinymce) { tinymce.triggerSave(); }
