@@ -1686,7 +1686,7 @@ def check_grading_run(browser):
 
 
 def check_grading_reach(browser):
-    """On the first written response, every quick score is above the fixed grading controls."""
+    """On the first written response, both score methods and Add feedback clear the fixed controls."""
     context, page = open_page(browser, "phone", "rrivera")
     try:
         for width in (320, 360, 390):
@@ -1699,7 +1699,7 @@ def check_grading_reach(browser):
             buttons = group.locator("button").all()
             assert len(buttons) == 3 and overflow(page) <= 0, width
             limit = page.locator(".gb-savebar").bounding_box()["y"]
-            targets = buttons + ([page.locator("#scorebox0")] if width >= 360 else [])
+            targets = buttons + [page.locator("#scorebox0"), page.get_by_role("button", name="Add feedback").first]
             menu = page.locator("#qmore0")
             assert menu.evaluate("""el => {
                 const s = getComputedStyle(el);
@@ -1707,8 +1707,6 @@ def check_grading_reach(browser):
                     s.borderTopColor !== "rgba(0, 0, 0, 0)";
             }"""), (width, "invisible question menu outline")
             targets.append(menu)
-            if width >= 360:
-                targets.append(page.get_by_role("button", name="Add feedback").first)
             for target in targets:
                 box = target.bounding_box()
                 assert min(box["height"], box["width"]) >= 44, (width, box)
@@ -1718,18 +1716,17 @@ def check_grading_reach(browser):
                     return [r.top + 3, r.bottom - 3].every(y =>
                         el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
                 }"""), (width, target.inner_text())
-            if width >= 360:
-                box = page.locator("#scorebox0")
-                for value, message in (("10,5", "Above full credit"), ("8/10", "Enter a number")):
-                    box.fill(value)
-                    help_text = page.locator("#scorehelp0")
-                    assert message in help_text.inner_text()
-                    assert help_text.evaluate("""e => {
-                        const r = e.getBoundingClientRect();
-                        return r.top >= 0 && r.bottom <= document.querySelector(".gb-savebar").getBoundingClientRect().top;
-                    }"""), (width, message, help_text.bounding_box())
-                    assert box.evaluate("e => e.checkValidity()") == (value == "10,5")
-                box.fill("")
+            box = page.locator("#scorebox0")
+            for value, message in (("10,5", "Above full credit"), ("8/10", "Enter a number")):
+                box.fill(value)
+                help_text = page.locator("#scorehelp0")
+                assert message in help_text.inner_text()
+                assert help_text.evaluate("""e => {
+                    const r = e.getBoundingClientRect();
+                    return r.top >= 0 && r.bottom <= document.querySelector(".gb-savebar").getBoundingClientRect().top;
+                }"""), (width, message, help_text.bounding_box())
+                assert box.evaluate("e => e.checkValidity()") == (value == "10,5")
+            box.fill("")
         for width, height in ((320, 568), (360, 640), (390, 720)):
             page.set_viewport_size({"width": width, "height": height})
             tab_through(page, "quick scores %d" % width, {"No credit", "Half credit", "Full credit", "scorebox0", "Add feedback"})
@@ -1842,6 +1839,10 @@ def check_answers_say_whose(browser):
             assert len(said) >= 2 and all(said), (size, user, uid, said)
             whose = "Student’s answer" if user == "rrivera" else "Your answer"
             assert whose in page.locator(".gb-picked").first.inner_text(), (user, page.locator(".gb-picked").first.inner_text())
+            choices = page.locator(".gb-questions ul.nomark.stem-cards:not(.stem-chips,.stem-pictures) > li")
+            picked = choices.filter(has=page.locator("input:disabled:checked")).first
+            other = choices.filter(has=page.locator("input:disabled:not(:checked)")).first
+            assert picked.evaluate("e => getComputedStyle(e).backgroundColor") != other.evaluate("e => getComputedStyle(e).backgroundColor")
             if user == "rrivera" and uid == 6:
                 assert page.locator(".gb-keymark").count() == 2 and "Correct answer" in page.locator(".gb-keymark").first.inner_text()
             heads = page.locator("[id^=qwrap] .headerpane:first-child .gb-verdict")
@@ -2458,6 +2459,12 @@ def check_save_without_every_score(browser):
             elif how.endswith("+Enter"):
                 field = page.locator("#fb0")
                 assert field.evaluate("e => e.isContentEditable ? 'rich' : e.tagName") == ("rich" if editor else "TEXTAREA")
+                for score in ("8", "", "x", ""):
+                    box.fill(score)
+                    assert field.evaluate("e => (e.isContentEditable ? e.innerText : e.value).trim()") == "See me about this."
+                    assert bool(field.get_attribute("aria-keyshortcuts")) == (score != "x")
+                field.click()
+                field.press("End")
                 assert how in field.get_attribute("aria-keyshortcuts").split()
                 assert overflow(page) <= 0 and field.evaluate("""e => {
                     const r = e.getBoundingClientRect();
@@ -2509,6 +2516,121 @@ def check_save_without_every_score(browser):
                     break
                 page.wait_for_timeout(250)
             assert record(1, 6)[0] == 15 and "Show your steps." in json.dumps(record(1, 6)[2]) and "uid=6" in page.url
+            context.close()
+    finally:
+        restore()
+
+
+def check_feedback_drafts(browser):
+    """A quick score or failed save must not restore the old comment over what a teacher typed."""
+    try:
+        restore()
+        database("DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                 "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',0,id FROM imas_users WHERE SID='rrivera'")
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&from=waiting&of=4")
+        page.locator("#qwrap1 .gb-fbadd").click()
+        box, field = page.locator("#scorebox0"), page.locator("textarea#fb0")
+        words = "Check your steps.\nKeep this line."
+        field.fill(words)
+        page.locator(".gb-quick button").last.click()
+        assert field.input_value() == words and box.input_value() == "10"
+        page.route("**/gbsave.php*", lambda route: route.abort(), times=1)
+        field.press("Control+Enter")
+        again = page.locator(".gb-save-failed button.primary")
+        again.wait_for()
+        assert field.input_value() == words and not field.get_attribute("aria-keyshortcuts")
+        assert record(2, 7)[0] == 0
+        again.click()
+        page.locator(".gb-saved", has_text=SAVED).wait_for()
+        score, _, answer, _ = record(2, 7)
+        assert score == 10 and all(line in json.dumps(answer) for line in words.splitlines())
+        field.fill("")
+        box.fill("9")
+        assert field.input_value() == "", "the old comment reappeared instead of staying erased"
+        context.close()
+    finally:
+        restore()
+
+
+def check_feedback_on_other_versions(browser):
+    """Discard only the changes the teacher agreed to remove, and only when the version actually loads."""
+    try:
+        for question, size, aid, uid in ((True, "phone", 1, 6), (False, "laptop", 2, 7)):
+            restore()
+            menu, api = ("qselect0", "gbloadquestionver") if question else ("assess_select", "gbloadassessver")
+            work = record(aid, uid)[2]
+            first = work["assess_versions"][0]
+            versions = first["questions"][0]["question_versions"]
+            versions[0]["feedback"] = "Prior comment."
+            if question:
+                versions.append(versions[0])
+            else:
+                work["assess_versions"].append(first)
+            database("UPDATE imas_assessments SET defattempts=2 WHERE id=%d" % aid,
+                     "UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=%d AND userid=%d" %
+                     (zlib.compress(json.dumps(work).encode()).hex(), aid, uid),
+                     "DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                     "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',%d,id FROM imas_users WHERE SID='rrivera'" % int(not question))
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=%d&uid=%d" % (aid, uid))
+            title, field, box = page.locator("#" + menu), page.locator("#fb0"), page.locator("#scorebox0")
+            field.wait_for()
+            def showing():
+                return int(re.search(r"(?:Version|Attempt) (\d+)", plain(title))[1]) - 1
+
+            def change(version):
+                title.click()
+                page.locator("#%s_%d" % (menu, version)).click()
+                return page.get_by_role("alertdialog")
+
+            def comment():
+                return field.evaluate("e => (e.isContentEditable ? e.innerText : e.value).trim()")
+
+            initial = showing()
+            if question:
+                page.locator("#scorebox1").fill("5")
+            field.fill("Do not send this.")
+            box.fill("7")
+            change(1 - initial).get_by_role("button", name="Cancel").click()
+            assert comment() == "Do not send this." and box.input_value() == "7"
+            page.route("**/" + api + ".php*", lambda route: route.abort(), times=1)
+            change(1 - initial).get_by_role("button", name="Discard and switch").click()
+            page.locator("#error_body").wait_for()
+            page.get_by_role("dialog").get_by_role("button").click()
+            assert showing() == initial and comment() == "Do not send this." and box.input_value() == "7"
+            change(1 - initial).get_by_role("button", name="Discard and switch").click()
+            wait_until(page, lambda: showing() != initial, "did not switch")
+            assert comment() == "Prior comment." and box.input_value() != "7"
+            if question:
+                assert page.locator("#scorebox1").input_value() == "5", "switching erased a different question’s score"
+            field.fill("Current feedback.")
+            box.fill("6")
+            with page.expect_request("**/gbsave.php*") as sent:
+                field.press("Control+Enter")
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            after = record(aid, uid)
+            assert "Do not send" not in sent.value.post_data and "Do not send" not in json.dumps(after[2])
+            assert "Current feedback." in json.dumps(after[2])
+            if question:
+                assert given_scores(uid)[1] in ([.5], {"0": .5})
+            field.fill("Temporary comment.")
+            change(initial).get_by_role("button", name="Discard and switch").click()
+            wait_until(page, lambda: showing() == initial, "did not return")
+            assert comment() == "Prior comment." and record(aid, uid) == after
+            # The server recorded this save, but the browser never saw its reply.
+            field.fill("Did that save?")
+            page.route("**/gbsave.php*", lambda route: (route.fetch(), route.abort()), times=1)
+            field.press("Control+Enter")
+            page.locator(".gb-save-failed").wait_for()
+            accepted = record(aid, uid)
+            assert "Did that save?" in json.dumps(accepted[2])
+            warning = change(1 - initial)
+            assert "last save may have reached" in plain(warning)
+            assert warning.get_by_role("button", name="Discard and switch").count() == 0
+            warning.get_by_role("button", name="Save and stay here").click()
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            assert showing() == initial and record(aid, uid) == accepted, "retry repeated an accepted change"
             context.close()
     finally:
         restore()

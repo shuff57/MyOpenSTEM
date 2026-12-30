@@ -3,7 +3,7 @@
     <div v-if="!assessInfoLoaded">
       {{ $t('loading') }}
     </div>
-    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" @keydown.enter.capture="saveFromFeedback">
+    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" :inert="openingVersion || null" @keydown.enter.capture="saveFromFeedback">
       <template v-if="!ownWork">
         <div class="pagetitle stem-title-row gb-head">
           <h1 tabindex="-1"><span class="pii-full-name">{{ aData.userfullname }}</span></h1>
@@ -294,6 +294,7 @@
           <div>
             <gb-assess-select
               style = "display: inline-block"
+              :inert="isSaving || null"
               v-if = "(viewFull || aData.submitby === 'by_assessment') && aData.assess_versions.length > 1"
               :versions = "aData.assess_versions"
               :submitby = "aData.submitby"
@@ -752,6 +753,7 @@
         <gb-clear-attempts />
       </div>
     </div>
+    <p v-if="openingVersion" role="status" class="gb-loading-version">{{ $t('loading') }}</p>
     <error-dialog
       v-if="hasError"
       :errormsg="errorMsg"
@@ -860,6 +862,9 @@ export default {
     },
     canSubmit () {
       return (!store.inTransit);
+    },
+    openingVersion () {
+      return store.openingVersion;
     },
     canSave () {
       return this.canSubmit && Object.keys(store.badScores).length === 0;
@@ -1413,27 +1418,42 @@ export default {
         window.scrollBy(0, edge - room);
       }
     },
+    confirmSwitch (body, action) {
+      if (store.unsure) {
+        // The server may already have this edit. Discarding it locally could misstate the grade.
+        store.confirmObj = {
+          body: this.badScore ? 'gradebook-switch_fix' : 'gradebook-switch_retry',
+          ok: this.badScore ? 'gradebook-leave_fix' : 'gradebook-save_stay',
+          action: () => {
+            if (this.badScore) {
+              this.$nextTick(() => document.querySelector('.gbmainview input[aria-invalid="true"]')?.focus());
+            } else {
+              this.submitChanges(false);
+            }
+          }
+        };
+        return;
+      }
+      store.confirmObj = { body, ok: 'gradebook-discard_switch', action };
+    },
     changeAssessVersion (val) {
       if (val === store.curAver) {
         return; // not a change - abort
       }
       if (this.dirty) {
-        store.confirmObj = {
-          body: 'gradebook-unsaved_warn',
-          action: () => this.doChangeAssessVersion(val)
-        };
+        this.confirmSwitch('gradebook-unsaved_warn', () => this.doChangeAssessVersion(val, this.discardAll));
       } else {
         this.doChangeAssessVersion(val);
       }
     },
-    doChangeAssessVersion (val) {
+    doChangeAssessVersion (val, beforeSet) {
       if (val !== store.curAver) {
         this.hidetexts = true;
         if (this.aData.assess_versions[val].status === 3) {
           // requesting the practice version
-          actions.loadGbAssessVersion(0, true);
+          actions.loadGbAssessVersion(0, true, beforeSet);
         } else {
-          actions.loadGbAssessVersion(val, false);
+          actions.loadGbAssessVersion(val, false, beforeSet);
         }
       }
     },
@@ -1460,10 +1480,8 @@ export default {
         hasUnsaved = true;
       }
       if (hasUnsaved) {
-        store.confirmObj = {
-          body: 'gradebook-unsaved_warn',
-          action: () => actions.loadGbQuestionVersion(qn, val)
-        };
+        this.confirmSwitch('gradebook-unsaved_question', () =>
+          actions.loadGbQuestionVersion(qn, val, false, () => actions.discardQuestion(qn)));
       } else {
         actions.loadGbQuestionVersion(qn, val);
       }
@@ -1511,12 +1529,15 @@ export default {
         this.submitChanges(false);
       }
     },
+    discardAll () {
+      this.showOverride = false;
+      this.assessOverride = '';
+      this.releaseOnSave = false;
+      actions.undoChanges();
+    },
     undo () {
       const back = () => {
-        this.showOverride = false;
-        this.assessOverride = '';
-        this.releaseOnSave = false;
-        actions.undoChanges();
+        this.discardAll();
         this.$nextTick(() => document.querySelector('.gb-head h1')?.focus({ preventScroll: true }));
       };
       // one score is typed again in a moment; more than that, or a comment, is not
@@ -2192,6 +2213,17 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 #app .gb-questions .question li:has(> :is(.gb-picked, .gb-keymark)) > label {
   flex: 0 1 auto;
 }
+.gb-loading-version {
+  position: fixed;
+  inset: auto 0 1rem;
+  margin: 0 auto;
+  inline-size: fit-content;
+  padding: .625rem 1rem;
+  background: var(--stem-ink, #16243b);
+  color: white;
+  border-radius: var(--stem-radius, 6px);
+  z-index: 1001;
+}
 .gb-answername {
   font-weight: 400;
 }
@@ -2216,7 +2248,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   background: transparent;
   cursor: default;
 }
-#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:disabled:checked) {
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:is([type=radio], [type=checkbox]):disabled:checked + label) {
   background: var(--stem-tint, #e6edf4);
 }
 #app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li > input:is([type=radio], [type=checkbox]):disabled:has(+ label) {
@@ -2654,6 +2686,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   font-size: .9375rem;
 }
 .gb-enter.gb-not-now,
+.gb-comment-key.gb-not-now,
 .gb-comment-field:not(:focus-within) > .gb-comment-key,
 .gbmainview:has(.gb-comment-field .fbbox:focus) .gb-enter {
   visibility: hidden;
@@ -2821,6 +2854,27 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-teacher .question .toppad > .introtext {
     padding: .375rem .5rem;
+  }
+  .stem-paper-shell .midwrapper .gb-head .stem-stu-switch {
+    padding-block-start: .375rem;
+  }
+  .stem-paper-shell .midwrapper .gb-head .stem-stu-switch > .abutton {
+    padding-inline: .375rem;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap > .headerpane:first-child {
+    padding-block: .25rem;
+    padding-inline-start: .625rem;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap .questionpane > .question {
+    margin-block: .5rem;
+    padding-inline: .625rem;
+  }
+  .gb-questions.gb-teacher .questionpane > .question > .question {
+    line-height: 1.375;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap .scoredetails {
+    padding-block-start: .25rem;
+    padding-inline: .625rem;
   }
 }
 .gb-tick::before {

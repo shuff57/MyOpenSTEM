@@ -18,6 +18,7 @@ export const store = reactive({
   wantsFeedback: false, // the last answer of this round got a comment, so the next one opens with the box out
   usedFeedback: false,
   scoreDirty: false,
+  openingVersion: false,
   unsure: false, // a save got no answer, so what it held may be on the server
   undone: 0, // counts up when every change is taken back, for the boxes to show what is saved
   errorMsg: null,
@@ -98,16 +99,18 @@ export const actions = {
         });
     }
   },
-  loadGbAssessVersion (ver, practice) {
+  loadGbAssessVersion (ver, practice, beforeSet) {
     if (store.inTransit) {
-      window.setTimeout(() => this.loadGbAssessVersion(ver, practice), 20);
+      window.setTimeout(() => this.loadGbAssessVersion(ver, practice, beforeSet), 20);
       return;
     }
     const qs = store.queryString + '&ver=' + ver + '&practice=' + (practice ? 1 : 0);
     store.inTransit = true;
+    store.openingVersion = true;
     store.errorMsg = null;
     window.$.ajax({
       url: store.APIbase + 'gbloadassessver.php' + qs,
+      timeout: 30000,
       dataType: 'json',
       xhrFields: {
         withCredentials: true
@@ -120,6 +123,10 @@ export const actions = {
           return;
         }
 
+        // A failed load must leave the current attempt and its edits intact.
+        if (beforeSet) {
+          beforeSet();
+        }
         if (practice) {
           // practice gets scored as last ver
           ver = store.assessInfo.assess_versions.length - 1;
@@ -152,6 +159,7 @@ export const actions = {
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {
+        store.openingVersion = false;
         store.inTransit = false;
       });
   },
@@ -213,13 +221,18 @@ export const actions = {
       forceload !== true
     ) {
       // already have html loaded - just switch displayed version
+      if (beforeSet) {
+        beforeSet();
+      }
       store.curQver[qn] = ver;
       return;
     }
     store.inTransit = true;
+    store.openingVersion = true;
     store.errorMsg = null;
     window.$.ajax({
       url: store.APIbase + 'gbloadquestionver.php' + qs,
+      timeout: 30000,
       dataType: 'json',
       xhrFields: {
         withCredentials: true
@@ -248,6 +261,7 @@ export const actions = {
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {
+        store.openingVersion = false;
         store.inTransit = false;
       });
   },
@@ -768,6 +782,20 @@ export const actions = {
   // forget a typed score that isn't a number, so it is never saved
   dropScoreOverride (qn, pn) {
     delete store.scoreOverrides[store.curAver + '-' + qn + '-' + store.curQver[qn] + '-' + pn];
+    store.saving = '';
+  },
+  // A confirmed question switch discards only this question's pending edits.
+  discardQuestion (qn) {
+    const prefix = store.curAver + '-' + qn + '-';
+    for (const edits of [store.scoreOverrides, store.feedbacks]) {
+      for (const key of Object.keys(edits)) {
+        if (key.startsWith(prefix)) { delete edits[key]; }
+      }
+    }
+    for (const key of Object.keys(store.badScores)) {
+      if (key.startsWith(qn + '-')) { delete store.badScores[key]; }
+    }
+    store.scoreDirty = Object.keys(store.scoreOverrides).length > 0;
     store.saving = '';
   },
   // take back everything that is not saved yet
