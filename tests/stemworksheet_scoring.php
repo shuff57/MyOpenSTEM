@@ -177,6 +177,12 @@ checkPaper(stemWorksheetAnswer(['Correct value: 4 ' . $answerSvg], '') === 'Part
     stemWorksheetAnswer([$answerSvg . '<p>x &lt; 3</p>' . $answerSvg . 'Second line'], '') === "Part 1. x < 3\nSecond line" &&
     stemWorksheetAnswer([$answerSvg], '') === 'Part 1. ' . _('Teacher review'),
     'Keep the written answer around key drawings but never use text from inside a graphic');
+checkPaper(stemWorksheetAnswer(['x<y ' . $answerSvg], '') === 'Part 1. x<y' &&
+    stemWorksheetAnswer([$answerSvg . ' u<v'], '') === 'Part 1. u<v' &&
+    stemWorksheetAnswer(['x<y' . $answerSvg . '<br>z &gt; 1'], '') === "Part 1. x<y\nz > 1" &&
+    stemWorksheetAnswer(['<p><b>Answer</b><svg/> 4</p>'], '') === 'Part 1. Answer 4' &&
+    stemWorksheetAnswer(['<svg><text>HIDDEN</text>'], '') === 'Part 1. ' . _('Teacher review'),
+    'Comparisons must not swallow a drawing boundary or pull hidden labels into the key');
 // Exercise the assignment path, including the separate response and two
 // forms, without a site or a student's data.
 require_once 'assess2/AssessInfo.php';

@@ -92,6 +92,22 @@ function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $
     return rtrim(implode("\n", $keys));
 }
 
+// Remove a complete illustration before parsing any adjacent text. HTML
+// parsing the two together can treat a comparison like x<y as the start of
+// a tag and turn the drawing's labels into an apparent answer.
+function stemWorksheetWrittenKey(string $text): string {
+    if (!preg_match('~<svg\b~i', $text)) return $text;
+    $valid = true;
+    $text = preg_replace_callback('~<svg\b(?:[^<>]*?/>|[^<>]*>.*?</svg\s*>)~is', static function ($match) use (&$valid) {
+        // Treat malformed or ambiguous fragments as a manual check.
+        if (!(new DOMDocument())->loadXML($match[0], LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) $valid = false;
+        return '';
+    }, $text);
+    if (!$valid || $text === null || preg_match('~</?svg\b~i', $text)) return '';
+    // Preserve literal comparisons when stripping the remaining HTML tags.
+    return preg_replace('~<(?![^<>]*>)~', '&lt;', $text) ?? '';
+}
+
 function stemWorksheetAnswer(array $answers, string $control, string $prompt = '', string $otherCode = '',
     array $params = [], ?array &$choiceSets = null, bool $wholeScore = false): string {
     if (str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"') &&
@@ -118,13 +134,7 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         $sets = null;
         $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom, $params, $sets) : null;
         if ($sets) $choiceSets[$i] = $sets;
-        // The key can have a written answer beside an illustration.
-        // Preserve the text without flattening labels from inside the SVG.
-        if (stripos($text, '<svg') !== false) {
-            $doc = stemWorksheetDom($text);
-            foreach ((new DOMXPath($doc))->query('//svg') as $svg) $svg->parentNode->removeChild($svg);
-            $text = stemWorksheetBody($doc);
-        }
+        $text = stemWorksheetWrittenKey($text);
         if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
             $parts[] = $prefix . ($choiceKey ?? _('Teacher review'));
             continue;
