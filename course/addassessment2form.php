@@ -956,6 +956,12 @@ createApp({
 				: '<?php echo _('%d tries for each question.'); ?>'.replace('%d', this.defattempts);
 			var takes = this.defregens == 1 ? '<?php echo _('They can take it once.'); ?>'
 				: '<?php echo _('They can take it up to %d times.'); ?>'.replace('%d', this.defregens);
+			// The score to keep lives in More settings. Show the actual choice before the teacher picks a quiz.
+			if (this.defregens > 1) {
+				takes += ' ' + (this.keepscore === 'best' ? <?= json_encode(_('The best score counts.')) ?>
+					: this.keepscore === 'average' ? <?= json_encode(_('The average score counts.')) ?>
+					: <?= json_encode(_('The last score counts.')) ?>);
+			}
 			var types = [
 				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: checks ? '<?php echo _('Students check each answer as they go.'); ?>'
 					: '<?php echo _('Students send in each answer as they go. They see no scores.'); ?>', more: tries },

@@ -3166,6 +3166,10 @@ def check_create_assignment(browser):
                                                              "Correct answer shown: after the last try"], facts.inner_text()
             assert "Students answer everything, then turn it in." in quiz.inner_text(), quiz.inner_text()
             assert "They can take it up to 20 times." in quiz.inner_text(), quiz.inner_text()
+            assert "The best score counts." in quiz.inner_text()
+            for rule, words in (("last", "last"), ("average", "average"), ("best", "best")):
+                page.locator("#keepscore").select_option(value=rule)
+                quiz.get_by_text(re.compile("The %s score counts" % words)).wait_for()
             takes = page.get_by_label("Times they can take it")
             assert takes.count() == 1 and takes.input_value() == "20", "the number of times is not under Type, or not the default"
             assert 0 < takes.bounding_box()["y"] - quiz.bounding_box()["y"] - quiz.bounding_box()["height"] < 80, "it is not right under Type"
@@ -3254,6 +3258,11 @@ def check_question_picker(browser):
             add = page.locator("#addbar button.primary").first
             page.get_by_text("No questions picked").wait_for()
             assert add.is_disabled() and add.is_visible(), "the bar is not there before a question is ticked"
+            assert not page.locator("#addbar .dropdown-toggle").is_visible()
+            assert page.locator("#stem-tick-first").is_visible()
+            if size == "phone":
+                hit = rows.nth(1).locator("td").first.bounding_box()
+                assert min(hit["width"], hit["height"]) >= 44, hit
             rows.nth(1).locator(".stem-qtext").click()
             page.get_by_text("1 picked").wait_for()
             assert boxes.nth(1).is_checked() and add.is_enabled() and add.inner_text() == "Add 1 question", add.inner_text()
@@ -3266,6 +3275,9 @@ def check_question_picker(browser):
             assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
             page.locator("#addbar").get_by_role("button", name="Clear").click()
             assert page.locator("#selq tbody input:checked").count() == 0 and add.is_disabled()
+            page.locator("#stem-tick-first").click()
+            assert boxes.count() == page.locator("#selq tbody input:checked").count()
+            page.locator("#stem-tick-none").click()
 
             rows.first.locator(".dropdown-toggle").click()
             menu = rows.first.locator(".dropdown-menu").bounding_box()

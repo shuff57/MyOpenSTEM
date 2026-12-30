@@ -348,6 +348,11 @@ div.tox-tinymce {
     font-size: .9375rem;
     line-height: 1.4;
 }
+
+/* A preview is at most 200 characters. A title opens the full question, including generated content. */
+@media (max-width: 640px) {
+    .stem-pick .stem-qtext { display: block; overflow-wrap: anywhere; }
+}
 /* no stripes: the theme's are green, which reads as a status */
 .stem-paper-shell .teacher-authoring .questions-in-assessment > tbody > tr:is(.odd, .even):not(.textsegmentrow, .highlight),
 .stem-paper-shell .teacher-authoring .questions-in-assessment > tbody > tr:is(.odd, .even) > td {
@@ -393,8 +398,9 @@ td.qinassess .stem-added {
     vertical-align: middle;
 }
 .stem-pick :is(td, th):first-child {
-    width: 1.25rem;
+    width: 2rem;
     padding-inline-end: .5rem;
+    text-align: center;
 }
 :is(.stem-pick, .questions-in-assessment) .stem-qmenu {
     width: 2.75rem;
@@ -404,8 +410,11 @@ td.qinassess .stem-added {
 .stem-pick :is(td, th)[colspan] {
     width: auto;
 }
+.stem-paper-shell .midwrapper :is(.stem-pick, .questions-in-assessment) > thead > tr > th {
+    vertical-align: middle;
+}
 .stem-paper-shell .midwrapper .stem-pick > tbody > tr.stem-group > th {
-    padding-block: 1.25rem .35rem;
+    padding-block: .625rem;
     border-inline: 0;
     background: none;
     text-align: start;
@@ -428,12 +437,7 @@ td.qinassess .stem-added {
 .stem-paper-shell .teacher-authoring #addbar .splitbtn > button {
     margin-block: 0;
 }
-.stem-paper-shell .teacher-authoring #addbar .splitbtn > button:first-child:disabled + button {
-    /* its one line with nothing ticked is "Select all" */
-    border-color: var(--stem-control-border, #75736b);
-    background: var(--stem-surface, #fff);
-    color: var(--stem-action, #1f4b7a);
-}
+.stem-paper-shell .teacher-authoring #addbar .splitbtn > button.dropdown-toggle { min-inline-size: 2.75rem; }
 #stem-next-assign.stem-not-needed {
     visibility: hidden;
 }
@@ -471,9 +475,6 @@ td.qinassess .stem-added {
     .stem-paper-shell .midwrapper #addbar[data-always] {
         margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
         padding-inline: var(--stem-card-pad, 1rem);
-    }
-    .stem-paper-shell .midwrapper #addbar > #stem-tick-first {
-        display: none;
     }
     .stem-paper-shell .teacher-authoring #addbar .splitbtn {
         display: flex;
@@ -548,7 +549,8 @@ td.qinassess .stem-added {
         display: grid;
         place-items: center;
         align-self: stretch;
-        min-inline-size: 1.75rem;
+        min-inline-size: 2.75rem;
+        min-block-size: 2.75rem;
     }
     .teacher-authoring .stem-pick > tbody > tr > td.stem-qmenu {
         display: block;

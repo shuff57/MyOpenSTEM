@@ -2133,7 +2133,7 @@ function generateTable() {
     }
     html += "</tbody></table>";
     if (allsame) {
-        html += '<p class="stem-list-note">' + _("Every student gets the same numbers in these questions.") + '</p>';
+        html += '<p class="stem-list-note">' + _("Everyone gets the same numbers, so you can work through these questions together.") + '</p>';
     }
     html += '<div class="stem-list-actions">'; // Add instructions is in the page's More menu
     if (text_segment_count > 1) {

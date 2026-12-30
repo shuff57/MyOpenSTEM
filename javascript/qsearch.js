@@ -589,7 +589,9 @@ function displayQuestionList(results) {
              $("#addbar.footerbar").toggleClass("sr-only", $("#selq tbody input[type=checkbox]:checked").length == 0);
          });
     }
-    if (results.hasOwnProperty('next') || results.hasOwnProperty('prev')) {
+    var paged = results.hasOwnProperty('next') || results.hasOwnProperty('prev');
+    $("#stem-result-pages").prop("hidden", !paged);
+    if (paged) {
         $("#searchnums").show();
         $("#searchnumvals").text((results.offset+1) + '-' + (results.offset + results.qs.length));
     } else {
