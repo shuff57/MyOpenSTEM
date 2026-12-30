@@ -697,7 +697,7 @@ function stemClassWork($cid, $now)
 }
 
 /** Work the roster checks for missing submissions. Use the same rules on the results page. */
-function stemProgressWork($cid, $now, &$courseEnd, $only = null)
+function stemProgressWork($cid, $now, $only = null)
 {
     global $DBH;
     [$shown, $courseEnd] = stemShownItems($cid, $now);
@@ -714,10 +714,20 @@ function stemProgressWork($cid, $now, &$courseEnd, $only = null)
     $assessments = [];
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         if (!isset($off[$row['gbcategory']])) {
+            if ($row['enddate'] == 2000000000) {
+                $row['enddate'] = $courseEnd;
+            }
             $assessments[$row['id']] = $row;
         }
     }
     return $assessments;
+}
+
+/** The roster and both views of an assignment use the same cutoff for unfinished work. */
+function stemProgressLate($item, $now, $extension = 0)
+{
+    return $item && $item['startdate'] <= $now && $item['reqscorejson'] === ''
+        && max($item['enddate'], $extension) < $now;
 }
 
 /**
@@ -731,7 +741,7 @@ function stemTally($cid, $ungraded = null)
 {
     global $DBH;
     $now = time();
-    $assessments = stemProgressWork($cid, $now, $courseEnd);
+    $assessments = stemProgressWork($cid, $now);
     if (count($assessments) == 0) {
         return [];
     }
@@ -755,13 +765,12 @@ function stemTally($cid, $ungraded = null)
 
     $tally = [];
     foreach ($assessments as $aid => $a) {
-        $end = ($a['enddate'] == 2000000000) ? $courseEnd : $a['enddate'];
         if ($a['startdate'] > $now) {
             continue;
         }
         $graded = array_diff($groups[$aid]['finished'], $groups[$aid]['grade']);
         foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
-            if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
+            if (stemProgressLate($a, $now, $extended[$aid][$uid] ?? 0)) {
                 $tally[$uid]['late'][] = $aid;
                 if (in_array($uid, $groups[$aid]['started'])) {
                     $tally[$uid]['begun'] = ($tally[$uid]['begun'] ?? 0) + 1;

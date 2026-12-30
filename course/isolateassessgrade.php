@@ -364,10 +364,11 @@
 	//names by how far they've got, above the score table
 	$stemNeedsGrading = $stemStarted = $stemNoDate = [];
 	require_once '../includes/stemprogress.php';
-	$stemCanMiss = !isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
+	// For current assignments stemGroups already limits the roster to the right sections.
+	$legacyCanMiss = $aver <= 1 && !isset(stemSectionLimits($cid)[$aid]);
 	if ($aver > 1) {
-		$stemWork = stemProgressWork($cid, $now, $stemCourseEnd, $aid)[$aid] ?? null;
-		$stemCanMiss = $stemCanMiss && $stemWork && $stemWork['startdate'] <= $now && $stemWork['reqscorejson'] === '';
+		$stemWork = stemProgressWork($cid, $now, $aid)[$aid] ?? null;
+		$stemMissing = [];
 		$roster = $names = [];
 		foreach ($lines as $line) {
 			if ($line['locked'] > 0) { continue; }
@@ -387,7 +388,9 @@
 		}
 		foreach ($lines as $line) {
 			$stemWhen[$line['userid']] = (int) $line['lastchange'];
-			if ($stemCanMiss && $line['thisenddate'] < $now && in_array($line['userid'], $groups['none'])) {
+			if (in_array($line['userid'], $groups['none'])
+				&& stemProgressLate($stemWork, $now, $exceptions[$line['userid']]['enddate'] ?? 0)) {
+				$stemMissing[$line['userid']] = true;
 				$stemNoDate[$line['userid']] = $detail[$line['userid']] = _('Missing');
 			}
 			if (!$line['lastchange'] && in_array($line['userid'], $groups['finished'])) {
@@ -549,7 +552,7 @@
 		if ($line['starttime']===null) {
 			if (!empty($excused[$line['userid']])) {
 				$stemNone = _('Excused');
-			} else if ($line['thisenddate'] < $now && $stemCanMiss) {
+			} else if ($aver > 1 ? isset($stemMissing[$line['userid']]) : ($legacyCanMiss && $line['thisenddate'] < $now)) {
 				$stemNone = '<span class="stem-missing">' . _('Missing') . '</span>';
 			} else {
 				$stemNone = _('Not started');
