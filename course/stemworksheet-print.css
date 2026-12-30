@@ -34,6 +34,7 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-intro-fit > .sheet-directions:first-child { padding: 0 0 4pt; }
 .sheet-intro-fit > .sheet-directions:first-child > p:last-child { margin-bottom: 0; }
 .sheet-intro-fit > .sheet-question:nth-child(2) { padding-block: 4pt 2pt; }
+.sheet-intro-fit .sheet-prompt:has(> .sheet-short-choices) > p:not(:first-child) { margin-block: 2.5pt; }
 .sheet-question + .sheet-question { border-top: .45pt solid #c6cdd1; }
 .sheet-number { flex: 0 0 20pt; color: #1b374b; font-size: 12pt; font-weight: bold; line-height: 1.45; }
 .sheet-body { flex: 1; min-width: 0; }

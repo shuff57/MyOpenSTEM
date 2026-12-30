@@ -1682,6 +1682,53 @@ def assert_intro_spacing(page):
     assert 'INTRO_MARK' not in result['text'] and 'FIRST_ANSWER' in result['text'] and 'NEXT_ANSWER' in result['text']
 
 
+def assert_reopened_intro_choices(page):
+    # A written choice reopens with its existing instruction and answer
+    # line. Only plain short options should use the two-column print style.
+    data = worksheet({'html': '<p>FIRST_MARK</p>', 'lines': 3, 'key': PRIVATE})
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    result = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const item = sheet.questions[0];
+        async function layout(hint, option, extra) {
+            const table = '<table><tr><th>Value</th><td>TABLE_MARK</td></tr></table>';
+            const base = table + '<p><em>' + hint + '</em><em> Answer __________________</em></p>' +
+                '<ol type="A"><li>' + option + '</li><li>East</li><li>South</li><li>West</li></ol>';
+            item.html = base;
+            await renderPages(document, [sheet], location.origin);
+            const main = document.querySelector('main');
+            const gap = main.getBoundingClientRect().bottom - main.lastElementChild.getBoundingClientRect().bottom;
+            const size = document.querySelector('table').offsetHeight;
+            item.html = base + '<div style="height:' + (gap + extra) + 'px">FINAL_MARK</div>';
+            const pages = await renderPages(document, [sheet], location.origin);
+            const list = document.querySelector('ol');
+            return {pages, columns: getComputedStyle(list).display === 'grid',
+                first: document.querySelector('main').contains(list),
+                height: document.querySelector('table').offsetHeight === size,
+                rows: document.querySelectorAll('.sheet-space').length,
+                items: [...list.children].map(el => el.textContent),
+                valid: [...document.querySelectorAll('main')].every(m => m.scrollHeight <= m.clientHeight + 1)};
+        }
+        return [
+            await layout('Read these steps.', 'North', 60),
+            await layout('Circle one.', '<b>North</b>', 60),
+            await layout('Circle one.', 'North', 80),
+            await layout('Circle all that apply.', 'North', 60),
+            await layout('Circle one.', 'North', 60)
+        ];
+    }""", project(data)['print'])
+    for i, sample in enumerate(result):
+        assert sample['height'] and sample['valid'] and sample['rows'] == 3
+        assert sample['items'] == ['North', 'East', 'South', 'West']
+        assert sample['columns'] == sample['first'] == (i >= 3)
+        assert sample['pages'] == (1 if i >= 3 else 2)
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf).decode()
+    assert printed.count('\f') == 1 and PRIVATE not in printed
+    for marker in ['INTRO_MARK', 'TABLE_MARK', 'Circle one.', 'Answer', 'North', 'East', 'South', 'West', 'FINAL_MARK']:
+        assert printed.count(marker) == 1, marker
+
+
 def assert_pagination(page):
     # Every item exceeds a full page. Markers let us check sequence and
     # completeness independently of exact local font metrics.
@@ -1794,6 +1841,7 @@ def main():
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
         assert_intro_spacing(page)
+        assert_reopened_intro_choices(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
         assert_private_editor(page)

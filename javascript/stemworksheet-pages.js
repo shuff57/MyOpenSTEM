@@ -1,4 +1,4 @@
-import {addChoiceHints, partCount} from './stemworksheet-parts.js?v=7';
+import {addChoiceHints, choiceInstruction, partCount} from './stemworksheet-parts.js?v=7';
 import {overflows, splitPageSection} from './stemworksheet-flow.js?v=1';
 
 function add(parent, tag, name, text) {
@@ -271,6 +271,30 @@ function page(parent, sheet, number, key) {
     return main;
 }
 
+// Keep all the normal type and writing space. If less outer padding is
+// insufficient, a reopened written choice may also fit in the same two
+// columns used by Studio. Leave prose lists and rich choices alone.
+function fitIntroduction(main, section) {
+    main.classList.add('sheet-intro-fit');
+    if (!overflows(main)) return true;
+    const lists = [...section.querySelectorAll('.sheet-prompt > p + ol[type="A"]:not(.sheet-short-choices)')]
+        .filter(list => {
+            // A written export has an adjacent instruction and answer line.
+            if (list.previousSibling !== list.previousElementSibling) return false;
+            const hint = list.previousElementSibling.textContent.trim().match(/^(.+?)\s+Answer\s+_{8,}$/)?.[1];
+            return (hint === choiceInstruction(false) || hint === choiceInstruction(true)) &&
+                list.type === 'A' && list.start === 1 && !list.reversed &&
+                list.children.length >= 4 && list.children.length <= 6 &&
+                [...list.children].every(li => li.tagName === 'LI' && !li.hasAttribute('value') &&
+                    !li.children.length && li.textContent.trim() && li.textContent.trim().length <= 24);
+        });
+    for (const list of lists) list.classList.add('sheet-short-choices');
+    if (lists.length && !overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+    for (const list of lists) list.classList.remove('sheet-short-choices');
+    main.classList.remove('sheet-intro-fit');
+    return false;
+}
+
 function paginate(parent, sheet, sections, key) {
     const pages = [];
     const next = () => {
@@ -284,14 +308,10 @@ function paginate(parent, sheet, sections, key) {
         if (newPage && main.querySelector('.sheet-question')) main = next();
         main.append(section);
         if (overflows(main) && main.childElementCount > 1) {
-            // Try less outer padding before leaving the directions alone on page one.
-            // Keep the normal spacing if the whole question still won't fit.
+            // Avoid leaving just the directions on page one for a near miss.
             if (pages.length === 1 && main.childElementCount === 2 &&
-                main.firstElementChild.classList.contains('sheet-directions') && section.classList.contains('sheet-question')) {
-                main.classList.add('sheet-intro-fit');
-                if (!overflows(main)) continue;
-                main.classList.remove('sheet-intro-fit');
-            }
+                main.firstElementChild.classList.contains('sheet-directions') &&
+                section.classList.contains('sheet-question') && fitIntroduction(main, section)) continue;
             const rect = section.getBoundingClientRect();
             const room = main.getBoundingClientRect().bottom - rect.top;
             // Avoid a page containing only a short introduction when the
