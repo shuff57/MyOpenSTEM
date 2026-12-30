@@ -79,6 +79,117 @@ export async function mediaId(figure) {
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// A point can cover the ink, or have the same color as text painted over
+// it. Check the approved drawing's geometry and each label separately at
+// the PNG scale. Do not change the SVG used for the final composite.
+async function clearPointPlot(source) {
+    const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+    const width = Number(svg.getAttribute('width')), height = Number(svg.getAttribute('height'));
+    const shapes = [...svg.querySelectorAll('*')].filter(el => el.localName !== 'g');
+    const labels = shapes.filter(el => el.localName === 'text');
+    const points = shapes.filter(el => el.localName === 'circle');
+    if (svg.localName !== 'svg' || !Number.isInteger(width) || !Number.isInteger(height) ||
+        width < 32 || height < 32 || width > 1024 || height > 1024 || width * height > 160000 ||
+        !labels.length || labels.length > 12 || !points.length || points.length > 12) return false;
+
+    // A first white background is the paper itself. Keep its border and
+    // every other mark, including white circles and earlier paint.
+    const first = shapes[0];
+    if (first.localName === 'rect' && /^#(?:fff|ffffff)$|^white$/i.test(first.getAttribute('fill'))) {
+        first.setAttribute('fill', 'none');
+    }
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    async function layer(only, x, y, w, h, skip = null) {
+        for (const el of shapes) {
+            const show = only ? el === only : el !== skip && el.localName !== 'text';
+            if (show) el.removeAttribute('display');
+            else el.setAttribute('display', 'none');
+        }
+        svg.setAttribute('width', w);
+        svg.setAttribute('height', h);
+        svg.setAttribute('viewBox', [x, y, w, h].join(' '));
+        const xml = new XMLSerializer().serializeToString(svg);
+        const url = URL.createObjectURL(new Blob([xml], {type: 'image/svg+xml'}));
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            if (image.naturalWidth !== w || image.naturalHeight !== h) throw new Error('Plot dimensions');
+            canvas.width = 2 * w;
+            canvas.height = 2 * h;
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+    const paint = await layer(null, 0, 0, width, height);
+    const occupied = new Uint8Array(width * height * 4);
+    for (let p = 0; p < occupied.length; p++) occupied[p] = paint[p * 4 + 3];
+    if (!occupied.some(Boolean)) return false;
+    const stride = 2 * width;
+    // Axes alone can satisfy the whole-image ink test. Each marker must
+    // leave a distinct, dark mark on paper in all four quadrants. Compare
+    // the composite with and without it so matching paint, erased points
+    // and white gaps in an axis cannot stand in for a visible point.
+    function paper(data, i, channel) {
+        return 255 - (255 - data[i + channel]) * data[i + 3] / 255;
+    }
+    for (const point of points) {
+        const single = await layer(point, 0, 0, width, height);
+        const other = await layer(null, 0, 0, width, height, point);
+        const cx = 2 * Number(point.getAttribute('cx')), cy = 2 * Number(point.getAttribute('cy'));
+        const ink = [0, 0, 0, 0], visible = [0, 0, 0, 0];
+        for (let p = 0; p < occupied.length; p++) {
+            const i = p * 4;
+            if (!single[i + 3]) continue;
+            const col = p % stride, row = Math.floor(p / stride);
+            if (!col || !row || col === stride - 1 || row === 2 * height - 1) return false;
+            // Ignore light interiors and anti-aliased edges. This also
+            // allows a hollow point with a contrasting dark outline.
+            if (paper(single, i, 0) + 2 * paper(single, i, 1) + paper(single, i, 2) > 4 * 170) continue;
+            const q = (col + 0.5 < cx ? 0 : 1) + (row + 0.5 < cy ? 0 : 2);
+            ink[q]++;
+            let difference = 0, covered = 0;
+            for (let c = 0; c < 3; c++) {
+                const value = paper(paint, i, c);
+                difference = Math.max(difference, Math.abs(value - paper(other, i, c)));
+                covered = Math.max(covered, Math.abs(value - paper(single, i, c)));
+            }
+            if (difference >= 64 && covered <= 24) visible[q]++;
+        }
+        if (visible.some((n, q) => n < 5 || n < ink[q] / 2)) return false;
+    }
+    for (const label of labels) {
+        // The server limits plain labels to 24 characters at up to 24px.
+        // Render the whole run on either side of its anchor so a cut between
+        // glyphs cannot quietly turn 150 into 50 or remove a minus sign.
+        const length = label.textContent.length;
+        if (!length || length > 24) return false;
+        const pad = 64 * (length + 1);
+        const x = Math.floor(Number(label.getAttribute('x'))) - pad;
+        const y = Math.floor(Number(label.getAttribute('y'))) - 64;
+        const mask = await layer(label, x, y, 2 * pad, 128);
+        const ink = [];
+        for (let i = 0; i < mask.length / 4; i++) {
+            if (!mask[4 * i + 3]) continue;
+            const col = i % canvas.width, row = Math.floor(i / canvas.width);
+            const px = col + 2 * x, py = row + 2 * y;
+            if (!col || !row || col === canvas.width - 1 || row === canvas.height - 1 ||
+                px < 1 || py < 1 || px >= stride - 1 || py >= 2 * height - 1) return false;
+            const p = py * stride + px;
+            for (let k = p - stride; k <= p + stride; k += stride) {
+                if (occupied[k - 1] || occupied[k] || occupied[k + 1]) return false;
+            }
+            ink.push(p);
+        }
+        if (!ink.length) return false;
+        for (const p of ink) occupied[p] = 1;
+    }
+    return true;
+}
+
 // Only the authenticated worksheetSource response supplies drawings. Paint
 // the server's rebuilt geometry once, before validation and before undo
 // history. A failed or oversized drawing leaves the original warning intact.
@@ -88,7 +199,7 @@ export async function paintWorksheetDrawings(worksheet, drawings) {
     const painted = new Map();
     let bytes = Object.values(figures).reduce((sum, f) => sum + f.data.length, 0);
     let changed = false;
-    for (const {slot, version, token, svg, html, key, choiceSets} of drawings.slice(0, 150)) {
+    for (const {slot, version, token, svg, pointPlot, html, key, choiceSets} of drawings.slice(0, 150)) {
         const question = next.questions[slot];
         const item = version ? question?.versions?.[version - 1] : question;
         if (!item || item.issue !== 'interactive' || !assetId(token) || !html.includes(token)) continue;
@@ -96,7 +207,8 @@ export async function paintWorksheetDrawings(worksheet, drawings) {
         if (!id) {
             let png;
             try {
-                png = await picture(new Blob([svg], {type: 'image/svg+xml'}), {requireMarks: true});
+                if (pointPlot !== undefined && !await clearPointPlot(pointPlot)) continue;
+                png = await picture(new Blob([pointPlot ?? svg], {type: 'image/svg+xml'}), {requireMarks: true});
                 id = await mediaId(png);
             } catch {
                 continue;

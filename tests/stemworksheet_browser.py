@@ -906,7 +906,10 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source
         };
         let attempted = false;
         const api = async (name, body) => {
-            if (name === 'worksheetSource' && source) return structuredClone(source);
+            if (name === 'worksheetSource' && source) {
+                if (body.drawings !== 1 || body.checkPlotLabels !== true) throw new Error('Missing plot capability');
+                return structuredClone(source);
+            }
             if (name === 'checkWorksheet' && source) {
                 if (body.output !== 'json' || !Object.keys(body.worksheet.figures).length) throw new Error('Missing drawing');
                 attempted = true;
@@ -985,6 +988,59 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source
             labels:[...root.querySelectorAll('label')].map(el=>el.textContent),
             keys:[...root.querySelectorAll('details textarea')].map(el=>el.value)};
     }""", [sheet, index, [action] if isinstance(action, str) else action or [], answer_text, source])
+
+
+def assert_point_plot(page):
+    response = json.loads(subprocess.check_output(
+        [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--point-plot'], cwd=ROOT))
+    held = response['worksheet']
+    assert 'error' in project(held)
+    assert 'PRIVATE_FIXTURE_MARKER' not in json.dumps(response['drawings'])
+    painted = page.evaluate("""async ({worksheet, drawings}) => {
+        const {paintWorksheetDrawings, picture} = await import('/javascript/stemworksheet-media.js');
+        const {unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
+        const first = drawings[0];
+        const svg = first.pointPlot;
+        const original = await picture(new Blob([svg], {type:'image/svg+xml'}));
+        const result = await paintWorksheetDrawings(worksheet, drawings);
+        if (result === worksheet || Object.values(result.figures)[0]?.data !== original.data)
+            throw new Error('Expected the unchanged point plot');
+        if (unverifiedPictures(result, {}).length !== 2) throw new Error('Descriptions still needed on both versions');
+        const covered = svg.replace('cx="52"', 'cx="36"');
+        const dark = svg.replace('fill="#fff"', 'fill="black"');
+        const under = svg.replace('<text x="52"', '<circle cx="36" cy="32" r="4" fill="#135"/><text x="52"');
+        const left = svg.replace('x="44"', 'x="16"');
+        const right = svg.replace('x="52" y="17"', 'x="304" y="17"').replace('Reading (°C)', 'I HIDDEN');
+        const away = svg.replace('cx="52"', 'cx="100"');
+        const hidden = away.replace('fill="#135"', 'fill="white"');
+        const coveredPoint = svg.replace('r="4"', 'r="3"').replace('</svg>',
+            '<circle cx="52" cy="32" r="4" fill="white"/></svg>');
+        const panel = away.replace('<text x="52"', '<rect x="47" y="22" width="250" height="138" fill="#135"/><text x="52"');
+        const partialPoint = away.replace('</svg>', '<path d="M100 25V39" stroke="#fff" stroke-width="4"/></svg>');
+        const hollow = svg.replace('fill="#135"', 'fill="white" stroke="#135" stroke-width="2"');
+        if (await paintWorksheetDrawings(worksheet, [{...first, pointPlot:hollow}]) === worksheet)
+            throw new Error('Expected an outlined hollow point to print');
+        for (const bad of [hidden, coveredPoint, panel, partialPoint, away.replace('fill="#135"', 'fill="#fefefe"'),
+                away.replace('r="4"', 'r="0.5"'), dark, under, right, left.replace('>50<', '>150<'), left.replace('>50<', '>-10<'),
+                covered, covered.replace('fill="#135"', 'fill="white"'),
+                covered.replace('fill="#135"', 'fill="black"'), svg.replace('y="17"', 'y="35"'),
+                svg.replace('x="44"', 'x="0"'), svg.replace('>50<', '> <'), 'not a plot']) {
+            if (bad === svg) throw new Error('Missing negative case');
+            if (await paintWorksheetDrawings(worksheet, [{...first, pointPlot:bad}]) !== worksheet)
+                throw new Error('Hold covered, invisible or invalid plot labels and points');
+        }
+        const partial = await paintWorksheetDrawings(worksheet, [{...first, pointPlot:covered}, drawings[1]]);
+        if (!partial.questions[0].issue || partial.questions[0].versions[0].issue)
+            throw new Error('Only the failing version stays on hold');
+        return result;
+    }""", response)
+    assert len(painted['figures']) == 1 and 'pointPlot' not in json.dumps(painted) and '<svg' not in json.dumps(painted)
+    data = project(painted)
+    assert 'error' not in data and 'key' not in data['print']['questions'][0]
+    assert 'PRIVATE_FIXTURE_MARKER' not in json.dumps(data['print'])
+    assert data['key']['questions'][0]['key'] == response['drawings'][0]['key']
+    assert edit_pictures(page, None, source=response)['sheet'] == painted
+    assert edit_pictures(page, None, answer_text='reject', source=response)['sheet'] == held
 
 
 def assert_native_drawing(page):
@@ -1828,6 +1884,7 @@ def main():
         assert_picture_reopen(page)
         print('Passed student descriptions and numbered Word fields through package reopen and re-export')
         assert_native_drawing(page)
+        assert_point_plot(page)
         print('Passed static native graphics, descriptions, version review and conversion holds')
         assert_section_pictures(page)
         assert_composite_pictures(page)

@@ -1,8 +1,8 @@
 import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
 import {renderPages} from './stemworksheet-pages.js?v=9';
 import {worksheetNavigation} from './stemworksheet-navigation.js?v=1';
-import {editableContent, editedHtml, paintWorksheetDrawings, resolveMedia} from './stemworksheet-media.js?v=9';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=11';
+import {editableContent, editedHtml, paintWorksheetDrawings, resolveMedia} from './stemworksheet-media.js?v=10';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=12';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -824,7 +824,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const count = Number(byId('version-count').value);
             const draft = source === 'draft' ? getDraft() : undefined;
             if (draft && !draft.questions.length) throw new Error('Add a question to the draft first.');
-            const {worksheet, drawings} = await api('worksheetSource', {source, draft, versionCount: count, drawings: 1});
+            const {worksheet, drawings} = await api('worksheetSource', {source, draft, versionCount: count, drawings: 1, checkPlotLabels: true});
             // The server already validated the ordinary, held worksheet.
             // A failure while enhancing it must not cost the other questions.
             let project = worksheet;
