@@ -792,6 +792,7 @@ gradebook-n_blank = { $n ->
     }
 gradebook-skip = Skip
 gradebook-enter_saves = Press Enter to save
+gradebook-save_comment = Ctrl or ⌘ + Enter saves without moving on
 gradebook-or_type = or type a score
 gradebook-score_for = Score for question { $n }
 gradebook-n_not_saved = { $n ->

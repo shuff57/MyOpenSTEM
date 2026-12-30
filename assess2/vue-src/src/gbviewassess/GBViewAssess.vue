@@ -3,7 +3,7 @@
     <div v-if="!assessInfoLoaded">
       {{ $t('loading') }}
     </div>
-    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]">
+    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" @keydown.enter="saveFromFeedback">
       <template v-if="!ownWork">
         <div class="pagetitle stem-title-row gb-head">
           <h1 tabindex="-1"><span class="pii-full-name">{{ aData.userfullname }}</span></h1>
@@ -1497,6 +1497,17 @@ export default {
       this.$refs.more.open = false;
       this.submitChanges(false);
     },
+    // A line break belongs in the comment. The explicit shortcut saves on this same student.
+    saveFromFeedback (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing ||
+          event.defaultPrevented || !event.target.matches('.gb-comment-field textarea.fbbox, .gb-comment-field .fbbox[contenteditable="true"]')) {
+        return;
+      }
+      event.preventDefault();
+      if (!event.repeat && this.canEdit && this.dirty && this.canSave && !this.isSaving && !this.isFailed) {
+        this.submitChanges(false);
+      }
+    },
     undo () {
       const back = () => {
         this.showOverride = false;
@@ -2570,8 +2581,13 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   color: var(--stem-quiet, inherit);
   font-size: .9375rem;
 }
-.gb-enter.gb-not-now {
+.gb-enter.gb-not-now,
+.gb-comment-field:not(:focus-within) > .gb-enter,
+.gbmainview:has(.gb-comment-field .fbbox:focus) .gb-enter:not(.gb-comment-key) {
   visibility: hidden;
+}
+.gb-comment-key {
+  margin-inline-start: .75rem;
 }
 .gb-headbox + .gb-enter {
   display: none;

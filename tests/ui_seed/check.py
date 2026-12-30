@@ -2354,7 +2354,7 @@ def check_save_without_every_score(browser):
         page.keyboard.type(words)
 
     try:
-        for how in ("button", "Enter"):
+        for how in ("button", "Enter", "Control+Enter", "Meta+Enter"):
             restore()
             database("DELETE FROM imas_assessment_records WHERE assessmentid=2 AND userid<>7")
             context, page = open_page(browser, "phone", "rrivera")
@@ -2369,11 +2369,18 @@ def check_save_without_every_score(browser):
             assert main.inner_text() == "Save" and main.is_enabled(), "the last answer's comment cannot be saved"
             if how == "Enter":
                 box.press("Enter")
+            elif how.endswith("+Enter"):
+                page.keyboard.press("Enter")
+                page.keyboard.type("Second line.")
+                assert not sent, "a line break sent the comment"
+                page.keyboard.press(how)
             else:
                 main.click()
             page.locator(".gb-saved", has_text=SAVED).wait_for()
             assert len(sent) == 1 and re.search(r'name="scores"\s+\{\}', sent[0]), "an empty score box was sent as a score"
             assert "See me about this." in json.dumps(record(2, 7)[2])
+            if how.endswith("+Enter"):
+                assert "Second line." in json.dumps(record(2, 7)[2]) and "uid=7" in page.url
             context.close()
 
         # five questions, two of them made to wait for a score: one gets a score, the other only a comment

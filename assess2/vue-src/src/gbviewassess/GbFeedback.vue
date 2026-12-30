@@ -1,12 +1,14 @@
 <template>
-  <div v-show="show" :class="{ 'gb-fbopen': opened }" @focusin="opened = canedit">
+  <div v-show="show" :class="{ 'gb-fbopen': opened, 'gb-comment-field': canedit }" @focusin="opened = canedit">
     <span :id="'fblbl'+qn">{{ label || (!username ?
       $t('gradebook-feedback') :
       $t('gradebook-feedback_for', {name: username}))
-    }}</span><span v-if="!canedit">:</span><br/>
+    }}</span><span v-if="!canedit">:</span>
+    <span v-else class="gb-enter gb-comment-key">{{ $t('gradebook-save_comment') }}</span><br/>
     <textarea
       v-if="canedit && !useeditor"
       class="fbbox"
+      aria-keyshortcuts="Control+Enter Meta+Enter"
       :id="'fb' + qn"
       :aria-labelledby="'fblbl'+qn"
       ref = "fbbox"
@@ -18,6 +20,7 @@
     <tinymce-input
       v-else-if="canedit"
       class="gb-fbedit"
+      aria-keyshortcuts="Control+Enter Meta+Enter"
       ref = "fbbox"
       :id="'fb' + qn"
       toolbar-location="bottom"
