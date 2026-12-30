@@ -2346,14 +2346,16 @@ def assert_paper_groups(page):
         if (long.textContent !== 'LONG' || !tail.textContent.includes('Answer') || tail.querySelectorAll('li').length !== 3) {
             throw Error('Stranded written instruction');
         }
-        // A plain div can carry the lead-in in authored HTML.
+        // Authored HTML can wrap the lead-in with or without a paragraph.
         for (const widget of [small, '<div role="radiogroup">' + hint + choices + '</div>']) {
-            main.innerHTML = '<section><div style="height:200px">PRIOR</div>' +
-                '<div>LEAD</div>' + widget + '</section>';
-            const first = main.firstChild;
-            const next = splitPageSection(first, main);
-            if (first.textContent !== 'PRIOR' || !next.textContent.includes('LEAD')) {
-                throw Error('Stranded div lead-in: ' + first.textContent);
+            for (const lead of ['<div>LEAD</div>', '<div><p>LEAD</p></div>',
+                '<div><div><p>LEAD</p> <p><br></p></div></div>']) {
+                main.innerHTML = '<section><div style="height:190px">PRIOR</div>' + lead + widget + '</section>';
+                const first = main.firstChild;
+                const next = splitPageSection(first, main);
+                if (first.textContent !== 'PRIOR' || !next.textContent.includes('LEAD')) {
+                    throw Error('Stranded div lead-in: ' + first.textContent);
+                }
             }
         }
         // A break before the group's first element need not be a cut

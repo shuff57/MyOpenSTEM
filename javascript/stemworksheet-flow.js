@@ -11,13 +11,14 @@ const atomic = '.katex,.katex-display,.sheet-space,.sheet-part,.sheet-heading,.s
 // options. Keep the ordinary row and list cuts as a fallback for tall groups.
 function compactGroups(body, height) {
     const groups = [];
-    function previous(node) {
-        let prev = node.previousSibling;
+    function content(prev) {
         // Skip only empty editor paragraphs, never a picture or a control.
         while (prev && (blank(prev) || (prev.nodeName === 'P' && !prev.textContent.trim() &&
             !prev.querySelector(':not(br)')))) prev = prev.previousSibling;
         return prev;
     }
+    const previous = node => content(node.previousSibling);
+    const wrapper = 'div:not(.sheet-context, .sheet-heading, .sheet-part-points, .sheet-work)';
     for (const block of body.querySelectorAll('table, ol, ul')) {
         if (block.parentElement.closest('li, table')) continue;
         let start = block;
@@ -31,8 +32,15 @@ function compactGroups(body, height) {
         // Native prompts and tables may be wrapped in several divs.
         // Reopened choice lists instead follow a written instruction.
         while (start.parentNode !== body && !previous(start)) start = start.parentNode;
-        const prompt = previous(start);
-        if (prompt?.matches?.('p, div:not(.sheet-context, .sheet-heading, .sheet-part-points, .sheet-work)') &&
+        // Follow only the final paragraph through layout wrappers. Earlier
+        // paragraphs and any preceding response still have their own cuts.
+        let prompt = previous(start);
+        while (prompt?.matches?.(wrapper)) {
+            const last = content(prompt.lastChild);
+            if (!last?.matches?.('p, ' + wrapper)) break;
+            prompt = last;
+        }
+        if (prompt?.matches?.('p, ' + wrapper) &&
             !prompt.querySelector('img,.afterquestion,ol,ul,div,p,pre,table') && !/_{3}/.test(prompt.textContent)) {
             start = prompt;
         } else {
