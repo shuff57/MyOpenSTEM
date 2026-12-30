@@ -3154,6 +3154,13 @@ def check_create_assignment(browser):
             page.get_by_label("Assignment name").fill("Friday practice")
             box = page.get_by_role("button", name="Next: pick questions").first.bounding_box()
             assert box["y"] + box["height"] <= SIZES[size][1], "%s: the next step is off the screen %s" % (size, box)
+            if size == "phone":
+                for width in (360, 390):
+                    page.set_viewport_size({"width": width, "height": SIZES[size][1]})
+                    settings = page.locator(".stem-assessment-advanced > summary").bounding_box()
+                    bar = page.locator(".stem-assessment-start").bounding_box()
+                    assert settings["y"] + settings["height"] + 8 <= bar["y"], (width, settings, bar)
+                    assert settings["height"] >= 44 and overflow(page) <= 0
             page.get_by_text("More settings").click()
             assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
             assert not page.locator("input[name=avail]").first.is_visible()
