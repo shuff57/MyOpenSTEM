@@ -107,7 +107,8 @@ final class StemWorksheetBlankPlot {
             if (!$spec) return $review;
             if ($panels) {
                 // One shared picture keeps a matched pair together in every format.
-                if (!$node->parentNode->isSameNode($nodes[0]->parentNode) || !isset($spec['x'], $panels[0]['x']) ||
+                if ($node->getAttribute('class') !== $nodes[0]->getAttribute('class') ||
+                    !$node->parentNode->isSameNode($nodes[0]->parentNode) || !isset($spec['x'], $panels[0]['x']) ||
                     !$node->hasAttribute('data-ylabel') || !$nodes[0]->hasAttribute('data-ylabel') ||
                     $spec['ylabel'] === '' || $panels[0]['ylabel'] === '' || $spec['ylabel'] === $panels[0]['ylabel'] ||
                     array_diff_key($spec, ['ylabel' => true]) !== array_diff_key($panels[0], ['ylabel' => true])) return $review;

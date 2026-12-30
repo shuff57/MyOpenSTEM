@@ -157,14 +157,16 @@ export async function addBlankPlots(sheet, plots) {
     let added = 0;
     const skipped = [];
     const rendered = new Map();
+    // verSHion joins the directions to the first or last included
+    // question. Either position can change after the teacher loads a set.
+    const picturedDirections = sheet.directionsHtml?.includes('<img') || sheet.endingHtml?.includes('<img');
     for (const {slot, version, panels} of plots) {
         const question = next.questions[slot];
         const item = version ? question?.versions?.[version - 1] : question;
         try {
             if (!panels || !item || item.issue || item.studentPictures?.length || item.diagram || item.masks?.length ||
                 item.contextPictures?.length || item.html.includes('<img') || item.context?.includes('<img') ||
-                (!slot && sheet.directionsHtml?.includes('<img')) ||
-                (slot === next.questions.length - 1 && sheet.endingHtml?.includes('<img'))) throw new Error('Plot not available');
+                picturedDirections) throw new Error('Plot not available');
             const spec = JSON.stringify(panels);
             if (!rendered.has(spec)) {
                 const {figure, alt} = paper(panels);

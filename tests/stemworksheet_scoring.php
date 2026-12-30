@@ -357,6 +357,11 @@ $interval = '<div class="stem-interval" data-min="-1.25" data-max="3.75" data-st
 $lineTask = '<div class="stem-graph" data-type="line" data-labels="0|1" data-min="0" data-max="8" data-step="1">' .
     '<div class="stem-boxes">$answerbox[0] $answerbox[1]</div></div>';
 $second = str_replace('Height (m)', 'Length (m)', $rise);
+$scatterA = str_replace('data-ymin="-5"', 'data-ymin="0"', $rise);
+$lineB = str_replace(['data-max="8"', 'data-labels="0|1"'], ['data-max="20"',
+    'data-labels="0|1" data-xlabel="Trial" data-ylabel="Path (m)"'], $lineTask);
+checkPaper($blank($scatterA) && $blank($lineB) && !$blank($scatterA . $lineB),
+    'Matching numbers do not make a scatter and a line graph a pair');
 $fromDefaults = str_replace(' data-min="0" data-max="8" data-step="1"', '', $lineTask);
 $defaultLine = $blank($fromDefaults)[0];
 checkPaper($defaultLine['min'] === 0.0 && $defaultLine['max'] === 10.0 && $defaultLine['step'] === 1.0 &&

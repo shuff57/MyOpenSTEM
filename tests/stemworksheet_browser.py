@@ -1080,6 +1080,24 @@ def assert_blank_plots(page):
         with word_archive(page, data['docx']) as archive:
             word = ElementTree.fromstring(archive.read('word/document.xml'))
             assert [p.get('descr') for p in word.iterfind('.//{*}docPr')] == [alt]
+    # Directions follow the first and last included questions, even
+    # when the teacher changes that selection after loading the plots.
+    for location, slot in [('directions', 1), ('ending', 0)]:
+        pictured = deepcopy(sheet)
+        neighbor = deepcopy(sheet['questions'][0])
+        neighbor['id'] = '00000000000000ab'
+        neighbor['versions'][0]['id'] = '00000000000000cd'
+        pictured['questions'].append(neighbor)
+        pictured[location + 'Html'] = loaded['questions'][0]['context']
+        pictured[location + 'Pictures'] = loaded['questions'][0]['contextPictures']
+        pictured['figures'] = loaded['figures']
+        staged = page.evaluate("""async ([w, p]) => {
+            const {addBlankPlots} = await import('/javascript/stemworksheet-plots.js');
+            return addBlankPlots(w, [p]);
+        }""", [pictured, dict(response['blankPlots'][0], slot=slot)])
+        assert staged['added'] == 0 and staged['skipped'] == [{'slot': slot, 'version': 0}]
+        staged['sheet']['questions'][1 - slot]['include'] = False
+        assert 'file' in exchange(page, project(staged['sheet'])['vershion'])
     page.evaluate("""async ({worksheet, blankPlots}) => {
         const {addBlankPlots} = await import('/javascript/stemworksheet-plots.js');
         const original = JSON.stringify(worksheet);
