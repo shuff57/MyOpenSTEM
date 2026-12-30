@@ -385,9 +385,87 @@ $abstolerance = 0.000001
 </div>
 ```
 
+### Compare formulas and atom inventories
+
+Use `formula-builder` with `data-elements` in printed order and whole counts from 0 to 200. Include a box for each unwritten 1. In `compare` mode put the molecular subscript, empirical subscript and sample total together for each element. In `units` mode give two boxes per element for one unit and the sample. Both modes need the printed `data-copies` from 2 to 99. Students set all counts independently. The sample shows totals, since those counts describe several particles.
+
+For `inventory` use one count per element. Use up to six distinct elements in these three modes. For `binary` give up to six different names in `data-labels` and a pair of symbols and subscript boxes per name. Omit `data-copies` in both modes. Dots represent the counts entered, with no implied bonds or electron shells.
+
+```control formula-builder
+$anstypes = array("number","number","number","number","number","number")
+$answer = array(2,1,8,6,3,24)
+$abstolerance = 0.000001
+```
+
+```qtext formula-builder
+<p>A molecule has two boron atoms and six hydrogen atoms. Give each subscript in the molecular and empirical formulas, then the atom totals in four molecules. Enter 1 for an omitted subscript.</p>
+<div class="stem-chem" data-kind="formula-builder" data-display="compare" data-elements="B|H" data-copies="4">
+  <p>B in one molecule $answerbox[0] in the empirical formula $answerbox[1] in the sample $answerbox[2]</p>
+  <p>H in one molecule $answerbox[3] in the empirical formula $answerbox[4] in the sample $answerbox[5]</p>
+</div>
+```
+
+### Assemble a monatomic ion
+
+Wrap one radio group of two to six distinct element symbols and a signed integer from −8 to 8 in `ion-symbol`. The symbol changes only when the student chooses an element. The charge has its own field. Keep the name of the ion and any other charges separate.
+
+```control ion-symbol
+$anstypes = array("choices","number")
+$questions[0] = array("Y","Zr","Nb")
+$answer = array(0,3)
+$abstolerance[1] = 0.000001
+```
+
+```qtext ion-symbol
+<p>A particle contains 39 protons and 36 electrons. The atomic numbers of Y, Zr and Nb are 39, 40 and 41 respectively.</p>
+<div class="stem-chem" data-kind="ion-symbol">
+  <p>Choose the element.</p>
+  $answerbox[0]
+  <p>Give the charge using a minus sign for a negative charge and digits alone for a positive charge. $answerbox[1]</p>
+</div>
+```
+
+### Sort formulas and match particle models
+
+Use `formula-sort` around one matching part with two to eight different row labels. In `types` mode the rows are formulas and the two choices are the printed categories. In `reduce` mode the rows are molecular formulas and the choices are possible empirical formulas. Use element symbols and subscript digits in formulas. Students can move a formula or tap its choice again to clear it. Both modes read the shuffled labels directly, so leave out `data-labels`.
+
+For `models` put one atom-count box per row after the matching part. Give the row labels in count-box order in `data-labels`. Supply the exact three printed choices in `data-models`, in order of a single atom, a bonded pair and two separate atoms. Keep the match and the count independent. Use the sketches only when the choices already describe the arrangements.
+
+```control formula-sort
+$anstypes = array("matching")
+$questions[0] = array("Rb₂O","XeF₄","SrI₂")
+$answers[0] = array("Ions","Molecules")
+$matchlist[0] = "0,1,0"
+$noshuffle[0] = "answers"
+```
+
+```qtext formula-sort
+<p>Classify the particles that make up each pure substance. You may reuse each category.</p>
+<div class="stem-chem" data-kind="formula-sort" data-display="types">$answerbox[0]</div>
+```
+
+### Assemble compound names and formulas
+
+Use `name-builder` for one to six radio groups. Give each a distinct printed prompt in `data-labels` in field order. Each group needs four different options formed by pairing two left pieces with two right pieces in every combination. If a pair is missing, keep the original choices. A single piece is scratch work. A complete pair selects the original radio button. Students can revise either piece.
+
+Use `prefix` for two words, `hydrate-name` for a salt name followed by a word ending in “hydrate”, `hydrate-formula` for a salt and a water count joined by ·, or `acid-formula` for H with an optional subscript and an oxygen-containing group ending in (aq). Keep names, states, other selections and explanations outside the wrapper whenever a split would supply a rule students must explain.
+
+```control name-builder
+$anstypes = array("choices")
+$questions[0] = array("xenon difluoride","dixenon tetrafluoride","xenon tetrafluoride","dixenon difluoride")
+$answer[0] = 2
+```
+
+```qtext name-builder
+<p>Choose the systematic name of XeF₄.</p>
+<div class="stem-chem" data-kind="name-builder" data-display="prefix" data-labels="XeF₄">$answerbox[0]</div>
+```
+
 ### Build a formula from ions
 
 Use `ion-ratio` for the number of each ion in a formula. List the ions in `data-ions` in the order of the answer boxes, positive ion first. Two boxes make one formula. For several formulas list every pair, up to six. Print a charge in `data-ions` only when the prompt prints it, and then for both ions. If students find the charges first, use plain symbols and `data-display="charges"`, and put both charge boxes inside the wrapper before the counts. One extra box can sit between them. The tiles then carry the charges the student typed. The model never adds the charges or says that a formula is neutral. Counts run from 1 to 12.
+
+If the question asks how to write a repeated ion, use `data-display="counts"` for just the ion tiles and count boxes. Keep the rule outside the wrapper. This leaves parentheses and subscripts for the student to decide.
 
 ```control ion-ratio
 $anstypes = array("number","number","number","number")
@@ -739,6 +817,8 @@ For moles and molar mass, preserve formula subscripts and group multipliers. Pai
 For reaction types, print each equation with its states and charges. For a precipitate, name both solutions and give a solubility guide, then ask for the exchanged salts, the solid and the spectator ions separately. For a weak acid, show the proton donor, the products and the equilibrium arrow in every choice. Ask for the oxidation state of one atom with a signed integer, digits alone for positive values, and 0 for a free element. Keep the states before and after, the oxidized and reduced elements, the oxidizing and reducing agents and the electron counts as separate answers. A reaction pattern alone does not establish electron transfer.
 
 For isotopes, keep particle counts, mass number, atomic number and signed charge independent. In isotope notation put mass at upper left, atomic number at lower left and charge at upper right. Distinguish a blank from zero. For isotope abundance give measured masses in u, distinguish percentages from fractions and specify rounding. Never compute the other share for the student. In a periodic table question print only the reference data the student may use. Keep group number, family and classification distinct.
+
+For chemical formulas, distinguish a molecular formula from an empirical formula and the total atoms in a sample. Ask for each count independently. Use the smallest neutral ratio of whole ions. Leave the grouping and parentheses to the student when the question asks for that rule. Keep a monatomic ion symbol and charge independent. For names and formulas preserve prefixes, Roman numerals, waters of hydration and the aqueous state. Retain complete choices unless both pieces vary independently in all four combinations. Keep written explanations available for teacher review.
 
 For ionic and covalent bonding, give the group numbers or outer electrons and print any electronegativity values students need. Ask for each ion charge as a signed integer, with digits alone for positive values. Ask for each subscript separately and include 1. Keep the total positive and negative charge, the shared pairs, the shared electrons, each electronegativity difference, the rank, the bond type and the partial charges as separate answers. State how to rank ties. Describe any cutoff between bond types as approximate.
 

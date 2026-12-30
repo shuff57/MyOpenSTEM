@@ -277,6 +277,67 @@ Try a model | https://example.org/model
         path.write_text(original)
 
 
+def formula_checks(check):
+    pair = '$anstypes = array("number","number")\n$answer = array(3,2)\n$abstolerance = 0.000001'
+    counts = ('<div class="stem-chem" data-kind="formula-builder" data-display="inventory" '
+              'data-elements="Sr|P">$answerbox[0] $answerbox[1]</div>')
+    check(counts, pair, 'multipart')
+    for invalid in ['Sr|Sr', 'Sr', 'Sr|PO₄', 'sr|P']:
+        check(counts.replace('Sr|P', invalid), pair, 'multipart', error='invalid stem-chem formula-builder')
+    check(counts, pair.replace('3,2', '201,2'), 'multipart', error='reachable scale')
+    check(counts, pair.replace('3,2', '1.5,2'), 'multipart', error='reachable scale')
+    binary = counts.replace('inventory"', 'binary" data-labels="Diboron trisulfide"').replace('Sr|P', 'B|S')
+    check(binary, pair.replace('3,2', '2,3'), 'multipart')
+    check(binary.replace('B|S', 'S|S'), pair, 'multipart', error='invalid stem-chem formula-builder')
+    units = counts.replace('inventory"', 'units" data-copies="3"').replace('Sr|P', 'Sr')
+    check(units, pair.replace('3,2', '1,3'), 'multipart')
+    for before, after in [('units', 'compare'), ('"3"', '"1"'), ('"3"', '"100"'), ('copies', 'copy')]:
+        check(units.replace(before, after), pair, 'multipart', error='invalid stem-chem formula-builder')
+    trays = ('<div class="stem-chem" data-kind="ion-ratio" data-display="counts" data-ions="Zn²⁺|AsO₄³⁻">'
+             '$answerbox[0] $answerbox[1]</div>')
+    check(trays, pair, 'multipart')
+    check(trays.replace('counts', 'hint'), pair, 'multipart', error='invalid stem-chem ion-ratio')
+
+    symbol = '<div class="stem-chem" data-kind="ion-symbol">$answerbox[0] $answerbox[1]</div>'
+    ion = '$anstypes = array("choices","number")\n$questions[0] = array("Y","Zr","Nb")\n$answer = array(0,3)'
+    check(symbol, ion, 'multipart')
+    for invalid in ['zr', 'Y', 'Zr²⁺']:
+        check(symbol, ion.replace('Zr', invalid), 'multipart', error='invalid stem-chem ion-symbol')
+    check(symbol, ion.replace('0,3', '0,-9'), 'multipart', error='reachable scale')
+
+    sort = '<div class="stem-chem" data-kind="formula-sort" data-display="types">$answerbox</div>'
+    categories = '$questions = array("Rb₂O","XeF₄")\n$answers = array("Molecules","Ions")\n$matchlist = "1,0"'
+    check(sort, categories, 'matching')
+    for before, after in [('Rb₂O', 'Rb2O'), ('Rb₂O', 'XeF₄'), ('"Ions"', '"Ions","Atoms"')]:
+        check(sort, categories.replace(before, after), 'matching', error='invalid stem-chem formula-sort')
+    reduce = sort.replace('types', 'reduce')
+    check(reduce, categories, 'matching', error='invalid stem-chem formula-sort')
+    check(reduce, categories.replace('Molecules', 'XeF₄').replace('Ions', 'Rb₂O'), 'matching')
+    diagrams = ('<div class="stem-chem" data-kind="formula-sort" data-display="models" data-labels="F|2 F|F₂" '
+                'data-models="Single|Bonded|Apart">$answerbox[0] $answerbox[1] $answerbox[2] $answerbox[3]</div>')
+    model = ('$anstypes = array("matching","number","number","number")\n$questions[0] = array("2 F","F₂","F")\n'
+             '$answers[0] = array("Bonded","Apart","Single")\n$matchlist[0] = "1,0,2"\n'
+             '$answer[1] = 1\n$answer[2] = 2\n$answer[3] = 2')
+    check(diagrams, model, 'multipart')
+    for before, after in [('Single', 'Apart'), ('2 F', 'F'), ('Bonded', 'Paired')]:
+        check(diagrams.replace(before, after), model, 'multipart', error='invalid stem-chem formula-sort')
+
+    choice = '<div class="stem-chem" data-kind="name-builder" data-display="prefix" data-labels="XeF₄">$answerbox</div>'
+    names = ('$questions = array("xenon difluoride","dixenon tetrafluoride","xenon tetrafluoride","dixenon difluoride")'
+             '\n$answer = 2')
+    check(choice, names, 'choices')
+    for invalid in ['xenon difluoride', 'dixenon trifluoride', 'trixenon difluoride', 'XeF₂']:
+        check(choice, names.replace('dixenon difluoride', invalid), 'choices', error='invalid stem-chem name-builder')
+    for mode, terms, join in [('hydrate-name', (['zinc sulfate', 'zinc sulfide'], ['dihydrate', 'trihydrate']), ' '),
+                              ('hydrate-formula', (['ZnSO₄', 'ZnS'], ['2H₂O', '3H₂O']), '·'),
+                              ('acid-formula', (['H', 'H₂'], ['IO₃(aq)', 'IO₄(aq)']), '')]:
+        options = ','.join(f'"{left}{join}{right}"' for left in terms[0] for right in terms[1])
+        control = f'$questions = array({options})\n$answer = 0'
+        check(choice.replace('prefix', mode), control, 'choices')
+        check(choice.replace('prefix', mode), control.replace(terms[1][0], 'invalid', 1), 'choices',
+              error='invalid stem-chem name-builder')
+
+
 def atom_checks(check):
     particle = ('<div class="stem-chem" data-kind="particle-counts" data-labels="Zn-64" '
                 'data-count="neutrons|electrons">$answerbox[0] $answerbox[1]</div>')
@@ -520,6 +581,7 @@ Synthetic fixture
     check(gap, level.replace(',1)', ',10)'), 'multipart', error='reachable scale')
     check(alone.replace('data-max="4"', 'data-max="5"'), single, 'multipart', error='matching drawing')
     atom_checks(check)
+    formula_checks(check)
     swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
     solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'
     check(swap, solids, 'choices')

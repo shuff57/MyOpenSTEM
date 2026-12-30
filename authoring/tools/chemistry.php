@@ -35,7 +35,8 @@ function chemistrySalt(array $cation, array $anion): string {
 
 // Validate a single matching exercise by the printed row labels. The player
 // shuffles both sides and uses the resulting option indices at run time.
-function chemistryMatching(DOMXPath $xp, DOMElement $g, array $names, ?string $pattern = null): bool {
+function chemistryMatching(DOMXPath $xp, DOMElement $g, ?array $names, ?string $pattern = null,
+        array|int|null $expected = null): bool {
     $options = [];
     foreach ($xp->query('.//ul[contains(concat(" ", normalize-space(@class), " "), " matchans ")]/li', $g) as $li) {
         $parts = $xp->query('./node()[not(self::span[@class="matchletter"])]', $li);
@@ -48,17 +49,65 @@ function chemistryMatching(DOMXPath $xp, DOMElement $g, array $names, ?string $p
     if (count($options) < 2 || count($options) > 12 || count(array_unique($options)) !== count($options)) {
         return false;
     }
+    if (is_int($expected) && count($options) !== $expected
+            || is_array($expected) && (count($options) !== count($expected) || array_diff($options, $expected))) {
+        return false;
+    }
     $values = array_merge(['-'], array_map('strval', array_keys($options)));
     $found = [];
+    $group = null;
     foreach ($g->getElementsByTagName('select') as $field) {
         $id = $field->getAttribute('id');
-        if (!preg_match('/^[\w-]+$/D', $id) || !str_starts_with($field->getAttribute('name'), 'qn')
+        $name = explode('-', $field->getAttribute('name'))[0];
+        $group ??= $name;
+        if (!preg_match('/^[\w-]+$/D', $id) || !str_starts_with($name, 'qn') || $name !== $group
                 || array_map(fn($o) => $o->getAttribute('value'), iterator_to_array($field->getElementsByTagName('option'))) !== $values) {
             return false;
         }
         $found[] = trim($xp->query('.//label[@for="' . $id . '"]', $g)->item(0)->textContent ?? '');
     }
+    if ($names === null) {
+        // Formula sorts get their names directly from the shuffled rows.
+        $names = $found;
+        foreach ($names as $name) {
+            if (mb_strlen($name) > 64 || !preg_match('/^(?:[A-Z][a-z]?[₀-₉]*)+$/uD', $name)) {
+                return false;
+            }
+        }
+    }
     return $names && count(array_unique($names)) === count($names) && count($found) === count($names) && !array_diff($names, $found);
+}
+
+// Each half of a name or formula has two choices. All four combinations
+// must map to distinct printed options in the same radio group.
+function chemistryNameParts(DOMXPath $xp, DOMElement $g, int $groups): bool {
+    $pattern = match ($g->getAttribute('data-display')) {
+        'prefix' => '/^([a-z]+) ([a-z]+)$/iD',
+        'hydrate-name' => '/^(.+) ([a-z]+hydrate)$/iD',
+        'hydrate-formula' => '/^([A-Z][A-Za-z₀-₉()]*)·([1-9]\d?H₂O)$/uD',
+        'acid-formula' => '/^(H[₂-₉]?)([A-Z][a-z]?O[₂-₉]?\(aq\))$/uD',
+        default => null
+    };
+    $names = plotList($g, 'data-labels');
+    $rows = $groups === 1 ? [$g] : iterator_to_array($g->getElementsByTagName('fieldset'));
+    if (!$pattern || $groups < 1 || $groups > 6 || count($rows) !== $groups || count($names) !== $groups
+            || count(array_unique($names)) !== $groups || array_filter($names, fn($s) => !$s || mb_strlen($s) > 64)) {
+        return false;
+    }
+    foreach ($rows as $row) {
+        $left = $right = $pairs = [];
+        foreach (plotRadioLabels($xp, $row) as $label) {
+            $value = trim($label->textContent);
+            if (mb_strlen($value) > 64 || !preg_match($pattern, $value, $m)) {
+                return false;
+            }
+            $left[$m[1]] = $right[$m[2]] = $pairs[$value] = true;
+        }
+        if (count($left) !== 2 || count($right) !== 2 || count($pairs) !== 4) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function chemistryGrid(DOMElement $g): bool {
@@ -119,7 +168,7 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
     if ($kind === 'ion-ratio') {
         $ions = plotList($g, 'data-ions');
         $entered = $g->getAttribute('data-display') === 'charges';
-        if (!in_array($g->getAttribute('data-display'), ['', 'charges'], true) || count($ions) < 2 || count($ions) > 12
+        if (!in_array($g->getAttribute('data-display'), ['', 'charges', 'counts'], true) || count($ions) < 2 || count($ions) > 12
                 || count($ions) % 2 || ($entered ? count($ions) !== 2 || !in_array($numbers, [4, 5], true)
                     : $numbers !== count($ions))) {
             return null;
@@ -180,10 +229,43 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             : !preg_match('/[()]/', $group) && str_contains($formula, '(' . $group . ')');
         return $found ? [[0, 999, 0]] : null;
     }
+    if ($kind === 'ion-symbol') {
+        return $numbers === 1 ? [[-8, 8, 0]] : null;
+    }
+    if ($kind === 'formula-builder') {
+        $mode = $g->getAttribute('data-display');
+        $elements = plotList($g, 'data-elements');
+        $columns = match ($mode) {
+            'compare' => 3, 'units' => 2, 'binary', 'inventory' => 1, default => 0
+        };
+        if (!$columns || !$elements || $numbers !== count($elements) * $columns
+                || array_filter($elements, fn($e) => !preg_match('/^[A-Z][a-z]?$/D', $e))
+                || ($columns > 1 ? !preg_match('/^(?:[2-9]|[1-9]\d)$/D', $g->getAttribute('data-copies'))
+                    : $g->hasAttribute('data-copies'))) {
+            return null;
+        }
+        if ($mode === 'binary') {
+            if ($size > 6 || $size * 2 !== $numbers || count(array_unique($names)) !== $size
+                    || array_filter($names, fn($s) => $s === '' || mb_strlen($s) > 64)) {
+                return null;
+            }
+            foreach (array_chunk($elements, 2) as [$a, $b]) {
+                if ($a === $b) {
+                    return null;
+                }
+            }
+        } elseif (count($elements) > 6 || count(array_unique($elements)) !== count($elements) || $g->hasAttribute('data-labels')) {
+            return null;
+        }
+        return array_fill(0, $numbers, [0, 200, 0]);
+    }
     if (!$size || count(array_unique($names)) !== $size
             || array_filter(array_merge($names, $conditions, $units), fn($x) => $x === '' || mb_strlen($x) > 64)
             || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
         return null;
+    }
+    if ($kind === 'formula-sort') {
+        return $numbers === $size ? array_fill(0, $numbers, [0, 200, 0]) : null;
     }
     if ($kind === 'particle-counts') {
         $counts = plotList($g, 'data-count');
@@ -623,6 +705,13 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                     && round($hi, (int)$precision) == $hi && abs(plotValue($axis, 'data-step') * 10 ** (int)$precision - 1) <= 1e-9;
             }
             break;
+        case 'name-builder':
+            $valid = $radios === $fields->length && $radios === 4 * count($groups)
+                && chemistryNameParts($xp, $g, count($groups));
+            break;
+        case 'formula-builder':
+        case 'formula-sort':
+        case 'ion-symbol':
         case 'periodic-table':
         case 'isotope-symbol':
         case 'particle-counts':
@@ -642,6 +731,31 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
         case 'gas-formula':
         case 'quantities':
             $mode = $g->getAttribute('data-display');
+            if ($kind === 'formula-sort') {
+                if ($selects < 2 || $selects > 8 || $selects + $numbers !== $fields->length) {
+                    break;
+                }
+                if ($mode !== 'models') {
+                    $valid = !$numbers && in_array($mode, ['types', 'reduce'], true)
+                        && !$g->hasAttribute('data-labels') && !$g->hasAttribute('data-models')
+                        && chemistryMatching($xp, $g, null, $mode === 'reduce' ? '/^(?:[A-Z][a-z]?[₀-₉]*)+$/uD' : null,
+                            $mode === 'types' ? 2 : null);
+                    break;
+                }
+                $models = $labels('models');
+                if ($numbers !== $selects || count($models) !== 3
+                        || !chemistryMatching($xp, $g, $labels('labels'), null, $models)) {
+                    break;
+                }
+            }
+            if ($kind === 'ion-symbol') {
+                $symbols = array_map(fn($label) => trim($label->textContent), plotRadioLabels($xp, $g));
+                if ($numbers !== 1 || $radios + 1 !== $fields->length || $radios < 2 || $radios > 6
+                        || count(array_unique($symbols)) !== $radios
+                        || array_filter($symbols, fn($s) => !preg_match('/^[A-Z][a-z]?$/D', $s))) {
+                    break;
+                }
+            }
             if ($kind === 'periodic-table' && $mode !== 'place') {
                 if (!$selects || $selects !== $fields->length) {
                     break;
@@ -663,6 +777,8 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                 if (!$numbers || $selects + $numbers !== $fields->length || !chemistryMatching($xp, $g, $labels('labels'), $pattern)) {
                     break;
                 }
+            }
+            if (($kind === 'isotope-symbol' && $mode !== '') || $kind === 'ion-symbol' || $kind === 'formula-sort') {
                 $fields = $xp->query('.//input[starts-with(@name,"qn") and @type="text"]', $g);
                 $plain = true;
             }

@@ -2267,7 +2267,8 @@ window.stemChemistry = function (ui) {
       field.addEventListener('input', () => select(i, k));
     }));
     return active => picks.forEach((pick, i) => {
-      const done = rows[i].every(f => f.value.trim() && (f.tagName !== 'SELECT' || f.value !== '-'));
+      const done = rows[i][0].type === 'radio' ? rows[i].some(f => f.checked) :
+        rows[i].every(f => f.value.trim() && (f.tagName !== 'SELECT' || f.value !== '-'));
       pressed(pick, i === active);
       pick.classList.toggle('sc-answered', done);
       label(pick, names[i] + (done ? ' · ' + t('answered') : ''));
@@ -2285,9 +2286,10 @@ window.stemChemistry = function (ui) {
   // because that sum tells the student whether the formula is neutral.
   function ionRatio({data, model, numbers, choices, selects}) {
     const entered = data.display === 'charges';
+    const countsOnly = data.display === 'counts';
     const ions = list(data.ions).map(raw => /^[A-Z][a-z]?$/.test(raw) ? {name:raw, body:raw, sign:''} : ionParts(raw));
     const counts = entered ? numbers.slice(-2) : numbers;
-    if (choices.length || selects.length || !['', 'charges'].includes(data.display || '') ||
+    if (choices.length || selects.length || !['', 'charges', 'counts'].includes(data.display || '') ||
         !ions.length || ions.length > 12 || ions.length % 2 || counts.length !== ions.length ||
         (entered && ![4, 5].includes(numbers.length)) ||
         ions.some((ion, i) => !ion || (ion.sign && (entered || ion.sign !== (i % 2 ? '⁻' : '⁺'))) ||
@@ -2295,7 +2297,8 @@ window.stemChemistry = function (ui) {
     const pairs = Array.from({length:ions.length / 2}, (_, i) => ions.slice(2 * i, 2 * i + 2));
     const names = pairs.map(([a, b]) => a.name + ' + ' + b.name);
     if (new Set(names).size !== names.length) { return; }
-    panel(model, t('Build a formula from ions'), entered ?
+    panel(model, countsOnly ? t('Count whole ions') : t('Build a formula from ions'), countsOnly ?
+      t('Add whole ions to each row. Decide how many of each you need for one neutral unit.') : entered ?
       t('Set the charge of each ion. Then add ions one at a time and check the charges yourself.') :
       t('Add ions one at a time. The formula shows the counts you set, including any that do not balance.'));
     let active = 0;
@@ -2305,8 +2308,9 @@ window.stemChemistry = function (ui) {
     const scales = entered ? add(model, 'div', 'sc-beams') : null;
     const charges = entered ? ions.map((ion, i) =>
       signedLine(scales, () => ({field:numbers[i], title:ion.name + ' · ' + t('Charge')}))) : [];
-    const formula = add(model, 'div', 'sc-built');
-    formula.setAttribute('role', 'status');
+    // A question about parentheses must leave that notation to the student.
+    const formula = !countsOnly && add(model, 'div', 'sc-built');
+    if (formula) { formula.setAttribute('role', 'status'); }
     const trays = [0, 1].map(side => {
       const row = add(model, 'div', 'sc-charge-row');
       const change = counter(row, '', () => rows[active][side], 1, 12);
@@ -2327,9 +2331,9 @@ window.stemChemistry = function (ui) {
           tiles.replaceChildren(...Array.from({length:n || 0}, () => make('span', '', name)));
         }
         text(note, n === null && field.value.trim() ? t('Outside the drawing range. The typed response is kept.') : '');
-        return n === null ? ion.body + '□' : ionCount(ion, n);
+        if (formula) { return n === null ? ion.body + '□' : ionCount(ion, n); }
       });
-      text(formula, built.join(''));
+      if (formula) { text(formula, built.join('')); }
     }
     return sync;
   }
@@ -2682,6 +2686,7 @@ window.stemChemistry = function (ui) {
     });
     const fields = names.map(name => selects.find(s => optionLabel(s) === name));
     if (fields.length !== selects.length || options.length < 2 || options.length > 12 ||
+        new Set(selects.map(f => f.name.split('-')[0])).size !== 1 ||
         new Set(options).size !== options.length || !options.every(valid) ||
         fields.some(f => !f || f.options.length !== options.length + 1 ||
           [...f.options].some((opt, j) => opt.value !== (j === 0 ? '-' : String(j - 1))))) { return null; }
@@ -2927,7 +2932,225 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  // Keep each column independent. A total is an inventory of atoms across
+  // several units, so displaying it as the subscript of one molecule misleads.
+  function formulaBuilder({data, model, numbers, choices, selects}) {
+    const mode = data.display, binary = mode === 'binary', compare = mode === 'compare';
+    const scaled = compare || mode === 'units';
+    const elements = list(data.elements);
+    const names = binary ? distinctLabels(data, elements.length / 2) : null;
+    const columns = compare ? 3 : scaled ? 2 : 1;
+    if (choices.length || selects.length || !['compare', 'units', 'inventory', 'binary'].includes(mode) ||
+        !elements.length || numbers.length !== columns * elements.length ||
+        elements.some(e => !/^[A-Z][a-z]?$/.test(e)) ||
+        (scaled ? !/^(?:[2-9]|[1-9]\d)$/.test(data.copies) : data.copies !== undefined) ||
+        (binary ? !names || names.length > 6 || elements.some((s, i) => i % 2 && s === elements[i - 1]) :
+          elements.length > 6 || data.labels !== undefined || new Set(elements).size !== elements.length)) { return; }
+    const titles = binary ? names : compare ? [t('Molecular'), t('Empirical'), data.copies + ' ' + t('molecules')] :
+      scaled ? [t('One unit'), data.copies + ' ' + t('units')] : [t('Atoms')];
+    const rows = titles.map((_, i) => binary ? numbers.slice(i * 2, i * 2 + 2) :
+      elements.map((_, k) => numbers[k * columns + i]));
+    const badge = panel(model, binary ? t('Build molecular formulas') : compare ? t('Compare formulas and counts') :
+      t('Count atoms'), binary ? t('Choose a name. Set each subscript, including 1 for an unwritten subscript.') :
+      compare ? t('Set each formula and the totals separately. Enter 1 for an unwritten subscript.') :
+      scaled ? t('Set each count for one unit and for the whole sample independently.') :
+      t('Use one counter for each element. The dots show only the counts you enter.'));
+    let active = 0;
+    const tabs = rowTabs(model, t('Edit counts'), titles, rows, i => { active = i; sync(); });
+    const symbol = k => elements[binary ? 2 * active + k : k];
+    const preview = add(model, 'div', 'sc-constructed');
+    preview.setAttribute('role', 'status');
+    const counters = rows[0].map((_, k) => {
+      const wrap = add(model, 'div', 'sc-formula-row');
+      const update = counter(wrap, '', () => rows[active][k], 0, 200);
+      const dots = add(wrap, 'div', 'sc-inventory');
+      dots.setAttribute('aria-hidden', 'true');
+      return n => {
+        update(symbol(k));
+        if (dots.childElementCount !== (n || 0)) {
+          dots.replaceChildren(...Array.from({length:n || 0}, () => make('span')));
+        }
+      };
+    });
+    const note = add(model, 'div', 'sc-note');
+    function sync() {
+      tabs(active);
+      const formula = binary || (compare && active < 2);
+      const counts = rows[active].map(f => integer(f, 0, 200));
+      const invalid = k => counts[k] === null && rows[active][k].value.trim();
+      text(badge, formula ? t('Formula') : t('Atom totals'));
+      const terms = counts.map((n, k) => {
+        counters[k](n);
+        const mark = n === null ? (invalid(k) ? '?' : '□') : n;
+        return symbol(k) + (formula ? n === null ? mark : n === 1 ? '' : subscript(n) : ' × ' + mark);
+      });
+      text(preview, terms.join(formula ? '' : ' · '));
+      text(note, counts.some((_, k) => invalid(k)) ? t('Outside the drawing range. The typed response is kept.') : '');
+    }
+    return sync;
+  }
+
+  // The printed choices supply the symbols. Neither a proton count nor a
+  // charge identifies an element on the student's behalf.
+  function ionSymbol({model, numbers, choices, selects}) {
+    const symbols = choices.map(optionLabel);
+    if (numbers.length !== 1 || selects.length || choices.length < 2 || choices.length > 6 ||
+        choices.some(f => f.type !== 'radio' || f.name !== choices[0].name) ||
+        new Set(symbols).size !== symbols.length || symbols.some(s => !/^[A-Z][a-z]?$/.test(s))) { return; }
+    panel(model, t('Build an ion symbol'), t('Choose an element and set its signed charge. You can edit either part first.'));
+    const preview = add(model, 'div', 'sc-constructed sc-ion-symbol');
+    preview.setAttribute('role', 'status');
+    const holder = group(model, t('Element'), 'sc-atom-options');
+    const picks = choices.map((f, i) => button(holder, symbols[i], () => {
+      if (!locked(f) && !f.checked) { f.click(); }
+    }));
+    const field = numbers[0];
+    const charge = signedLine(model, () => ({field, title:t('Charge')}));
+    return () => {
+      charge();
+      const name = symbols[choices.findIndex(f => f.checked)] || '□';
+      const n = integer(field, -8, 8);
+      text(preview, name + (n === null ? field.value.trim() ? '?' : '□' : superscript(n)));
+      picks.forEach((pick, i) => {
+        pick.disabled = locked(choices[i]);
+        pressed(pick, choices[i].checked);
+      });
+    };
+  }
+
+  // A matching question can shuffle both the row order and the key letters.
+  // Keep the original selectors in charge of every placement.
+  function formulaSort({data, model, root, numbers, choices, selects}) {
+    const mode = data.display, diagrams = mode === 'models', compare = mode === 'reduce';
+    const names = diagrams ? distinctLabels(data, numbers.length) : selects.map(optionLabel);
+    const shapes = list(data.models);
+    const formula = s => valid(s) && /^(?:[A-Z][a-z]?[₀-₉]*)+$/.test(s);
+    if (choices.length || !names || names.length < 2 || names.length > 8 ||
+        !['types', 'reduce', 'models'].includes(mode) || new Set(names).size !== names.length ||
+        (diagrams ? shapes.length !== 3 || new Set(shapes).size !== 3 :
+          numbers.length || data.models !== undefined || data.labels !== undefined || !names.every(formula))) { return; }
+    const matches = atomMatches(root, selects, names);
+    if (!matches || (diagrams ? matches.options.length !== 3 || shapes.some(s => !matches.options.includes(s)) :
+      compare ? !matches.options.every(formula) : matches.options.length !== 2)) { return; }
+    const badge = panel(model, diagrams ? t('Match the particle models') :
+      compare ? t('Compare formula ratios') : t('Sort the formulas'), diagrams ?
+      t('Choose a label and its model. Set the atom count separately. Tap the same model to clear it.') :
+      compare ? t('Pick a molecular formula, then try an empirical formula alongside it. Tap the same choice to clear it.') :
+      t('Choose a formula and place it in a group. Choose the other group to move it or the same group to remove it.'));
+    let active = 0;
+    const rows = matches.fields.map((f, k) => diagrams ? [f, numbers[k]] : [f]);
+    const tabs = rowTabs(model, t('Formulas'), names, rows, i => { active = i; sync(); });
+    const preview = compare && add(model, 'div', 'sc-compare-formulas');
+    const labels = compare && [t('Molecular'), t('Empirical')].map(title => {
+      const half = add(preview, 'div');
+      add(half, 'span', '', title);
+      return add(half, 'strong');
+    });
+    const update = atomOptions(model, matches, () => active);
+    const options = model.querySelector('.sc-atom-options');
+    const bins = [];
+    if (diagrams) {
+      options.classList.add('sc-model-options');
+      [...options.children].forEach((pick, k) => {
+        const shape = shapes.indexOf(matches.options[k]);
+        const svg = svgFrame(pick, 72, 32, 'sc-pictogram');
+        if (shape === 1) { line(svg, 26, 16, 46, 16, 'sc-link'); }
+        const centers = [[36], [26, 46], [14, 58]][shape];
+        centers.forEach(cx => draw(svg, 'circle', {cx, cy:16, r:9}));
+      });
+    } else if (!compare) {
+      options.classList.add('sc-sort-bins');
+      for (const pick of options.children) { bins.push(add(pick, 'span')); }
+    }
+    const count = diagrams && counter(model, t('Atoms'), () => numbers[active], 0, 200);
+    function sync() {
+      tabs(active);
+      text(badge, names[active]);
+      update(names[active]);
+      if (count) { count(); }
+      if (compare) {
+        text(labels[0], names[active]);
+        text(labels[1], matches.options[matches.fields[active].value] || '□');
+      }
+      bins.forEach((bin, k) => {
+        const contents = names.filter((_, i) => matches.fields[i].value === String(k)).join(' · ');
+        text(bin, contents || '—');
+        label(bin.parentElement, names[active] + ' · ' + matches.options[k] + ' · ' + (contents || t('Empty')));
+      });
+    }
+    return sync;
+  }
+
+  // Split the visible options, never the answer key. Both halves vary, and
+  // every possible pair must identify exactly one existing radio button.
+  function nameBuilder({data, model, numbers, choices, selects}) {
+    const modes = {
+      'prefix': [/^([a-z]+) ([a-z]+)$/i, ' ', t('First element'), t('Second element')],
+      'hydrate-name': [/^(.+) ([a-z]+hydrate)$/i, ' ', t('Salt name'), t('Hydrate ending')],
+      'hydrate-formula': [/^([A-Z][A-Za-z₀-₉()]*)·([1-9]\d?H₂O)$/, '·', t('Salt formula'), t('Water of hydration')],
+      'acid-formula': [/^(H[₂-₉]?)([A-Z][a-z]?O[₂-₉]?\(aq\))$/, '', t('Hydrogen'), t('Oxygen group')]
+    };
+    if (!Object.hasOwn(modes, data.display) || numbers.length || selects.length ||
+        !choices.length || choices.some(f => f.type !== 'radio')) { return; }
+    const [pattern, join, left, right] = modes[data.display];
+    const groups = [...new Set(choices.map(f => f.name))].map(name => choices.filter(f => f.name === name));
+    const names = distinctLabels(data, groups.length);
+    if (!names || names.length > 6) { return; }
+    const rows = [];
+    for (const fields of groups) {
+      const labels = fields.map(optionLabel);
+      const pairs = labels.map(s => valid(s) && s.match(pattern));
+      if (fields.length !== 4 || new Set(labels).size !== 4 || pairs.some(p => !p)) { return; }
+      const sides = [1, 2].map(k => [...new Set(pairs.map(p => p[k]))]);
+      if (sides.some(list => list.length !== 2)) { return; }
+      rows.push({fields, labels, sides, draft:['', '']});
+    }
+    const words = join === ' ';
+    panel(model, words ? t('Assemble the name') : t('Assemble the formula'),
+      t('Choose both pieces to record your answer. One piece alone is scratch work. Change either piece to revise.'));
+    let active = 0;
+    const tabs = rowTabs(model, t('Compounds'), names, groups, i => { active = i; sync(); });
+    const prompt = add(model, 'strong', 'sc-group-title');
+    const result = add(model, 'div', 'sc-constructed' + (words ? ' sc-name' : ''));
+    result.setAttribute('role', 'status');
+    function pick(k, index) {
+      const row = rows[active];
+      if (row.fields.some(locked)) { return; }
+      const next = row.sides[k][index];
+      const draft = row.draft;
+      draft[k] = draft[k] === next && !draft[1 - k] ? '' : next;
+      if (draft.every(Boolean)) {
+        const f = row.fields[row.labels.indexOf(draft.join(join))];
+        if (!f.checked) { f.click(); }
+      }
+      sync();
+    }
+    const buttons = [left, right].map((title, k) => {
+      add(model, 'div', 'sc-part-title', title);
+      const pair = group(model, title, 'sc-pieces');
+      return [0, 1].map(i => button(pair, '', () => pick(k, i)));
+    });
+    function sync() {
+      tabs(active);
+      text(prompt, names[active]);
+      const row = rows[active];
+      const selected = row.fields.findIndex(f => f.checked);
+      const disabled = row.fields.some(locked);
+      if (selected >= 0) { row.draft = row.labels[selected].match(pattern).slice(1); }
+      else if (disabled || row.draft.every(Boolean)) { row.draft = ['', '']; }
+      text(result, row.draft.map(s => s || '□').join(join));
+      buttons.forEach((pair, k) => pair.forEach((b, i) => {
+        text(b, row.sides[k][i]);
+        pressed(b, row.draft[k] === row.sides[k][i]);
+        b.disabled = disabled;
+      }));
+    }
+    return sync;
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'formula-sort':formulaSort, 'name-builder':nameBuilder,
+    'formula-builder':formulaBuilder, 'ion-symbol':ionSymbol,
     'particle-counts':particleCounts, 'isotope-symbol':isotopeSymbol, 'isotope-mass':isotopeMass, 'periodic-table':periodicTable,
     'ion-exchange':ionExchange, 'proton-transfer':protonTransfer, electrons, oxidation,
     'ion-ratio':ionRatio, 'ion-charge':ionCharge, 'shared-pairs':sharedPairs, 'bond-gap':bondGap,

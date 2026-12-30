@@ -634,6 +634,68 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-period-grid :is(th.
   .stem-chem .sc-atom-scale .sc-tick-text { font-size: 19px; }
 }
 
+/* Student-built formulas, particle models and compound names. */
+.stem-chem .sc-constructed,
+.stem-chem .sc-compare-formulas > div {
+  background: var(--sc-wash);
+  border-radius: 8px;
+  color: var(--sc-slate);
+  padding: 10px 6px;
+  text-align: center;
+}
+.stem-chem .sc-constructed {
+  margin-bottom: 10px;
+  font-size: 1.52em;
+  line-height: 1.32;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.stem-chem .sc-name { font-size: 1.16em; }
+.stem-chem .sc-ion-symbol { font-size: 2.12em; }
+.stem-chem .sc-formula-row + .sc-formula-row {
+  border-top: 1px solid var(--sc-rule);
+  margin-top: 9px;
+}
+.stem-chem .sc-inventory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.stem-chem .sc-inventory:empty, .stem-chem .sc-formula-row + .sc-note:empty { display: none; }
+.stem-chem .sc-inventory span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--sc-sea);
+}
+.stem-chem .sc-inventory span:nth-child(10n) { margin-inline-end: 5px; }
+.stem-chem .sc-formula-row:nth-of-type(3n+1) .sc-inventory span { background: var(--sc-copper); }
+.stem-chem .sc-formula-row:nth-of-type(3n+2) .sc-inventory span { background: var(--sc-slate); }
+.stem-chem .sc-part-title { margin: 10px 0 4px; font-size: .92em; font-weight: 600; }
+.stem-chem :is(.sc-pieces, .sc-sort-bins, .sc-compare-formulas) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+.stem-chem .sc-compare-formulas { margin-bottom: 10px; }
+.stem-chem .sc-compare-formulas span { display: block; font-size: .88em; }
+.stem-chem .sc-compare-formulas strong { font-size: 1.25em; }
+html.stemui :is(#app.assess-player, .question) .sc-model :is(.sc-sort-bins, .sc-model-options) .sc-btn {
+  flex: 1 1 85px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 5px;
+}
+.stem-chem .sc-sort-bins span { font-size: .95em; font-weight: 500; }
+.stem-chem .sc-pictogram { display: block; width: 72px; max-width: 100%; fill: currentColor; }
+.stem-chem .sc-pictogram .sc-link { stroke: currentColor; stroke-width: 5; }
+@container (max-width: 335px) {
+  .stem-chem .sc-pieces { grid-template-columns: 1fr; gap: 4px; }
+  .stem-chem[data-display="acid-formula"] .sc-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Whole ions, shared pairs and electronegativity. */
 .stem-chem .sc-ions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .stem-chem .sc-ions span {
@@ -676,6 +738,13 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-bond-tile { flex-di
 }
 .stem-chem .sc-order strong { color: var(--sc-sea); }
 html.stemui :is(#app.assess-player, .question) .sc-model .sc-samples .sc-answered::after { content: "•"; margin-inline-start: 5px; }
+/* Keep progress marks separate from formula notation and electron dots. */
+html.stemui :is(#app.assess-player, .question) .stem-chem:is([data-kind="formula-sort"], [data-kind="name-builder"], [data-display="counts"]) .sc-samples .sc-answered {
+  box-shadow: inset 0 -3px currentColor;
+}
+html.stemui :is(#app.assess-player, .question) .stem-chem:is([data-kind="formula-sort"], [data-kind="name-builder"], [data-display="counts"]) .sc-samples .sc-answered::after {
+  content: none;
+}
 .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: 100%; }
 .stem-chem .sc-instrument-edit { text-align: center; min-width: 0; }
 .stem-chem .sc-instrument-edit .sc-counter { justify-content: center; }

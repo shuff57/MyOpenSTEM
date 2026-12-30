@@ -19,11 +19,12 @@ def choices(index, options, kind='radio'):
 
 
 def matching(index, rows, answers):
-    options = ''.join(f'<option value="{j}">{letter}</option>' for j, letter in enumerate('ab'))
+    letters = 'abcdefghijkl'[:len(answers)]
+    options = ''.join(f'<option value="{j}">{letter}</option>' for j, letter in enumerate(letters))
     fields = ''.join(f'<li><select id="sel{index}-{j}" name="qn{index}-{j}"><option value="-">-</option>'
                      f'{options}</select><label for="sel{index}-{j}">{row}</label></li>' for j, row in enumerate(rows))
     labels = ''.join(f'<li><span class="matchletter">{letter}.</span> {answer}</li>'
-                     for letter, answer in zip('ab', answers, strict=True))
+                     for letter, answer in zip(letters, answers, strict=True))
     return (f'<div class="match"><ul>{fields}</ul></div>'
             f'<div class="match"><ul class="matchans">{labels}</ul></div>')
 
@@ -258,7 +259,59 @@ def fixture():
              data-periods="4|5" data-symbols="Ga|Kr|In|Xe">
           {matching(258, ['East', 'West'], ['Indium', 'Xenon'])}
         </div>
+        <div class="stem-chem" id="compare-formulas" data-kind="formula-builder" data-display="compare"
+             data-elements="B|H" data-copies="4">
+          {number(270)} {number(271)} {number(272)} {number(273)} {number(274)} {number(275)}
+        </div>
+        <div class="stem-chem" id="units" data-kind="formula-builder" data-display="units"
+             data-elements="Sr|P" data-copies="3">{number(276)} {number(277)} {number(278)} {number(279)}</div>
+        <div class="stem-chem" id="binary" data-kind="formula-builder" data-display="binary"
+             data-elements="Xe|F|B|S" data-labels="Xenon tetrafluoride|Diboron trisulfide">
+          {number(280)} {number(281)} {number(282)} {number(283)}
+        </div>
+        <div class="stem-chem" id="inventory" data-kind="formula-builder" data-display="inventory"
+             data-elements="Pt|Cl">{number(284)} {number(285)}</div>
+        <div class="stem-chem" id="ion-symbol" data-kind="ion-symbol">
+          {choices(286, ['Y', 'Zr', 'Nb'])} {number(287)}
+        </div>
+        <div class="stem-chem" id="whole" data-kind="ion-ratio" data-display="counts" data-ions="Zn²⁺|AsO₄³⁻">
+          {number(288)} {number(289)}
+        </div>
+        <div class="stem-chem" id="bins" data-kind="formula-sort" data-display="types">
+          {matching(290, ['XeF₄', 'Rb₂O', 'SrI₂'], ['Ions', 'Molecules'])}
+        </div>
+        <div class="stem-chem" id="reduce" data-kind="formula-sort" data-display="reduce">
+          {matching(291, ['B₂H₆', 'P₄S₁₀'], ['P₂S₅', 'BH₃'])}
+        </div>
+        <div class="stem-chem" id="diagrams" data-kind="formula-sort" data-display="models" data-labels="F|2 F|F₂"
+             data-models="Single|Bonded|Apart">
+          {matching(292, ['2 F', 'F₂', 'F'], ['Bonded', 'Apart', 'Single'])}
+          {number(293)} {number(294)} {number(295)}
+        </div>
+        <div class="stem-chem" id="prefix" data-kind="name-builder" data-display="prefix" data-labels="XeF₄|B₂S₃">
+          <fieldset>{choices(296, ['xenon difluoride', 'dixenon tetrafluoride', 'xenon tetrafluoride', 'dixenon difluoride'])}</fieldset>
+          <fieldset>{choices(297, ['boron trisulfide', 'diboron trisulfide', 'diboron disulfide', 'boron disulfide'])}</fieldset>
+        </div>
+        <div class="stem-chem" id="hydrate" data-kind="name-builder" data-display="hydrate-name" data-labels="ZnSO₄·3H₂O">
+          {choices(298, ['zinc sulfate dihydrate', 'zinc sulfide trihydrate', 'zinc sulfide dihydrate', 'zinc sulfate trihydrate'])}
+        </div>
+        <div class="stem-chem" id="water" data-kind="name-builder" data-display="hydrate-formula" data-labels="Zinc sulfate trihydrate">
+          {choices(299, ['ZnSO₄·2H₂O', 'ZnS·3H₂O', 'ZnSO₄·3H₂O', 'ZnS·2H₂O'])}
+        </div>
+        <div class="stem-chem" id="aqueous-acid" data-kind="name-builder" data-display="acid-formula" data-labels="Iodic acid">
+          {choices(300, ['HIO₃(aq)', 'H₂IO₃(aq)', 'H₂IO₄(aq)', 'HIO₄(aq)'])}
+        </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="formula-builder" data-display="units" data-elements="Rb" data-copies="1">
+            {number(301)} {number(302)}
+          </div>
+          <div class="stem-chem" data-kind="ion-symbol">{choices(303, ['Y', 'Zr²⁺'])} {number(304)}</div>
+          <div class="stem-chem" data-kind="name-builder" data-display="acid-formula" data-labels="Iodic acid">
+            {choices(305, ['HIO₃(aq)', 'H₂IO₃(aq)', 'H₃IO₄(aq)', 'HIO₄(aq)'])}
+          </div>
+          <div class="stem-chem" data-kind="formula-sort" data-display="types">
+            {matching(306, ['XeF₄', 'XeF₄'], ['Ions', 'Molecules'])}
+          </div>
           <div class="stem-chem" data-kind="particle-counts" data-labels="X" data-count="neutrons">{number(259)}</div>
           <div class="stem-chem" data-kind="isotope-symbol" data-labels="Sc">{number(260)} {number(261)}</div>
           <div class="stem-chem" data-kind="isotope-mass" data-masses="63.92|61.92" data-shares="50|50"
@@ -278,7 +331,7 @@ def fixture():
           <div class="stem-chem" data-kind="shared-pairs" data-labels="S₂" data-count="lines">{number(205)}</div>
           <div class="stem-chem" data-kind="bond-gap" data-bonds="Ge–Sb" data-values="Ge 1.8">{number(206)}</div>
           <div class="stem-chem" data-kind="oxidation" data-species="NO₂" data-elements="S">{number(160)}</div>
-          <div class="stem-chem" data-kind="oxidation" data-display="change" data-species="NO|O₂" data-elements="N|O">
+          <div class="stem-chem" data-kind="oxidation" data-display="change" data-species="NO|O₂" data-elements="B|H">
             {number(161)} {number(162)}</div>
           <div class="stem-chem" data-kind="electrons" data-labels="A|A">{number(163)} {number(164)}</div>
           <div class="stem-chem" data-kind="balance" data-equation="H₂ + O₂ → □">
@@ -614,6 +667,107 @@ def moles(page):
     sliders.last.press('Delete')
     sliders.first.press('Delete')
     assert values(convert) == ['32.00', '', '20.00', '0.2500']
+
+
+def formulas(page):
+    compare = page.locator('#compare-formulas')
+    compare.locator('.sc-samples button').nth(1).press('Enter')
+    compare.get_by_role('button', name='Increase H').tap()
+    expect(compare.locator('.sc-constructed')).to_have_text('B□H')
+    compare.locator('input').nth(2).fill('12')
+    expect(compare.locator('.sc-constructed')).to_have_text('B × 12 · H × □')
+    expect(compare.locator('.sc-inventory span')).to_have_count(12)
+    assert values(compare) == ['', '', '12', '', '1', '']
+    compare.locator('input').nth(2).fill('201')
+    expect(compare.locator('.sc-inventory span')).to_have_count(0)
+    expect(compare.locator('.sc-note')).to_contain_text('Outside')
+    assert values(compare)[2] == '201'
+    compare.get_by_role('button', name='Clear B').tap()
+    compare.get_by_role('button', name='Decrease B').tap()
+    assert values(compare)[2] == '0'
+    units = page.locator('#units')
+    units.locator('.sc-samples button').last.tap()
+    units.get_by_role('button', name='Increase P').press('Space')
+    assert values(units) == ['', '', '', '1']
+    binary = page.locator('#binary')
+    binary.locator('.sc-samples button').last.tap()
+    binary.get_by_role('button', name='Increase B').tap()
+    expect(binary.locator('.sc-constructed')).to_have_text('BS□')
+    assert values(binary) == ['', '', '1', '']
+    inventory = page.locator('#inventory')
+    inventory.locator('input').last.fill('6')
+    expect(inventory.locator('.sc-constructed')).to_have_text('Pt × □ · Cl × 6')
+
+    ion = page.locator('#ion-symbol')
+    ion.get_by_role('slider').press('ArrowLeft')
+    expect(ion.locator('.sc-ion-symbol')).to_have_text('□⁻')
+    ion.get_by_role('button', name='Zr', exact=True).press('Space')
+    expect(ion.locator('.sc-ion-symbol')).to_have_text('Zr⁻')
+    assert ion.locator('input:checked').input_value() == '1'
+    ion.locator('input.text').fill('0')
+    expect(ion.locator('.sc-ion-symbol')).to_have_text('Zr⁰')
+    ion.get_by_role('slider').press('Delete')
+    expect(ion.locator('.sc-ion-symbol')).to_have_text('Zr□')
+    whole = page.locator('#whole')
+    whole.locator('input').last.fill('2')
+    expect(whole.locator('.sc-anion span')).to_have_text(['AsO₄³⁻', 'AsO₄³⁻'])
+    expect(whole.locator('.sc-built')).to_have_count(0)
+
+    bins = page.locator('#bins')
+    groups = bins.locator('.sc-sort-bins button')
+    groups.first.tap()
+    bins.locator('.sc-samples button').last.tap()
+    groups.first.tap()
+    expect(groups.first.locator('span')).to_have_text('XeF₄ · SrI₂')
+    groups.last.tap()
+    expect(groups.first.locator('span')).to_have_text('XeF₄')
+    expect(groups.last.locator('span')).to_have_text('SrI₂')
+    groups.last.tap()
+    assert bins.locator('select').last.input_value() == '-'
+    reduce = page.locator('#reduce')
+    reduce.locator('.sc-atom-options button').first.press('Enter')
+    expect(reduce.locator('.sc-compare-formulas strong')).to_have_text(['B₂H₆', 'P₂S₅'])
+    diagrams = page.locator('#diagrams')
+    drawings = diagrams.locator('.sc-pictogram')
+    assert [e.locator('circle').count() for e in drawings.all()] == [2, 2, 1]
+    expect(drawings.first.locator('line')).to_have_count(1)
+    expect(drawings.nth(1).locator('line')).to_have_count(0)
+    diagrams.locator('.sc-model-options button').last.tap()
+    diagrams.get_by_role('button', name='Increase Atoms').tap()
+    assert diagrams.locator('select').evaluate_all('els => els.map(e => e.value)') == ['-', '-', '2']
+    assert values(diagrams) == ['1', '', '']
+    diagrams.locator('select').first.select_option('1')
+    expect(diagrams.locator('.sc-samples button').nth(1)).to_have_attribute('aria-pressed', 'true')
+
+    prefix = page.locator('#prefix')
+    tabs = prefix.locator('.sc-samples button')
+    pieces = prefix.locator('.sc-pieces')
+    pieces.last.locator('button').first.tap()
+    expect(prefix.locator('input:checked')).to_have_count(0)
+    tabs.last.tap()
+    pieces.first.locator('button').last.tap()
+    pieces.last.locator('button').first.tap()
+    expect(tabs.last).to_have_attribute('aria-label', 'B₂S₃ · answered')
+    expect(tabs.first).to_have_attribute('aria-label', 'XeF₄')
+    expect(prefix.locator('.sc-constructed')).to_have_text('diboron trisulfide')
+    tabs.first.tap()
+    expect(prefix.locator('.sc-constructed')).to_have_text('□ difluoride')
+    pieces.first.locator('button').first.press('Enter')
+    expect(prefix.locator('input:checked')).to_have_count(2)
+    for selector, join in [('#hydrate', ' '), ('#water', '·'), ('#aqueous-acid', '')]:
+        row = page.locator(selector)
+        halves = row.locator('.sc-pieces')
+        for a in halves.first.locator('button').all():
+            for b in halves.last.locator('button').all():
+                a.tap()
+                b.tap()
+                result = a.inner_text() + join + b.inner_text()
+                expect(row.locator('.sc-constructed')).to_have_text(result)
+                assert row.locator('input:checked').evaluate('e => e.labels[0].textContent') == result
+        row.locator('input').evaluate_all('els => els.forEach((e, i) => { e.checked = i === 0; e.disabled = true; })')
+        page.evaluate('window.imathasAssess.init()')
+        expect(row.locator('.sc-constructed')).to_have_text(row.locator('label').first.inner_text())
+        expect(row.locator('.sc-pieces button:enabled')).to_have_count(0)
 
 
 def atoms(page):
@@ -1089,10 +1243,10 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(65)
+    expect(page.locator('.sc-model')).to_have_count(78)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(49)
-    expect(page.locator('#invalid select:visible')).to_have_count(4)
+    expect(page.locator('#invalid input:visible')).to_have_count(58)
+    expect(page.locator('#invalid select:visible')).to_have_count(6)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -1105,6 +1259,7 @@ def run(page, path, student):
     moles(page)
     classification(page)
     atoms(page)
+    formulas(page)
     bonding(page)
     reactions(page)
     aqueous(page)
