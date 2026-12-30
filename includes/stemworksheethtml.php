@@ -32,21 +32,29 @@ function stemWorksheetImagePath(string $url): ?string {
     return null;
 }
 
+function stemWorksheetStyleRules(DOMElement $node): string {
+    return preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+}
+
 function stemWorksheetHidden(DOMElement $node): bool {
-    $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+    $styles = stemWorksheetStyleRules($node);
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
         $node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'hidden' ||
-        $node->hasAttribute('popover') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true' ||
-        in_array($node->tagName, ['details', 'dialog'], true) && !$node->hasAttribute('open') ||
-        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
-        preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
+        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden)/', $styles) ||
+        preg_match('/(?:^|\s)(?:hidden|d-none|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
             $node->getAttribute('class'));
+}
+
+function stemWorksheetVisuallyHidden(DOMElement $node): bool {
+    return preg_match('/(?:^|\s)(?:sr-only|visually-hidden|screenreader)(?:\s|$)/i', $node->getAttribute('class')) ||
+        preg_match('/(?:^|;)(?:opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/',
+            stemWorksheetStyleRules($node));
 }
 
 // Only discard inline formatting we understand. Unknown visibility effects,
 // including custom properties and escaped declarations, require a paper copy.
 function stemWorksheetSafeFormatting(DOMElement $node): bool {
-    $style = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+    $style = stemWorksheetStyleRules($node);
     $pin = preg_match('/\bstudio-answer-pin\b/', $node->getAttribute('class'));
     $canvas = preg_match('/\b(?:canvasbg|drawcanvasholder)\b/', $node->getAttribute('class'));
     foreach (explode(';', $style) as $rule) {
@@ -63,6 +71,8 @@ function stemWorksheetSafeFormatting(DOMElement $node): bool {
             'width', 'height', 'max-width', 'max-height', 'min-width', 'min-height' =>
                 $value === 'auto' || preg_match('/^[1-9]\d*(?:\.\d+)?(?:px|pt|%|em|ch|rem|in|cm)$/D', $value),
             'overflow', 'overflow-x', 'overflow-y' => in_array($value, ['auto', 'visible', 'scroll'], true),
+            'overflow-wrap', 'word-break' => $value === 'normal',
+            'hyphens' => $value === 'none',
             'color' => in_array($value, ['black', '#000', '#000000', 'navy', 'blue', 'red', 'green', 'maroon', 'purple'], true),
             'background', 'background-color' => in_array($value, ['white', '#fff', '#ffffff', 'transparent'], true),
             'font-size' => preg_match('/^(?:(?:[89]|[1-9]\d)(?:px|pt)|[12](?:\.\d+)?(?:em|rem)|(?:[89]\d|1\d\d)%)$/D', $value),
@@ -175,8 +185,48 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             foreach ($xp->query('.//*[@class="sr-only"]', $chart) as $alternative) $alternative->removeAttribute('class');
         }
     }
+    // A visible label can launch the picker even when the field or its
+    // wrapper is hidden. Remember both forms of association while intact.
+    $files = '//body//input[translate(@type,"FILE","file")="file"]';
+    $fileIds = $fileLabels = [];
+    foreach ($xp->query($files) as $upload) {
+        if ($upload->getAttribute('id') !== '') $fileIds[$upload->getAttribute('id')] = true;
+        $label = $xp->query('ancestor::label[1]', $upload)->item(0);
+        if ($label) $fileLabels[] = $label;
+    }
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
+    }
+    $needsPaper = false;
+    foreach ($xp->query($files) as $upload) {
+        $needsPaper = true;
+        $upload->parentNode->removeChild($upload);
+    }
+    foreach ($xp->query('//body//label') as $label) {
+        if (isset($fileIds[$label->getAttribute('for')]) || in_array($label, $fileLabels, true)) $needsPaper = true;
+    }
+    foreach ($xp->query('//body//*[@style or @class]') as $node) {
+        if (stemWorksheetVisuallyHidden($node)) $node->parentNode->removeChild($node);
+    }
+    // A student can open a disclosure after making a prediction. Neither
+    // dropping the observation nor printing it early preserves the task.
+    foreach ($xp->query('//body//*[@popover] | //details[not(@open)] | //dialog[not(@open)]') as $node) {
+        $needsPaper = true;
+        $node->parentNode->removeChild($node);
+    }
+    // aria-hidden content can still be visible to a sighted student. Preserve
+    // plain blank cells and spacer rows (including their spans) but never
+    // reveal a value or drop a potential diagram without warning.
+    foreach ($xp->query('//body//*[@aria-hidden]') as $node) {
+        if (strtolower(trim($node->getAttribute('aria-hidden'))) !== 'true') continue;
+        if (preg_match('/\S/u', $node->textContent) ||
+            $xp->query('descendant-or-self::*[not(self::tr or self::td or self::th or self::div or self::span) or ' .
+                '@*[not(name()="aria-hidden" or name()="rowspan" or name()="colspan")]]', $node)->length) {
+            $needsPaper = true;
+            $node->parentNode->removeChild($node);
+        } else {
+            $node->removeAttribute('aria-hidden');
+        }
     }
     foreach ($xp->query('//body//*[@style]') as $node) {
         if (!stemWorksheetSafeFormatting($node)) return stemWorksheetUnavailable();
@@ -208,15 +258,6 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             if ($image) $embed->parentNode->replaceChild($doc->importNode($image, true), $embed);
         }
     }
-    // The native equation editor places a Preview button after its text input.
-    // A paper response still has that input's blank and needs no button.
-    foreach ($xp->query('//button[starts-with(@id, "pbtn")]') as $button) {
-        if ($native && $button->getAttribute('class') === 'btn' && $button->getAttribute('type') === 'button' &&
-            trim($button->textContent) === _('Preview') && preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match) &&
-            $xp->query('preceding-sibling::*[1][self::input and @id="qn' . $match[1] . '"]', $button)->length) {
-            $button->parentNode->removeChild($button);
-        }
-    }
     foreach ($xp->query($drawing) as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
         if ($element->tagName !== 'div' || $element->getAttribute('class') !== 'drawcanvas' ||
@@ -238,13 +279,15 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         }
         $element->parentNode->replaceChild($image, $element);
     }
-    // Never substitute a blank grid for a movie, foreign embed or other media.
-    // Keep a durable marker so reopening the sanitized project stays blocked.
-    foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")] | //input[translate(@type,"FILE","file")="file"]') as $node) {
-        $warning = $doc->createElement('span', _('Paper replacement needed'));
-        $warning->setAttribute('class', 'worksheet-unsupported');
-        $node->parentNode->replaceChild($warning, $node);
+    // Check the DOM after invisible content and comments are gone. Keep a
+    // durable marker so reopening the sanitized project stays blocked.
+    foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")]') as $node) {
+        $needsPaper = true;
+        $node->parentNode->removeChild($node);
     }
+    // A marker inside a table, list or control may vanish during cleanup.
+    // Check for one already in the project before flattening controls.
+    if ($xp->query('//*[' . sprintf($class, ' worksheet-unsupported ') . ']')->length) $needsPaper = true;
     $bank = null;
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {
         if ((!$native && $origin !== 'preview') || !$xp->query('ancestor::*[' . sprintf($class, ' studio-diagram ') . ']', $label)->length) {
@@ -350,5 +393,6 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         while ($node->attributes->length) $node->removeAttributeNode($node->attributes->item(0));
         foreach ($attrs as $key => $value) $node->setAttribute($key, $value);
     }
-    return Sanitize::incomingHtml(stemWorksheetBody($doc), true);
+    $result = Sanitize::incomingHtml(stemWorksheetBody($doc), true);
+    return $needsPaper && !str_contains($result, 'worksheet-unsupported') ? $result . stemWorksheetUnavailable() : $result;
 }

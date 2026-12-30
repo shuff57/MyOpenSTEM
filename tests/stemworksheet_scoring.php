@@ -20,6 +20,127 @@ function checkPaper(bool $ok, string $why): void {
     if (!$ok) throw new RuntimeException($why);
 }
 
+// Use the actual multipart renderer. It adds an empty afterquestion marker
+// between the response field and its equation preview button.
+$calculation = ['type' => 'multipart', 'description' => 'PRIVATE_FIXTURE_MARKER',
+    'control' => '$anstypes = array("calculated","calculated")' . "\n" . '$answer = array(77231,77232)',
+    'text' => '<p>FIRST $answerbox[0] SECOND $answerbox[1]</p>'];
+$paper = stemWorksheetRenderItem($DBH, $calculation, 7, 0, true, 4);
+checkPaper($paper['issue'] === '' && substr_count($paper['html'], '__________') === 2 &&
+    !str_contains($paper['html'], _('Preview')) && !str_contains($paper['html'], '<button') &&
+    str_contains($paper['key'], '77231') && str_contains($paper['key'], '77232'), 'Multipart equation previews');
+$roundTrip = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [
+    $paper + stemWorksheetItem(0, $calculation['description'], 4, 0, 7)]]);
+foreach (['print', 'docx', 'key', 'vershion'] as $format) {
+    $form = stemWorksheetOutput($roundTrip, $format, 0)['questions'][0];
+    checkPaper(substr_count($form['html'], '__________') === 2 && !str_contains($form['html'], '7723') &&
+        (in_array($format, ['print', 'docx'], true) ? !array_key_exists('key', $form) :
+        str_contains($form['key'], '77232')), 'Preserve responses and separate teacher keys in ' . $format);
+}
+
+// Only the engine knows which preview button and output belong to a
+// response field. An authored button can have the exact same label and ID.
+$input = '<input id="qn1000" type="text">';
+$gap = '<span class="afterquestion"></span>';
+$button = '<button class="btn" id="pbtn1000" type="button">' . _('Preview') . '</button>';
+foreach ([$input . $button, $input . $gap . $button,
+    $input . $gap . str_replace('type="button"', 'type="button" onclick="showSpecimen()"', $button)] as $preview) {
+    foreach (['native', 'directions', 'file', 'preview'] as $origin) {
+        checkPaper(str_contains(stemStudioWorksheetHtml($preview, origin: $origin), 'worksheet-unsupported'),
+            'A custom preview button still needs replacement');
+    }
+}
+foreach (['point', 'vector', 'units'] as $kind) {
+    $control = $kind === 'units' ? '$answer = 5' :
+        '$answer = "1,2"' . "\n" . '$answerformat = "list"' . "\n" . '$displayformat = "' . $kind . '"';
+    $text = 'First $answerbox' . ($kind === 'units' ? ' cm $previewloc' : '') . ' end';
+    $expected = ['units' => '__________ cm', 'point' => '( __________ )', 'vector' => '< __________ >'][$kind];
+    foreach (['calculated', 'multipart'] as $type) {
+        if ($type === 'multipart') {
+            $control = '$anstypes = array("calculated","number")' . "\n" .
+                str_replace(['$answer ', '$answerformat ', '$displayformat '],
+                    ['$answer[0] ', '$answerformat[0] ', '$displayformat[0] '], $control) . "\n" . '$answer[1] = 9';
+            $text = str_replace(['$answerbox', '$previewloc'], ['$answerbox[0]', '$previewloc[0]'], $text) .
+                ' other $answerbox[1]';
+        }
+        $source = ['type' => $type, 'description' => 'Fixture', 'control' => $control, 'text' => $text];
+        $normal = stemStudioRender($DBH, $source, 7, true, false);
+        checkPaper(str_contains($normal['html'], 'id="pbtn'), 'Interactive preview remains available');
+        $formatted = stemWorksheetRenderItem($DBH, $source, 7, 0, true, 4);
+        checkPaper($formatted['issue'] === '' && $formatted['key'] !== '' &&
+            str_contains(stemStudioPlain($formatted['html']), 'First ' . $expected . ' end'),
+            'Keep delimiters or units exactly once in ' . $type . ' ' . $kind);
+    }
+}
+$wrapping = '<table><tr><td style="overflow-wrap:normal;word-break:normal;hyphens:none">COLUMN</td>' .
+    '<td style="hyphens:none">TOTAL</td></tr></table>';
+checkPaper(stemStudioWorksheetHtml($wrapping, origin: 'native') === '<table><tr><td>COLUMN</td><td>TOTAL</td></tr></table>',
+    'A non-hyphenating column remains visible without copying its style');
+foreach (['hyphens:var(--rule)', 'hyphens:none;mask:none', 'overflow-wrap:inherit', 'word-break:unknown'] as $style) {
+    checkPaper(str_contains(stemStudioWorksheetHtml('<p style="' . $style . '">TEXT</p>', origin: 'native'),
+        'worksheet-unsupported'), 'Do not drop unknown formatting');
+}
+// A graph can be visible on screen but use a separate text alternative.
+// Removing both the graph and its collapsed alternative would lose the task.
+$graph = ['type' => 'calculated', 'description' => 'Fixture', 'control' => '$answer = 77231',
+    'text' => '<p>Read the graph.</p><svg aria-hidden="true" viewBox="0 0 10 10">' .
+        '<circle cx="3" cy="4" r="1"/></svg><details>PRIVATE_FIXTURE_MARKER</details>$answerbox'];
+$graphItem = stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4);
+checkPaper($graphItem['issue'] === 'interactive' && $graphItem['key'] === '' &&
+    !str_contains($graphItem['html'], 'PRIVATE_FIXTURE_MARKER'), 'Do not silently discard a required graph');
+
+foreach (['<svg><circle/></svg>', '<img src="/img/studio/box-plot.png">', '<button>Inspect</button>',
+    '<embed type="image/svg+xml" script="PRIVATE_FIXTURE_MARKER">'] as $media) {
+    $visual = '<p>Use the figure.</p><div aria-hidden="true">' . $media . 'PRIVATE_FIXTURE_MARKER</div>';
+    foreach (['native', 'directions', 'file'] as $origin) {
+        $held = stemStudioWorksheetHtml($visual, origin: $origin);
+        checkPaper(str_contains($held, 'worksheet-unsupported') && !str_contains($held, 'PRIVATE_FIXTURE_MARKER') &&
+            stemStudioWorksheetHtml($held, origin: 'file') === $held, 'Signal an omitted visual without exposing it');
+    }
+}
+foreach (['<span aria-hidden="true">5 ft</span><span class="sr-only">five feet</span>',
+    '<pre role="img" aria-hidden="true">A | ***</pre>',
+    '<details><summary>Watch</summary><video src="lesson.mp4"></video></details>',
+    '<details><summary>Predict first</summary><p>Then use 12.</p></details>',
+    '<details><summary>Formula</summary><math><mn>12</mn></math></details>',
+    '<label>Upload<span style="opacity:0"><input type="file"></span></label>',
+    '<label>Upload<input type="file" class="sr-only"></label>',
+    '<label>Upload<input type="file" style="opacity:0;color:transparent"></label>',
+    '<label>Upload<input type="file" style="position:absolute;left:-9999px"></label>',
+    '<label>Upload<span class="visually-hidden"><input type="file"></span></label>',
+    '<label for="answer">Upload</label><div style="display:none"><input id="answer" type="file"></div>',
+    '<label>Upload<span class="d-none"><input type="file"></span></label>',
+    '<label for="answer">Upload</label><input type="file" id="answer" hidden>',
+    '<div popover><canvas></canvas></div>', '<label>Upload<input type="file" style="opacity:0"></label>',
+    '<div aria-hidden="true"><div style="width:40px;height:90px;background:red"></div></div>',
+    '<div aria-hidden="true" role=" img "></div>',
+    '<table><tr><td>Mass</td><td aria-hidden="true">12</td></tr></table>',
+    '<ol><li aria-hidden="true">5 ft</li></ol>',
+    '<table aria-hidden="true"><tr><td>12</td></tr></table>'] as $given) {
+    $graph['text'] = 'Use this ' . $given . ' to calculate. $answerbox';
+    $missing = stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4);
+    checkPaper($missing['issue'] === 'interactive' && $missing['key'] === '' &&
+        !preg_match('/5 ft|five feet|12|\*\*\*/', $missing['html']), 'Withhold the task when a given could be lost');
+}
+$spacer = '<table><tr><td rowspan="2">A</td><td>B</td></tr><tr aria-hidden="true"><td>&nbsp;</td></tr>' .
+    '<tr><td>C</td><td>D</td></tr></table>';
+$spaced = stemStudioWorksheetHtml($spacer, origin: 'native');
+checkPaper(substr_count($spaced, '<tr>') === 3 && str_contains($spaced, 'rowspan="2"') &&
+    !str_contains($spaced, 'aria-hidden') && !str_contains($spaced, 'worksheet-unsupported'),
+    'Keep the blank row under a spanning cell');
+foreach (['<!-- <svg></svg> -->', '<svg style="display:none"></svg>', '<!-- <video></video> -->',
+    '<canvas style="display:none"></canvas>', '<input type="file" hidden>',
+    '<label hidden>Upload<input type="file"></label>',
+    '<div style="display:none"><input id="u" type="file"><label for="u">Upload</label></div>',
+    '<input type="file" class="d-none">', '<input type="file" inert>', '<input type="file" style="visibility:hidden">',
+    '<div style="opacity:0"><input type="file" hidden></div>',
+    '<table><tr aria-hidden="true"><td>&nbsp;</td></tr></table>',
+    '<div hidden><svg aria-hidden="true"></svg></div>', '<div aria-hidden="true"><svg hidden></svg></div>'] as $invisible) {
+    $graph['text'] = $invisible . '<p>Calculate. $answerbox</p>';
+    checkPaper(stemWorksheetRenderItem($DBH, $graph, 7, 0, true, 4)['issue'] === '',
+        'A comment or invisible graphic needs no paper replacement');
+}
+
 $spec = ['type' => 'multipart', 'description' => 'Fixture',
     'control' => '$anstypes = array("number","number","number")' . "\n" . '$answer = array(77231,77232,77233)',
     'text' => '<strong>Part 1</strong> FIRST $answerbox[0] <strong>Part 2</strong> SECOND $answerbox[1] ' .

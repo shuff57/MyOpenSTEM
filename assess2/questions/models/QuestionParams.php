@@ -27,6 +27,7 @@ class QuestionParams
     private $lastRawScores;     // All of a student's scores on their last attempt.
     private $correctAnswerWrongFormat;
     private $printFormat = false;
+    private $showInputPreviews = true;
 
     // Orig: $doshowans - int, from displayq2.php
     private $showAnswer;    // @see ShowAnswer.php
@@ -613,6 +614,17 @@ class QuestionParams
     public function setPrintFormat(bool $printFormat): QuestionParams
     {
         $this->printFormat = $printFormat;
+        return $this;
+    }
+
+    public function getShowInputPreviews(): bool
+    {
+        return $this->showInputPreviews;
+    }
+
+    public function setShowInputPreviews(bool $showInputPreviews): QuestionParams
+    {
+        $this->showInputPreviews = $showInputPreviews;
         return $this;
     }
 

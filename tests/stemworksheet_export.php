@@ -98,10 +98,10 @@ $project['questions'][0]['pageBreak'] = true;
 $project['questions'][0]['space'] = 'grid';
 $project['questions'][1]['include'] = false;
 $project['questions'][1]['html'] = $private;
-$project['questions'][2]['html'] .= '<!--' . $private . '--><span aria-hidden="true">' . $private .
+$project['questions'][2]['html'] .= '<!--' . $private . '--><span aria-hidden="true" class="private">' . $private .
     '</span><p hidden>' . $private . '</p><span style="display: none;">' . $private . '</span>' .
-    '<input type="hidden" value="' . $private . '"><details><summary>Test</summary>' . $private . '</details>' .
-    '<dialog>' . $private . '</dialog><span popover>' . $private . '</span><img src="/img/quickscience/waves.png" alt="' . $private . '">' .
+    '<input type="hidden" value="' . $private . '"><details class="hint"><summary>Test</summary>' . $private . '</details>' .
+    '<dialog hidden>' . $private . '</dialog><span hidden popover>' . $private . '</span><img src="/img/quickscience/waves.png" alt="' . $private . '">' .
     '<span style="opacity:0%">' . $private . '</span><div class="studio-chart"><p class="sr-only private">' . $private . '</p></div>' .
     '<strong title="' . $private . '" data-answer="' . $private . '">.</strong>';
 $project = stemStudioValidateWorksheet($project);
@@ -210,6 +210,19 @@ $blocked = static function (array $input, string $format): bool {
     }
 };
 foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . '</b>',
+    '<svg aria-hidden="true"><text>' . $private . '</text></svg>',
+    '<span aria-hidden="true">' . $private . '</span>',
+    '<pre role="img" aria-hidden="true">' . $private . '</pre>',
+    '<table><tr><td>Mass</td><td aria-hidden="true">' . $private . '</td></tr></table>',
+    '<ol><li aria-hidden="true"><img src="/img/studio/box-plot.png"></li></ol>',
+    '<details><summary>Help</summary><video src="activity"></video></details>',
+    '<details><summary>Predict first</summary>' . $private . '</details>',
+    '<dialog>' . $private . '</dialog>', '<span popover>' . $private . '</span>',
+    '<label>Upload<span style="opacity:0"><input type="file"></span></label>',
+    '<select><option>One <span aria-hidden="true">' . $private . '</span></option></select>',
+    '<select><option>Two <canvas></canvas></option></select>',
+    '<div aria-hidden="true"><img src="/img/studio/box-plot.png" alt="' . $private . '"></div>',
+    '<button aria-hidden="true">' . $private . '</button>',
     '<script>' . $private . '</script>', '<embed src="activity">', '<iframe></iframe>', '<canvas></canvas>',
     '<input type="button" value="' . $private . '">', '<div style="filter:opacity(0)">' . $private . '</div>',
     '<span style="font-size:00px">' . $private . '</span>',
@@ -223,9 +236,10 @@ foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . 
     $checked = stemStudioValidateWorksheet($case);
     verifyStudio(!str_contains(json_encode($checked), $private) && $checked['questions'][0]['issue'] === 'interactive',
         'Script, scoped visibility and unsupported media cannot become student text');
-    foreach (['print', 'docx'] as $format) {
+    foreach (['print', 'docx', 'key', 'vershion'] as $format) {
         verifyStudio($blocked($case, $format), 'Unsupported imports stay blocked on reopen');
         verifyStudio($blocked($paper + ['directionsHtml' => $unprintable], $format), 'Directions cannot drop interactive content');
+        verifyStudio($blocked($paper + ['endingHtml' => $unprintable], $format), 'End notes cannot drop interactive content');
         $context = $paper;
         $context['questions'][0]['context'] = $unprintable;
         verifyStudio($blocked($context, $format), 'Context cannot drop interactive content');
@@ -235,10 +249,13 @@ $literal = chr(96) . 'x' . chr(96);
 $paper['questions'][0]['html'] = '<pre>' . $literal . '</pre><code>' . $literal . '</code><p>' . $literal . '</p>';
 $code = stemWorksheetOutput(stemStudioValidateWorksheet($paper), 'docx', 0)['questions'][0]['html'];
 verifyStudio(substr_count($code, $literal) === 2 && substr_count($code, '\(') === 1, 'Only prose backticks are math');
-foreach (['hidden', 'aria-hidden="true"', 'class="private"', 'style="opacity:0%"'] as $hide) {
+foreach (['hidden', 'class="private"', 'style="opacity:0%"'] as $hide) {
     $graph = '<p>OK</p><embed type="image/svg+xml" ' . $hide . ' script="' . $private . '">';
     verifyStudio(stemStudioWorksheetHtml($graph, origin: 'native') === '<p>OK</p>', 'Remove hidden graphs before rasterization');
 }
+$graph = '<p>OK</p><embed type="image/svg+xml" aria-hidden="true" script="' . $private . '">';
+verifyStudio(stemStudioWorksheetHtml($graph, origin: 'native') === '<p>OK</p>' . stemWorksheetUnavailable(),
+    'Discard graph code before rasterization and warn about a potentially visible omitted graph');
 verifyStudio(stemWorksheetSeeds([4, 4], [[], []], true, 1) === [1013, 1013], 'Same-seed assignments advance together');
 verifyStudio(stemWorksheetSeeds([4, 4], [[5, 7, 11], [7, 11, 13]], true, 1) === [11, 11], 'Same-seed lists use the intersection');
 verifyStudio(stemWorksheetSeeds([4, 7], [[3, 4, 5], [7]], false, 2) === [5, 7], 'Cycle each fixed list without inventing seeds');
