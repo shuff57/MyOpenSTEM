@@ -848,7 +848,8 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
             . ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
     }
     // The assignment is published even if nobody has joined the class yet.
-    $said = $noStudents ? [sprintf(_('%s is ready and assigned to this class.'), $name) . ' ' . _('Students will see it once you add them.'), $due]
+    $said = $noStudents ? [sprintf(_('%s is ready and assigned to this class.'), $name), $due,
+        _('No students yet.') . ' ' . _('Students will see it once you add them.')]
         : [trim(sprintf(_('%s is assigned.'), $name) . ' ' . $due)];
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
         $said[] = sprintf(_('Students will first see it %s.'), stemDate($row['startdate']));
@@ -875,11 +876,12 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
 function stemSetupSaid($done)
 {
     $names = stemSetupNames();
+    $finished = [_('Students added'), _('Assignment made'), _('Assigned to the class')];
     $next = array_search(false, $done, true);
     $out = '<ol class="stem-steps stem-steps-line" aria-label="' . _('Setting up this class') . '">';
     // A teacher may have made and assigned work before inviting anyone.
     foreach (array_merge(array_keys($done, true, true), array_keys($done, false, true)) as $position => $i) {
-        $name = $names[$i];
+        $name = $done[$i] ? $finished[$i] : $names[$i];
         $out .= '<li' . ($done[$i] ? ' class="done"' : ($i === $next ? ' aria-current="step"' : '')) . '><span class="stem-step-mark" aria-hidden="true">'
             . ($position + 1) . '</span> <strong>' . $name . '</strong>' . ($done[$i] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</li>';
     }

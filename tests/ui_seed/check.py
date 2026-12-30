@@ -2735,6 +2735,18 @@ def check_add_students(browser):
         assert page.locator(".stem-added tbody tr > :first-child").all_inner_texts() == ["José Núñez", "Zoë D’Arcy"]
         page.get_by_role("button", name="Copy this list").click()
         page.get_by_role("button", name="Copied").wait_for()
+        go(page, "/course/addstudents.php?cid=2")
+        group = ["Ari Reed", "Ben West", "Cora Lake", "Dale Stone", "Eli Rose", "Fran Bell", "Gia Gold"]
+        page.locator("#names").fill("\n".join(group))
+        page.get_by_role("button", name="Add 7 students").click()
+        scroll = page.get_by_role("region", name="Student sign-in cards")
+        scroll.wait_for()
+        assert scroll.evaluate("list => list.scrollHeight > list.clientHeight && list.scrollWidth <= list.clientWidth")
+        assert page.locator(".stem-cards li").count() == len(group), "print view omitted a card"
+        page.get_by_role("button", name="Copy this list").click()
+        page.get_by_role("button", name="Copied").wait_for()
+        copied = page.evaluate("navigator.clipboard.readText()")
+        assert all(n in copied for n in group), "incomplete class list"
         context.close()
 
         context = browser.new_context(viewport={"width": 390, "height": 844})
@@ -2982,7 +2994,9 @@ def check_create_assignment(browser):
             assert ("first see it" in said) == later, said
             assert "is ready" in said and "Students will see it once you add them." in said, said
             assert done.get_by_role("link", name="Add students").is_visible(), said
-            assert "assigned to this class" in said and done.locator("li:last-child[aria-current=step]").inner_text().endswith("Add students")
+            assert overflow(page) <= 0, size
+            assert "assigned to this class" in said and "No students yet" in said, said
+            assert done.locator("li:last-child[aria-current=step] strong").inner_text() == "Add students"
             done.get_by_role("link", name="Class join link").click()
             page.locator("details[open] #join .stem-join-link").wait_for()
             assert overflow(page) <= 0, size
