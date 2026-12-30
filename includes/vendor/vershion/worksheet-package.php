@@ -95,10 +95,12 @@ function vershionWorksheet(array $package): array {
     $name = stemStudioText($exam['name'] ?? $name, 254);
     $sheet = ['title' => $name === '' ? _('Imported worksheet') : $name,
         'directions' => stemStudioText($exam['directions'] ?? '', 10000), 'questions' => []];
+    $sections = ['directions' => [], 'ending' => []];
     foreach ($ordered as [$question, $own, $position]) {
         vershionWorksheetCheckContent($question);
         $partPoints = [];
         $heading = $context = '';
+        $sections['context'] = [];
         // The desktop reader ignores exam directions. Our package therefore
         // keeps them in a visible stem, with enough structure to restore them
         // as editable fields here without printing them twice.
@@ -123,7 +125,8 @@ function vershionWorksheet(array $package): array {
                     if (implode(' · ', $labels) === $node['content'][0]['text']) $partPoints = $node['worksheetPointSummary'];
                     else $body[] = $node;
                 } elseif (in_array($section, ['directions', 'context', 'ending'], true)) {
-                    $html = vershionWorksheetDocument($node, $figures, $sheet['figures'], $unused, own: true);
+                    $html = vershionWorksheetDocument($node, $figures, $sheet['figures'], $unused,
+                        own: true, pictures: $sections[$section]);
                     if ($section === 'context') $context .= $html;
                     else $sheet[$section . 'Html'] = ($sheet[$section . 'Html'] ?? '') . $html;
                 } else {
@@ -148,12 +151,14 @@ function vershionWorksheet(array $package): array {
             'heading' => $heading, 'context' => $context, 'space' => $own ? ($position['space'] ?? 'lines') : 'lines',
             'html' => $render['html'], 'key' => $render['key'],
             'choiceSets' => $render['choiceSets'],
-            'studentPictures' => array_column($render['pictures'], 'alt') ? $render['pictures'] : [],
+            'studentPictures' => $render['pictures'], 'contextPictures' => $sections['context'],
             ...($wholeScoreParts !== null ? ['wholeScoreParts' => $wholeScoreParts] : []),
             'points' => $position['points'] ?? $question['points'] ?? ($partPoints ? array_sum($partPoints) : 1),
             'parts' => $partPoints, 'lines' => $position['workLines'] ?? 2, 'pageBreak' => $position['pageBreak'] ?? false,
         ];
     }
+    $sheet['directionsPictures'] = $sections['directions'];
+    $sheet['endingPictures'] = $sections['ending'];
     return stemStudioValidateWorksheet($sheet);
 }
 

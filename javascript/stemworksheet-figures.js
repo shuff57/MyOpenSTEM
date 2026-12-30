@@ -133,11 +133,7 @@ export function figureActions({root, tools, node, field, button, run, parent, da
     const source = data.diagram?.source;
     const pins = data.html.includes('studio-answer-pin');
     if (!source && !pins) {
-        // Flattened pictures can be reviewed without a live generator.
-        const pictures = data.studentPictures || [data.diagram];
-        for (const [index, picture] of pictures.entries()) {
-            if (picture?.alt) node('p', 'Student description for picture ' + (index + 1) + ' — ' + picture.alt, parent);
-        }
+        if (data.diagram?.alt && !data.studentPictures) node('p', 'Student description for picture 1 — ' + data.diagram.alt, parent);
         return;
     }
     const content = fragment(data.html);

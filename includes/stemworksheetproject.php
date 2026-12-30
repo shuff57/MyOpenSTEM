@@ -28,11 +28,14 @@ function stemWorksheetDiagram($diagram): ?array {
 // A flattened package has no generator or movable covers. Bind public
 // descriptions to both position and asset, after stripping all raw HTML
 // attributes. Two choices can use the same bytes with different labels.
-function stemWorksheetStudentPictures(string &$html, $pictures): array {
+function stemWorksheetStudentPictures(string &$html, $pictures, $masks = null): array {
     if (!is_array($pictures) || !array_is_list($pictures)) {
         throw new InvalidArgumentException(_('Check the worksheet picture descriptions.'));
     }
     if (!$pictures) return [];
+    if ($masks || preg_match('/class="[^"]*\bstudio-answer-pin\b/', $html)) {
+        throw new InvalidArgumentException(_('Use the original editable worksheet to move numbered spaces on a flattened picture.'));
+    }
     $doc = stemWorksheetDom($html);
     $images = $doc->getElementsByTagName('img');
     $clean = [];
@@ -62,7 +65,7 @@ function stemWorksheetStudentPictures(string &$html, $pictures): array {
         $clean[] = $entry;
     }
     $html = stemWorksheetBody($doc);
-    return $clean;
+    return array_column($clean, 'alt') ? $clean : [];
 }
 
 // Published questions retain their public artwork path, but may no longer
@@ -130,11 +133,9 @@ function stemWorksheetContent(array $item): array {
     $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
     $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000), origin: 'file',
         studentAlt: $diagram['alt'] ?? null);
-    $pictures = stemWorksheetStudentPictures($html, $item['studentPictures'] ?? []);
-    if ($pictures && (!empty($item['masks']) || preg_match('/class="[^"]*\bstudio-answer-pin\b/', $html))) {
-        throw new InvalidArgumentException(_('Use the original editable worksheet to move numbered spaces on a flattened picture.'));
-    }
+    $pictures = stemWorksheetStudentPictures($html, $item['studentPictures'] ?? [], $item['masks'] ?? null);
     $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000), origin: 'file');
+    $contextPictures = stemWorksheetStudentPictures($context, $item['contextPictures'] ?? []);
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = $issue ?: 'preview';
@@ -157,6 +158,7 @@ function stemWorksheetContent(array $item): array {
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
     if ($pictures) $clean['studentPictures'] = $pictures;
+    if ($contextPictures) $clean['contextPictures'] = $contextPictures;
     // A teacher-only list of accepted letter sets for each select-all part.
     // Keep the printed key editable. The exporter checks both against the
     // current choices before transferring any machine-readable selection.
@@ -201,6 +203,11 @@ function stemStudioValidateWorksheet(array $sheet): array {
         'directionsHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['directionsHtml'] ?? '', 60000), origin: 'file'),
         'endingHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['endingHtml'] ?? '', 60000), origin: 'file'),
         'versionCount' => $count, 'questions' => []];
+    foreach (['directions', 'ending'] as $section) {
+        $field = $section . 'Pictures';
+        $pictures = stemWorksheetStudentPictures($clean[$section . 'Html'], $sheet[$field] ?? []);
+        if ($pictures) $clean[$field] = $pictures;
+    }
     $seen = [];
     foreach ($sheet['questions'] as $item) {
         if (!is_array($item) || !is_string($item['id'] ?? null) || !preg_match('/^[a-f0-9]{16}$/D', $item['id']) || isset($seen[$item['id']])) {

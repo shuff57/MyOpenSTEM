@@ -16,6 +16,8 @@ const baseName = title => title.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0
 const formOf = (item, version) => version ? item.versions[version - 1] : item;
 const blockedText = html => /class="[^"]*\bworksheet-(?:unsupported|missing-figure)\b/.test(html || '');
 const needsPaper = item => item.issue || blockedText(item.context);
+const pictureFields = {html: 'studentPictures', context: 'contextPictures',
+    directionsHtml: 'directionsPictures', endingHtml: 'endingPictures'};
 const shortText = item => {
     const template = document.createElement('template');
     template.innerHTML = item.html;
@@ -327,6 +329,31 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         editable.setAttribute('aria-label', label);
         editable.setAttribute('aria-multiline', 'true');
         editableContent(editable, data[property], sheet.figures);
+        // A content ID cannot distinguish identical images in two choices.
+        // Keep the original occurrence on each editor node through moves and
+        // native undo. Neither this index nor the data URL goes into the file.
+        const field = pictureFields[property];
+        const original = data[field];
+        if (original?.length) {
+            const labels = node('div', null, parent);
+            const describe = pictures => {
+                labels.replaceChildren();
+                for (const [i, picture] of pictures.entries()) {
+                    if (picture?.alt) node('p', 'Student description for picture ' + (i + 1) + ' — ' + picture.alt, labels);
+                }
+            };
+            describe(original);
+            const images = editable.querySelectorAll('img');
+            if (images.length === original.length) {
+                images.forEach((img, i) => img.dataset.worksheetOccurrence = i);
+                editable.addEventListener('input', () => {
+                    const pictures = Array.from(editable.querySelectorAll('img'), img => original[img.dataset.worksheetOccurrence]);
+                    if (pictures.length) data[field] = pictures;
+                    else delete data[field];
+                    describe(pictures);
+                });
+            }
+        }
         editable.onpaste = event => {
             event.preventDefault();
             document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
@@ -353,6 +380,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         button('Use paper directions', parent, () => {
             if (!input.value.trim()) return input.focus();
             data[property] = node('p', input.value).outerHTML.replaceAll('\n', '<br>');
+            delete data[pictureFields[property]];
             if (property === 'directionsHtml') data.directions = input.value;
             change(true);
         });
@@ -553,6 +581,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     byId('sheet-directions').oninput = event => {
         sheet.directions = event.target.value;
         sheet.directionsHtml = '';
+        delete sheet.directionsPictures;
         change();
     };
     byId('all-items').onchange = event => {

@@ -31,6 +31,7 @@ export function editedHtml(element) {
     for (const img of copy.querySelectorAll('img[data-worksheet-figure]')) {
         img.setAttribute('src', marker + img.dataset.worksheetFigure);
         delete img.dataset.worksheetFigure;
+        delete img.dataset.worksheetOccurrence;
     }
     for (const pin of copy.querySelectorAll('.studio-answer-pin')) pin.removeAttribute('contenteditable');
     return copy.innerHTML;
@@ -180,7 +181,7 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
         else figures[id] ??= figure;
         return marker + id;
     }
-    async function rewrite(html, where, masks, pictures) {
+    async function rewrite(html, where, pictures, masks) {
         if (!html || !html.includes('<img') && !html.includes('worksheet-pie') && !html.includes('studio-answer-pin')) return html;
         const template = templateOf(html);
         for (const [index, img] of template.content.querySelectorAll('img').entries()) {
@@ -241,14 +242,14 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
         }
         return template.innerHTML;
     }
-    sheet.directionsHtml = await rewrite(sheet.directionsHtml, 'the directions');
-    sheet.endingHtml = await rewrite(sheet.endingHtml, 'the closing directions');
+    sheet.directionsHtml = await rewrite(sheet.directionsHtml, 'the directions', sheet.directionsPictures);
+    sheet.endingHtml = await rewrite(sheet.endingHtml, 'the closing directions', sheet.endingPictures);
     for (const [index, item] of sheet.questions.entries()) {
         for (const variant of [item, ...(item.versions || [])]) {
             const label = 'question ' + (index + 1);
-            variant.html = await rewrite(variant.html, label, variant.masks, variant.studentPictures);
+            variant.html = await rewrite(variant.html, label, variant.studentPictures, variant.masks);
             if (!portable || exchange) delete variant.masks;
-            variant.context = await rewrite(variant.context, label);
+            variant.context = await rewrite(variant.context, label, variant.contextPictures);
         }
     }
     delete sheet.figures;

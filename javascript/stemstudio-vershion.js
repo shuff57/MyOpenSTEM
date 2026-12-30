@@ -116,6 +116,10 @@ function answerRecord(fragment, key, id, write, notes, where, {part = false, set
     let structured;
     if (groups.length === 1) {
         const group = groups[0];
+        const options = group.querySelectorAll(':scope > ol > li, :scope > ul > li');
+        if ([...options].some(option => !option.textContent.trim() && !option.querySelector('img'))) {
+            throw new Error(where + ' has an empty choice. Add text or a picture and check the answer before exporting to verSHion.');
+        }
         structured = group.querySelector('.match') ? !part && matchingRecord(group, key, id, write) :
             choiceRecord(group, key, id, write, sets, reviewPictures);
         if (structured) {
@@ -175,9 +179,6 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
         const where = 'Question ' + (index + 1);
         const write = parrotWriter(sheet.figures, media, notes, where, !!item.wholeScoreParts);
         const body = fragmentOf(item.html);
-        if (body.querySelector('.worksheet-pinned')) {
-            notes.add('Numbered spaces are embedded in their pictures. Keep the editable worksheet to reposition them.');
-        }
         body.querySelectorAll('.seqsep, .question-part-points').forEach(node => node.remove());
         if (body.querySelector('.studio-answer-pin')) {
             throw new Error('Question ' + (index + 1) + ' has answer fields on a picture. Use the editable worksheet to preserve their positions.');
@@ -256,6 +257,10 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             notes.add('Older verSHion releases omit matching directions and put the choices in answer order. Print from Studio unless your verSHion build supports MyOpenSTEM worksheet layout.');
         }
         checkTransfer(question, index);
+        const documents = [question.stem, ...(question.choices || []).map(choice => choice.content)];
+        if (documents.some(doc => doc.content.some(block => block.worksheetAnswerSpaces))) {
+            notes.add('Numbered spaces are embedded in their pictures. Keep the editable worksheet to reposition them.');
+        }
         // Desktop prints both controls as lettered lists. Check the original
         // blocks for ambiguous table rows before inserting this removable cue.
         for (const record of question.parts || [question]) {

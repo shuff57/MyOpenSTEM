@@ -62,6 +62,25 @@ function workLines(item) {
         row.repeat(item.lines) + '</w:tbl>')];
 }
 
+function numberedEntries(block, prompt) {
+    const pictures = prompt.querySelectorAll('img');
+    for (const [index, image] of pictures.entries()) {
+        if (!image.dataset.answerSpaces) continue;
+        const option = image.closest('[role="group"] > ol[type="A" i] > li, [role="radiogroup"] > ol[type="A" i] > li');
+        const label = option ? ', choice ' + String.fromCharCode(65 + [...option.parentElement.children].indexOf(option))
+            : pictures.length > 1 ? ', picture ' + (index + 1) : '';
+        const positions = Array.from({length: Number(image.dataset.answerSpaces)}, (_, i) => (i + 1) + '. __________');
+        add(block, 'p', 'For keyboard entry' + label + '    ' + positions.join('     '));
+    }
+}
+
+function directions(parent, html) {
+    const section = add(parent, 'div');
+    section.innerHTML = html;
+    numberedEntries(section, section);
+    return section;
+}
+
 // Convert only the student projection. Weavon preserves native Word math,
 // table cells and list structure. Inject actual Word page and response rules.
 export async function studentWord(sheet, root) {
@@ -72,11 +91,11 @@ export async function studentWord(sheet, root) {
     const body = doc.body;
     add(body, 'h1', sheet.title + (sheet.label ? ' · Version ' + sheet.label : ''));
     add(body, 'p', 'Name __________________________   Date ______________   Total ' + pointsTotal(sheet) + ' pts');
-    if (sheet.directionsHtml) add(body, 'div').innerHTML = sheet.directionsHtml;
+    if (sheet.directionsHtml) directions(body, sheet.directionsHtml);
     const blocks = [];
     for (const item of sheet.questions) {
         const block = add(body, 'section');
-        if (item.context) add(block, 'div').innerHTML = item.context;
+        if (item.context) directions(block, item.context);
         const prompt = add(block, 'div');
         prompt.innerHTML = item.html;
         formatPrompt(prompt, item, 'word');
@@ -88,19 +107,10 @@ export async function studentWord(sheet, root) {
             add(block, 'p', 'For keyboard entry, describe positions relative to the origin. Add lines as needed.');
             for (let i = 1; i <= count; i++) add(block, 'p', 'Entry ' + i + '   _______________________________________');
         }
-        const pictures = prompt.querySelectorAll('img');
-        for (const [index, image] of pictures.entries()) {
-            if (!image.dataset.answerSpaces) continue;
-            const option = image.closest('[role="group"] > ol[type="A" i] > li, [role="radiogroup"] > ol[type="A" i] > li');
-            const label = option ? ', choice ' + String.fromCharCode(65 + [...option.parentElement.children].indexOf(option))
-                : pictures.length > 1 ? ', picture ' + (index + 1) : '';
-            const positions = Array.from({length: Number(image.dataset.answerSpaces)}, (_, i) => (i + 1) + '. __________');
-            add(block, 'p', 'For keyboard entry' + label + '    ' + positions.join('     '));
-        }
+        numberedEntries(block, prompt);
         blocks.push(block);
     }
-    const ending = sheet.endingHtml ? add(body, 'div') : null;
-    if (ending) ending.innerHTML = sheet.endingHtml;
+    const ending = sheet.endingHtml ? directions(body, sheet.endingHtml) : null;
     // Weavon reads bare pre as formatted prose with nonbreaking spaces.
     // The explicit code element preserves copied indentation as ordinary spaces.
     for (const pre of doc.querySelectorAll('pre:not(:has(img, table))')) {
