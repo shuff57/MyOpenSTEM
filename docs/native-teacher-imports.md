@@ -165,15 +165,21 @@ python3 -m unittest discover -s tests -p 'test_stemstudio*.py'
 php tests/stemstudio_wrong_keys.php --live
 ```
 
-## Automatic approval for worksheet imports
+## Verification and teacher approval for worksheet imports
 
-The editor counts answers checked and questions ready to assign separately. A teacher still chooses when to assign. Approved essay references do not convert essays to automatically graded questions.
+Every imported question starts without teacher approval. **Awaiting approval** means that the independent checks passed. **Needs review** means that at least one check is missing or unresolved. Use **Unapproved only** to work through both groups. Check the source, response type, answer and student view on each card. For a diagram, make sure students see the intended labels and blank fields without the key. A written reference stays manually graded.
+
+Editing an answer, prompt, part or figure clears the previous check and approval. Duplicating a card also requires a new approval. Teachers can save an unfinished draft. The assignment and library actions both require explicit approval for every imported question, including verified questions. If the server withdraws an approval during save, resolve the issue shown on that card and check the draft again.
+
+The offline tests in `tests/stemstudio_teacher_approval.php` and `tests/stemstudio_review_browser.py` cover the two server checks and the editor workflow. Run the PHP case with PDO SQLite and a disposable question-image directory. The browser case uses Playwright Chromium, a PHP CLI specified by `PHP_BIN`, and a synthetic API. Neither test needs a model key.
 
 New conversions can resolve specific source warnings after comparing the student prompt and actual rendered image against the original scan. This covers originally empty keys, shared images, numbered labels, source crops and figure-only exercises. The converter checks the trace, printed exercise number, figure identity, crop review and provenance of repeated directions. A blind reader separately traces numbered labels before a different model compares them with the key. A mathematical check can establish half-turn symmetry directly from reversed, negated cubic control points on two-lobed polar drawings.
 
 The server retains the original warning and signs the scan digest together with the answer and question. A change to the prompt, key, diagram or proof invalidates that signature. A missing exercise, unmatched label, uncertain crop, exposed answer, missing evidence or provider failure leaves the affected warning unresolved. The extra source stage allows up to 24 model requests and stops starting requests after 210 seconds. A request already in progress can take another 70 seconds. Existing drafts keep their prior review state.
 
 ### December 15 pilot measurement
+
+In this historical benchmark and the `--automatic` test option, “automatic approval” means successful machine verification. It never records a teacher's decision.
 
 The staged test reused 31 documents, 53 saved pages and all 410 frozen prompts and proposed keys. It reran independent checks and source comparisons, including follow-up checks for inherited directions and polar symmetry. It did not rerun OCR. The earlier automatic count was 320. On this run 319 passed without a source warning and 83 passed with signed source evidence. The native compiler accepted **402/410 (98.049%)** without a teacher override. All 402 had passing answers in the prior assistant-reviewed ledger. Of 406 positive answer checks, 403 had ledger support. The gate held eight questions for review, including all five missing, uncertain or incorrect keys.
 

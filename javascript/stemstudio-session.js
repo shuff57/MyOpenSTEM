@@ -2,11 +2,11 @@ import {zoomControl} from './stemstudio-figure-preview.js?v=2';
 import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=8';
 
 // Only the server stores a durable copy. Keep undo history private to this tab.
-export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {
+export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue, onApprovalIssues}) {
     const undo=[], redo=[];
     const status=byId('sync');
     let current, saved, stored, timer, pending, lastInput, lastTime, previewTimer, request=0;
-    let issue;
+    let issue, generation=0;
     // Keep the source associations for the previous order, including after
     // deletion or reorder. Local files never enter serialized draft data.
     let refs=[];
@@ -31,6 +31,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         controls();
     }
     function acknowledge() {
+        ++generation;
         clearTimeout(timer);
         lastInput=null;
         issue=null;
@@ -59,22 +60,39 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         if (pending || issue?.status===409 || (current===saved && !issue)) return pending;
         if (state.busy) return schedule();
         clearTimeout(timer);
-        const sent=current;
+        const sent=current, submitted=JSON.parse(sent), revision=state.draftRev, ticket=generation;
         status.textContent='Saving…';
-        pending=api('autosave',{draft:JSON.parse(sent),revision:state.draftRev}).then(result=>{
-            if (!Number.isInteger(result.revision) || result.revision!==state.draftRev+1) throw new Error('Save not confirmed.');
+        pending=api('autosave',{draft:submitted,revision}).then(result=>{
+            if (ticket!==generation) return;
+            if (!Number.isInteger(result.revision) || result.revision!==revision+1) throw new Error('Save not confirmed.');
             state.draftRev=result.revision;
-            // Keep both sides of this save. The server trims text and fills
-            // missing fields. Do not replace the teacher's in-flight edits.
-            saved=sent;
-            stored=result.document ? JSON.stringify(result.document) : sent;
+            // Undo might restore a rejected approval after an in-flight
+            // reorder. Record the decision against the submitted order even
+            // if it is no longer safe to annotate the live editor.
+            const rejected=[];
+            for (const row of result.approvalIssues || []) {
+                if (!Number.isInteger(row?.index) || typeof row.reason!=='string' || !row.reason) continue;
+                const item=submitted.questions[row.index];
+                if (!item?.worksheetImport || item.approved!==true) continue;
+                item.approved=false;
+                rejected.push(row);
+            }
+            saved=rejected.length ? JSON.stringify(submitted) : sent;
+            if (rejected.length && current===sent && snapshot()===sent) {
+                for (const {index} of rejected) state.draft.questions[index].approved=false;
+                onApprovalIssues?.(rejected);
+                current=saved=snapshot();
+                preview();
+            }
+            // Keep the normalized server document for conflict recovery.
+            stored=result.document ? JSON.stringify(result.document) : saved;
             issue=null;
             onSaveIssue?.(null);
-            pending=null;
-            schedule();
         }).catch(error=>{
+            if (ticket===generation) failed(error);
+        }).finally(()=>{
             pending=null;
-            failed(error);
+            if (!issue && (ticket===generation || current!==saved)) schedule();
         });
         return pending;
     }

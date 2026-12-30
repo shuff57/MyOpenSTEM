@@ -3,11 +3,11 @@
 import {worksheetStudio} from './stemworksheet.js?v=33';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=8';
-import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
+import {awaitsApproval,choiceFields,clearWorksheetCheck,partLimit,progressText,reviewMessage,reviewSummary} from './stemstudio-review.js?v=3';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=13';
+import {draftSession} from './stemstudio-session.js?v=14';
 import {draftRecovery} from './stemstudio-recovery.js?v=5';
-import {builder} from './stemstudio-builder.js?v=49';
+import {builder} from './stemstudio-builder.js?v=50';
 import {draftChecks} from './stemstudio-checks.js?v=4';
 import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
@@ -44,6 +44,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     const editor = builder({root, byId, navigation, node, field, button, state, run, api, message, invalidateDraft, renderDraft:editAt, cropSources, importMeter:()=>counter});
     const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
     const session=draftSession({state,navigation,cropSources,byId,node,button,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,
+        onApprovalIssues:showApprovalIssues,
         onSaveIssue:error=>{
             reportSaveIssue(error);
             if (error) checked.clear();
@@ -55,7 +56,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
         chemeqn: {equation: 'Balanced equation'},
         string: {blankanswer: 'Correct text', blankalt1: 'Alternate answer', blankalt2: 'Alternate answer', casesensitive: 'Case sensitive'},
-        choices: {correct: 'Correct option', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3'},
+        choices: {correct: 'Correct option', correctAlt: 'Also accepted', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3'},
         multans: {correct: 'Correct option', correct2: 'Correct option 2', correct3: 'Correct option 3', correct4: 'Correct option 4',
             correct5: 'Correct option 5', correct6: 'Correct option 6', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3',
             wrong4: 'Distractor 4', wrong5: 'Distractor 5', wrong6: 'Distractor 6'},
@@ -170,7 +171,21 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         }
     }
 
+    // A toolbar can change several answer fields without firing an input
+    // event. Invalidate the decision together with the edit, before undo or
+    // autosave snapshots it. Navigation alone never changes an approval.
+    const worksheetReviews = new WeakMap();
+    function showApprovalIssues(issues) {
+        for (const {index,reason} of issues) {
+            const item=state.draft.questions[index];
+            worksheetReviews.get(item)?.reject(reason);
+        }
+        editor.summary();
+        checked.clear();
+    }
+
     function invalidateDraft() {
+        for (const item of state.draft.questions) worksheetReviews.get(item)?.edited();
         delete state.draft.published;
         session.change();
         editor.summary();
@@ -339,7 +354,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
                 value => { item.rubric = value; invalidateDraft(); }, {rows: 3});
             rubric.maxLength = 3000;
         }
-        for (const [key, label] of Object.entries(fields[item.type] || {})) {
+        for (const [key, label] of Object.entries(choiceFields(item,fields))) {
             const flag = ['casesensitive', 'gradeaxes', 'gradebounds'].includes(key);
             field(controls, label, item[key], value => {
                 item[key] = flag ? (value ? '1' : '') : value;
@@ -383,33 +398,42 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         if (!part && item.worksheetImport) {
             const review=node('div',null,card);
             review.className='studio-review';
-            const approval=field(review,'I checked the source, response type and answer',item.approved,v=>{item.approved=v;invalidateDraft();},{type:'checkbox'});
             if (needsReference && !item.referenceKey) node('p','No suggested key. Add a reference or review this response manually.',review);
             const status=node('strong',item.verification || 'Independently verified',review);
             status.hidden=!(item.answerVerified ?? item.verified);
-            approval.parentElement.hidden=Boolean(item.verified);
-            const clearReview=()=>{
-                item.verified=item.answerVerified=false;
-                delete item.answerSeal;
-                delete item.sourceCheck;
+            const issue=node('p','',review);
+            issue.className='studio-error';
+            issue.setAttribute('role','alert');
+            issue.hidden=true;
+            const approval=field(review,'I checked the source, response type and answer',item.approved,v=>{
+                item.approved=v;
+                issue.hidden=true;
+                invalidateDraft();
+                // In the unapproved filter this card just disappeared. Put
+                // keyboard focus on the next question that still needs work.
+                if (v && card.hidden) {
+                    const next=siblings.findIndex((q,i)=>i>index && awaitsApproval(q));
+                    const target=next<0 ? siblings.findIndex(awaitsApproval) : next;
+                    if (target>=0) navigation.go(target);
+                }
+            },{type:'checkbox'});
+            const content=()=>JSON.stringify({...item,approved:undefined});
+            let original=content();
+            function reject(reason) {
+                clearWorksheetCheck(item);
+                approval.checked=false;
+                status.hidden=true;
+                issue.textContent=reason;
+                issue.hidden=!reason;
                 if (warning) {
                     warning.textContent=reviewText();
-                    warning.hidden=false;
+                    warning.hidden=!warning.textContent;
                 }
-                delete item.answerCheck;
-                status.hidden=true;
-                approval.parentElement.hidden=false;
-                item.approved=approval.checked=false;
-            };
-            card.addEventListener('studio-edit',clearReview);
-            card.addEventListener('click',event=>{
-                if (event.target.closest('button') && event.target.closest('fieldset')!==card) card.dispatchEvent(new Event('studio-edit'));
-            },true);
-            card.addEventListener('input',event=>{
-                if (event.target===approval) return;
-                clearReview();
-                invalidateDraft();
-            });
+                original=content();
+            }
+            worksheetReviews.set(item,{reject,edited() {
+                if (original!==content()) reject('');
+            }});
         }
         if (item.type === 'multipart') {
             if (!Array.isArray(item.parts)) item.parts = [];
@@ -419,10 +443,12 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             if (item.parts.length>=2 && !item.bestOf) partOverview(item,card,parts,overview);
             button('Add part', card, () => {
                 card.dispatchEvent(new Event('studio-edit'));
-                item.parts.push(blankQuestion());
+                item.parts.push(item.parts.length>=8
+                    ? {type:'string',prompt:'___',blankanswer:'',points:1}
+                    : blankQuestion());
                 invalidateDraft();
                 editAt({index, part:item.parts.length-1});
-            }).disabled = item.parts.length >= (item.bestOf ? 6 : 8);
+            }).disabled = item.parts.length >= partLimit(item);
         }
         const actions = node('div', null, card);
         actions.className = 'studio-actions studio-structure';
@@ -441,6 +467,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         }
         if (!part) button('Duplicate',actions,()=>{
             const duplicate=copy(item);
+            if (duplicate.worksheetImport) duplicate.approved=false;
             if (cropSources.has(item)) cropSources.set(duplicate,cropSources.get(item));
             siblings.splice(index+1,0,duplicate);
             invalidateDraft();
@@ -569,9 +596,11 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             return check.error && item && (isActivity(item) || item.worksheetImport || item.diagram || item.variants || item.type === 'plot');
         });
         byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
-        byId('publish').disabled = hasErrors || Boolean(state.draft.published) || session.conflict();
-        byId('save-library').disabled = hasErrors;
-        if (!hasErrors) reviewActivityPictures({questions:state.draft.questions,
+        const waiting = state.draft.questions.some(awaitsApproval);
+        byId('publish').disabled = hasErrors || waiting || Boolean(state.draft.published) || session.conflict();
+        byId('save-library').disabled = hasErrors || waiting;
+        if (waiting && !hasErrors) byId('check-note').textContent += ' Approve the imported questions before adding or sharing them.';
+        if (!hasErrors && !waiting) reviewActivityPictures({questions:state.draft.questions,
             tools:editor.worksheetFigures,root,byId,node,field,conflict:session.conflict});
     }
 
@@ -793,7 +822,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             parts.forEach((part, partIndex) => {
                 if (parts.length > 1) node('h5', 'Part ' + (partIndex + 1) + ' · ' + part.points + ' points', details);
                 node('p', part.prompt, details);
-                const answers = Object.entries(fields[part.type] || {}).filter(([key]) => part[key] !== undefined && part[key] !== '');
+                const answers = Object.entries(choiceFields(part,fields)).filter(([key]) => part[key] !== undefined && part[key] !== '');
                 for (const [key, label] of answers) {
                     node('p', label + ' · ' + part[key], details);
                 }
@@ -1345,6 +1374,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         state.draft.title ||= draft.title;
         state.draft.sourceLabel=draft.sourceLabel;
         state.draft.reviewNotes=[state.draft.reviewNotes,draft.reviewNotes].filter(Boolean).join(' · ').slice(0,2000);
+        for (const item of draft.questions) if (item.worksheetImport) item.approved=false;
         state.draft.questions.push(...draft.questions);
         byId('show-all').checked = true;
         invalidateDraft();
@@ -1469,7 +1499,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             mergeImport(draft);
             showSource(file,previewPdf,draft.questions);
             byId('your-draft').scrollIntoView({block:'start'});
-            return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+' questions imported. Compare the source and review flagged answers.';
+            return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+(draft.questions.length===1?' question imported. ':' questions imported. ')+reviewSummary(draft.questions);
         });
     };
     async function checkDraft(save, field) {
@@ -1480,7 +1510,9 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             if (session.conflict()) return;
             if (!save) {
                 try {
-                    showChecks((await api('check', {draft:state.draft})).checks);
+                    const result=await api('check', {draft:state.draft});
+                    if (result.approvalIssues?.length) showApprovalIssues(result.approvalIssues);
+                    showChecks(result.checks);
                 } catch (error) {
                     if (error instanceof TypeError) throw new Error('Couldn’t check the draft. Check your connection and try again.');
                     throw error;
@@ -1511,6 +1543,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             state.draftRev = revision;
             session.acknowledge();
             if (normalized) renderDraft();
+            if (result.approvalIssues?.length) showApprovalIssues(result.approvalIssues);
             showChecks(result.checks);
         }, 'check-progress');
         if (byId('draft').hidden) return;
