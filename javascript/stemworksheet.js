@@ -221,6 +221,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     matchingNotice.id = 'studio-matching-notice';
     byId('vershion').parentElement.before(matchingNotice);
     const action = (label, fn) => run(label, fn, sheet ? 'sheet-feedback' : 'message');
+    const clearFeedback = () => {
+        byId('sheet-feedback').textContent = byId('sheet-update').textContent = '';
+    };
     const dirty = () => sheet && last !== saved;
     panel.addEventListener('focusout', () => { typing = null; });
     const record = (stack, snapshot, which = version, reverse = version) => {
@@ -230,7 +233,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     const remember = (previousVersion = version) => {
         const snapshot = JSON.stringify(sheet);
         if (last && snapshot !== last) {
-            byId('sheet-feedback').textContent = '';
+            clearFeedback();
             const active = document.activeElement;
             const editing = active?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]');
             redo.length = 0;
@@ -835,7 +838,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         sheet = JSON.parse(previous.snapshot);
         version = Math.min(previous.version, sheet.versionCount - 1);
         last = previous.snapshot;
-        byId('sheet-feedback').textContent = '';
+        clearFeedback();
         typing = null;
         remember();
         render();

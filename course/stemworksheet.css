@@ -42,7 +42,7 @@
 #studio-worksheet-tools { padding-block: .75rem; }
 #studio-sheet-exports { scroll-margin-top: calc(var(--ws-bar) + .7rem); }
 #studio-sheet-bar #studio-sheet-files[aria-expanded=true] { background: var(--ws-tint); border-color: var(--ws-action); }
-#studio-desk :is(input, select, textarea, [contenteditable], button, summary, #studio-sheet-preview),
+#studio-desk :is(input, select, textarea, [contenteditable], button, summary, #studio-sheet-preview, #studio-sheet-editor),
 #studio-worksheet-tools :is(input, select, button, summary) {
     scroll-margin-block-start: calc(var(--ws-bar) + .9rem);
 }
@@ -67,7 +67,7 @@
     font-size: .92rem; max-height: min(5rem, 22dvh); overflow: auto; overflow-wrap: anywhere;
 }
 #studio-sheet-bar #studio-save-sheet { color: var(--ws-paper); background: var(--ws-action); border-color: var(--ws-action); }
-#studio-worksheet .ws-sr-only {
+#studio-worksheet .ws-sr-only, #studio-sheet-update {
     position: absolute;
     width: 1px;
     height: 1px;

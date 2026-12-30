@@ -5,12 +5,12 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     const editor = byId('sheet-editor'), panel = byId('sheet-preview'), viewport = byId('sheet-viewport');
     const position = byId('page-position'), links = byId('edit-on-page'), zoom = byId('zoom-sheet');
     const compact = matchMedia('(max-width: 810px)');
-    let frame, pages = [], page = 0, follow = null, reveal = false;
+    let frame, pages = [], page = 0, follow = null, reveal = false, fromStart = false;
     let lastField, returnTo, selected = [];
     const locations = new Map();
     const visible = () => !compact.matches || desk.dataset.view === 'preview';
     const onPage = id => locations.get(id)?.find(loc => loc.page === page);
-    const destination = id => onPage(id) || locations.get(id)?.[0];
+    const destination = id => (!fromStart && onPage(id)) || locations.get(id)?.[0];
 
     function fit() {
         if (!frame || !viewport.clientWidth || !visible()) return;
@@ -26,7 +26,7 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
             const active = onPage(follow)?.section;
             const top = active ? active.getBoundingClientRect().top * scale - 10 : 0;
             viewport.scrollTo(0, Math.max(0, top));
-            reveal = false;
+            reveal = fromStart = false;
         }
     }
 
@@ -60,7 +60,10 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
         follow = id;
         if (!changed && !start) return;
         reveal = true;
-        const here = start ? locations.get(id)?.[0] : destination(id);
+        // An explicit jump is to the start even if new pagination puts
+        // a continuation on the page where the question used to begin.
+        fromStart = start;
+        const here = destination(id);
         showPage(here?.page ?? page, !!here);
     }
 
@@ -104,24 +107,28 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     byId('show-preview').onclick = () => { if (!visible()) previewQuestion(); };
     byId('show-editor').onclick = returnToEditor;
     const files = byId('sheet-files'), exports = byId('sheet-exports');
+    function setFiles(open) {
+        exports.hidden = !open;
+        files.setAttribute('aria-expanded', String(open));
+        if (!open) byId('sheet-private').open = false;
+        else exports.scrollIntoView({block: 'nearest'});
+    }
     files.onclick = () => {
         const rect = exports.getBoundingClientRect();
         if (!exports.hidden && (rect.bottom <= bar.getBoundingClientRect().bottom || rect.top >= innerHeight)) {
             exports.scrollIntoView({block: 'start'});
             return;
         }
-        exports.hidden = !exports.hidden;
-        files.setAttribute('aria-expanded', String(!exports.hidden));
-        if (exports.hidden) byId('sheet-private').open = false;
-        else exports.scrollIntoView({block: 'nearest'});
+        setFiles(exports.hidden);
     };
     exports.onkeydown = event => {
         if (event.key !== 'Escape') return;
-        files.click();
+        setFiles(false);
         files.focus();
     };
     function turn(index) {
         follow = null;
+        fromStart = false;
         const active = document.activeElement;
         showPage(index, true);
         byId('sheet-update').textContent = position.selectedOptions[0].textContent;
@@ -136,12 +143,23 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     desk.addEventListener('focusin', event => {
         if (!compact.matches) desk.dataset.view = panel.contains(event.target) ? 'preview' : 'edit';
     });
+    let toggle;
+    for (const view of [byId('show-editor'), byId('show-preview')]) {
+        view.onfocus = () => { toggle = view; };
+        view.onblur = () => { if (compact.matches) toggle = null; };
+    }
     compact.addEventListener('change', () => {
         if (compact.matches) {
             const preview = panel.contains(document.activeElement);
             returnTo = preview && follow ? {question: follow} : null;
             switchView(preview);
-        } else visibility(true);
+        } else {
+            visibility(true);
+            if (toggle) {
+                byId(toggle === byId('show-editor') ? 'sheet-title' : 'preview-title').focus();
+                toggle = null;
+            }
+        }
         fit();
     });
     new ResizeObserver(fit).observe(viewport);
@@ -206,7 +224,7 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
                 return;
             }
             follow = lastField = returnTo = null;
-            reveal = false;
+            reveal = fromStart = false;
             page = 0;
             switchView(false);
         }

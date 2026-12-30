@@ -60,6 +60,7 @@ require_once '../header.php';
         <button type="button" data-tab="ai" aria-controls="studio-ai">AI settings and grading</button>
     </nav>
     <p id="studio-message" role="status" aria-live="polite"></p>
+    <span id="studio-sheet-update" role="status" aria-atomic="true" class="ws-sr-only"></span>
     <section id="studio-draft" class="studio-panel">
         <div id="studio-load-issue" role="alert" hidden>
             Your draft could not be opened. Check your connection and reload to try again.
@@ -437,8 +438,7 @@ require_once '../header.php';
             <span id="studio-sheet-status" role="status"></span>
             <button type="button" id="studio-save-sheet">Save worksheet</button>
             <button type="button" id="studio-sheet-files" aria-expanded="false" aria-controls="studio-sheet-exports">Print &amp; export</button>
-            <span id="studio-sheet-update" role="status" class="ws-sr-only"></span>
-            <div id="studio-sheet-feedback" role="status"></div>
+            <div id="studio-sheet-feedback"></div>
         </div>
         <div id="studio-worksheet-tools" hidden>
             <div id="studio-sheet-exports" class="ws-actions" role="group" aria-label="Print and export" hidden>
