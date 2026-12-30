@@ -5934,14 +5934,19 @@ def check_player_for_a_finger(browser):
                 apart = page.evaluate(APART_FROM_ITS_WORDS)
                 assert not apart, "%d px: a circle stands away from its words %s" % (width, apart)
                 assert overflow(page) <= 0, width
-                tiles = page.locator("#questionwrap1 .choice:has(input[type=radio])")
-                for tile in tiles.all():  # and by hand: the edge of a choice, on every side, picks that choice
-                    box = tile.bounding_box()
-                    for x, y in ((1, box["height"] / 2), (box["width"] - 4, box["height"] / 2), (box["width"] / 2, 1), (box["width"] / 2, box["height"] - 4)):
-                        tiles.last.locator("input").evaluate("e => { e.closest('.question').querySelectorAll('.choice input').forEach(one => { one.checked = false; }); }")
+                tiles = page.locator("#questionwrap1 .choice")
+                for tile in tiles.all():
+                    # The middle of each edge and the area inside the rounded corner
+                    # must select the same choice, even on a long radio label.
+                    for side in ("left", "right", "top", "bottom", "corner"):
+                        tiles.evaluate_all("tiles => tiles.forEach(t => { t.querySelector('input').checked = false; })")
+                        box = tile.bounding_box()
+                        w, h = box["width"], box["height"]
+                        x, y = {"left": (1, h / 2), "right": (w - 1, h / 2), "top": (w / 2, 1),
+                                "bottom": (w / 2, h - 1), "corner": (4, 4)}[side]
                         tile.click(position={"x": x, "y": y})
                         picked = page.locator("#questionwrap1 .choice input:checked")
-                        assert picked.count() == 1 and tile.locator("input").is_checked(), "%d px: another choice was picked" % width
+                        assert picked.count() == 1 and tile.locator("input").is_checked(), "%d px: missed %s of choice" % (width, side)
             context.close()
 
         context, page = open_page(browser, "laptop", "jprice")
