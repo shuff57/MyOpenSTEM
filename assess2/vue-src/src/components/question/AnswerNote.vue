@@ -1,12 +1,13 @@
 <template>
-  <div class="answer-note" :class="{ reserve, helps: more, warn, wrong: showsUnreadable, kept: showsSaved }">
+  <div class="answer-note" :class="{ reserve, helps: more || partTips.length, warn, wrong: showsUnreadable, kept: showsSaved }">
     <span ref="words" :style="helpShown ? { minHeight: room + 'px' } : null"><!-- one line of words, with what belongs to them -->
       <icons v-if="showsSaved" name="tick" color="currentColor" alt="" class="answer-note-tick" />
       <span role="status">{{ text }}</span>
       <!-- seen only: said aloud, it would be said again every second -->
       <span v-if="sending && slowReply && waited >= 10" class="answer-waited" aria-hidden="true">{{ ' ' + $t('answer-waited', { n: waited }) }}</span>
-      <template v-if="more && !result && (open || showsUnreadable || (hint && text === hint))">
-        {{ ' ' }}<button type="button" class="linkbutton answer-more" :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
+      <span v-if="sharedHelp && hint && text !== hint" class="answer-format">{{ (text ? ' · ' : '') + hint }}</span>
+      <template v-if="offerHelp">
+        {{ ' ' }}<button type="button" class="linkbutton answer-more" :aria-expanded="open ? 'true' : 'false'" @click="open = !open" @keydown.esc="open = false">
           {{ $t('answer-more') }}
         </button>
       </template>
@@ -16,7 +17,13 @@
     </button>
     <!-- the tip of the answer box, from the question itself. Once open, it and the most room the words had stay while
       the answer is typed and saved: closing or shrinking by itself, it would pull the button from under a press -->
-    <div v-if="helpShown" class="answer-more-text" v-html="more"></div>
+    <div v-if="helpShown" class="answer-more-text">
+      <div v-if="more" v-html="more"></div>
+      <div v-for="part in partTips" :key="part.id">
+        <strong>{{ part.label }}</strong>
+        <div v-html="part.more"></div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -33,10 +40,11 @@ export default {
   // result: the line above says how the answer did, so nothing more about it is needed
   // note: why the last press sent nothing
   // more: the longer help on typing an answer, behind a link after the hint
+  // sharedHelp: keep the shared typing help available while other parts are being saved or retried
   // unreadable: what the answer box says it can't read, when this line says it for the box
   // noTry: what is in the box has not used a try yet
   components: { Icons },
-  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'unreadable', 'noTry'],
+  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'partTips', 'sharedHelp', 'unreadable', 'noTry'],
   data: function () {
     return {
       open: false,
@@ -62,8 +70,12 @@ export default {
       const qn = store.submittingQns[0];
       return this.$t(!store.autoSaving && comesBack(store.assessInfo.questions[qn]) ? 'answer-other_checking' : 'answer-other_sending', { n: qn + 1 });
     },
+    offerHelp () {
+      return (this.more || this.partTips.length > 0) && (this.sharedHelp ||
+        (!this.result && (this.open || this.showsUnreadable || (this.hint && this.text === this.hint))));
+    },
     helpShown () {
-      return !!this.more && this.open && !this.result;
+      return this.open && this.offerHelp;
     },
     slowText () {
       if (store.autoSaving) {

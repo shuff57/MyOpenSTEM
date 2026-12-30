@@ -25,6 +25,8 @@
       :data-readonly-question="disabled ? '' : null"
       :key="questionData.seed"
       ref = "thisqwrap"
+      @focusin = "noteTypingHelp"
+      @input = "noteTypingHelp"
       @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
     />
@@ -36,8 +38,10 @@
     <answer-note
       v-if = "active && answerable"
       :qn = "qn"
-      :hint = "showResultLine ? '' : hint"
-      :more = "hint === '' ? '' : onlyBox.longtip"
+      :hint = "showResultLine && onlyBox ? '' : hint"
+      :more = "commonHint ? commonHint.longtip : ''"
+      :part-tips = "partTips"
+      :shared-help = "!onlyBox && buttonsOk"
       :unreadable = "unreadableSays"
       :no-try = "triesApply && (!(questionData.try > 0) || changed)"
       :reserve = "skip && !quietNote && !showResultLine"
@@ -157,6 +161,8 @@ export default {
       showWorkInput: false,
       loadingAttempted: false,
       changed: false,
+      typingPart: null,
+      visitedParts: [],
       note: null, // why a press on the button sent nothing
       unreadableSays: '', // what the only answer box can't read, said on the line under it
       previewGradeAppliedSeed: null,
@@ -395,17 +401,45 @@ export default {
       const title = this.$t('question_n', { n: this.qn + 1 }) + ', ' + store.assessInfo.name;
       return window.stemAskTeacher + '&title=' + encodeURIComponent(title.replace(/[\u2068\u2069]/g, ''));
     },
-    onlyBox () {
-      // the settings of the answer box, when the question has just one
+    answerBoxes () {
       const params = this.questionData.jsparams || {};
-      const boxes = Object.keys(params).filter(key => /^\d+$/.test(key));
-      return boxes.length === 1 ? params[boxes[0]] : null;
+      return Object.keys(params).filter(key => /^\d+$/.test(key)).map(key => params[key]);
+    },
+    onlyBox () {
+      return this.answerBoxes.length === 1 ? this.answerBoxes[0] : null;
+    },
+    commonHint () {
+      // Put matching number tips below the answers. A popover on one
+      // part can cover the label of the next.
+      const first = this.answerBoxes[0];
+      if (first?.qtype !== 'number' || !first.tip) {
+        return null;
+      }
+      return this.answerBoxes.every(box => box?.qtype === 'number' && box.tip === first.tip &&
+        box.longtip === first.longtip && box.calcformat === first.calcformat) ? first : null;
+    },
+    partTips () {
+      // Tabbing to the help button may pass through other fields.
+      // Keep the instructions for each visited part, in question order.
+      return this.visitedParts.slice().sort((a, b) => a - b).map(id => ({
+        id,
+        label: this.partLabel(id),
+        more: this.questionData.jsparams?.[id]?.longtip
+      })).filter(part => part.more);
+    },
+    hintBox () {
+      if (!this.onlyBox && !(this.active && this.answerable)) {
+        return null;
+      }
+      return this.commonHint || (this.typingPart && this.questionData.jsparams?.[this.typingPart]);
     },
     hint () {
-      // what to type, when the question is one box that takes a number
-      const box = this.onlyBox;
-      if (!box || box.qtype !== 'number' || !box.tip) {
+      const box = this.hintBox;
+      if (!box) {
         return '';
+      }
+      if (!this.commonHint) {
+        return this.partLabel(this.typingPart) + ' · ' + box.tip.replace(/<br *\/?>/gi, ' ');
       }
       const plain = (String(box.longtip).match(/<br/g) || []).length === 1; // no rounding or units to mention
       if (plain && !box.calcformat) {
@@ -557,6 +591,33 @@ export default {
         // said on the line under the box, in the place of the hint, so the button below stays where it is
         this.unreadableSays = bad.textContent.trim();
         bad.textContent = '';
+      }
+    },
+    resetTypingHelp () {
+      this.typingPart = null;
+      this.visitedParts = [];
+    },
+    partLabel (id) {
+      return this.$t('gradebook-part_n', { n: Number(id) % 1000 + 1 });
+    },
+    noteTypingHelp (event) {
+      // When the parts need different instructions, identify the one
+      // being edited. Keep its help available as focus moves to More.
+      if (!this.active || !this.answerable || this.onlyBox) {
+        return;
+      }
+      // A step button beside an input belongs to that same part.
+      const entry = event.target.closest('input[id^="qn"], [id^="mqinput-qn"]') ||
+        event.target.closest('.stem-entry[data-stem]')?.querySelector('input[id^="qn"]');
+      const id = entry?.id.match(/^(?:mqinput-)?qn(\d+)$/)?.[1];
+      const box = this.questionData.jsparams?.[id];
+      this.typingPart = box?.tip && box.longtip && ['number', 'calculated'].includes(box.qtype) ? id : null;
+      if (this.typingPart && !this.commonHint && !this.visitedParts.includes(id)) {
+        this.visitedParts.push(id);
+      }
+      // The legacy dropdown otherwise reappears for 250 ms on blur.
+      if (this.typingPart && window.curehdd === entry.id) {
+        window.hideAllEhTips();
       }
     },
     noteWrongAnswer (event) {
@@ -764,7 +825,7 @@ export default {
         });
       }
       
-      if (this.hint !== '') {
+      if (this.onlyBox && this.hint !== '') {
         this.onlyBox.tip = this.hint; // the tip on the box says the same as the line it covers
       }
       window.imathasAssess.init(this.questionData.jsparams, store.enableMQ, this.$refs.thisqwrap);
@@ -959,8 +1020,10 @@ export default {
     actions.setRendered(this.qn, false);
   },
   watch: {
+    // A scored retry has new HTML for the same question. Its instructions
+    // still apply, even before the student goes back to an answer field.
+    'questionData.seed': 'resetTypingHelp',
     'questionData.html': function () {
-      // a new copy of the question, holding the answer the server has
       this.changed = false;
     },
     errorMsg: {
@@ -1009,6 +1072,7 @@ export default {
       }
     },
     qn: function (newVal, oldVal) {
+      this.resetTypingHelp();
       actions.setRendered(oldVal, false);
     },
     seed: function (newVal, oldVal) {

@@ -7061,6 +7061,78 @@ def check_answered_mark(browser):
         restore()
 
 
+def check_stacked_number_help(browser):
+    """The next label stays in sight while typing, after leaving the box and on a retry."""
+    control = '$anstypes = array("number","number","number")\n$answer[0]=4\n$answer[1]=7\n$answer[2]=6'
+    prompt = "".join('<p><span>%s in mm</span> <span class="stem-entry">$answerbox[%d]</span></p>'
+                     % (label, i) for i, label in enumerate(("Estimate", "Predicted height", "Measured height")))
+    for size, extra in (("phone", ""), ("laptop", '\n$answerformat[1]="integer"')):
+        try:
+            database("UPDATE imas_questionset SET qtype='multipart', control='%s', qtext='%s' WHERE id=11"
+                     % (control + extra, prompt))
+            context, page = open_page(browser, size, "jprice")
+            start(page, 4)
+            boxes = page.locator(".question input[id^=qn]")
+            note = page.locator(".answer-note")
+            more = note.locator(".answer-more")
+            assert boxes.count() == 3
+            for i in range(3):
+                box = boxes.nth(i)
+                box.focus()
+                assert not page.locator("#ehdd").is_visible(), "help covers the following part"
+                assert box.evaluate("e => !!document.getElementById(e.getAttribute('aria-describedby'))?.textContent")
+                assert more.is_visible()
+                if extra:
+                    words = note.locator('[role="status"]').inner_text()
+                    assert str(i + 1) in words and ("decimal" in words) == (i != 1), words
+            boxes.last.evaluate("e => e.blur()")
+            assert not page.locator("#ehdd").is_visible(), "the popover returned on blur"
+            boxes.first.fill("4")
+            boxes.first.press("Tab")
+            note.get_by_text("Progress saved", exact=True).wait_for()
+            if extra:
+                # A click need not focus the step button. Its change still selects the right part.
+                boxes.first.focus()
+                page.locator(".stem-entry").nth(1).locator(".stem-entry-step").last.evaluate("e => e.click()")
+                assert boxes.nth(1).input_value() and "Part 2 · Enter an integer" in said(page)
+                assert "decimal" not in said(page)
+            boxes.nth(1).focus()
+            for _ in range(12):
+                page.keyboard.press("Tab")
+                if more.evaluate("e => e === document.activeElement"):
+                    break
+            assert more.evaluate("e => e === document.activeElement")
+            page.keyboard.press("Enter")
+            help_text = note.locator(".answer-more-text")
+            assert help_text.is_visible() and overflow(page) <= 0
+            if extra:
+                parts = help_text.locator(":scope > div")
+                assert parts.count() == 3 and "Part 2" in said(page)
+                assert "integer" in parts.nth(1).inner_text() and "decimal" not in parts.nth(1).inner_text()
+                assert "decimal" in parts.last.inner_text()
+            page.keyboard.press("Escape")
+            assert more.get_attribute("aria-expanded") == "false"
+            boxes.nth(1).fill("8")
+            boxes.last.fill("6")
+            answer_button(page).first.click()
+            page.locator(".scoreresult:visible", has_text="Partially correct").first.wait_for()
+            assert more.is_visible(), "the returned score removed help before the first retry"
+            if extra:
+                more.press("Enter")
+                assert "Part 2" in said(page) and "integer" in said(page)
+                more.press("Escape")
+            boxes.nth(1).focus()
+            assert more.is_visible() and not page.locator("#ehdd").is_visible()
+            if extra:
+                assert "Part 2 · Enter an integer" in said(page) and "decimal" not in said(page)
+            boxes.nth(1).fill("7")
+            answer_button(page).first.click()
+            page.locator(".scoreresult.correct:visible", has_text="10 of 10").first.wait_for()
+            context.close()
+        finally:
+            restore()
+
+
 def check_more_about_typing_stays(browser):
     """The help on typing an answer is still a press away when the answer cannot be read, which is when it is needed."""
     try:
