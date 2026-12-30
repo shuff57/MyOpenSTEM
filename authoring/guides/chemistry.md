@@ -310,6 +310,80 @@ $noshuffle[0] = "answers"
 <div class="stem-chem" data-kind="trace" data-equation="2Li + F₂ → 2LiF|2HgO → 2Hg + O₂">$answerbox[0]</div>
 ```
 
+### Build a formula from ions
+
+Use `ion-ratio` for the number of each ion in a formula. List the ions in `data-ions` in the order of the answer boxes, positive ion first. Two boxes make one formula. For several formulas list every pair, up to six. Print a charge in `data-ions` only when the prompt prints it, and then for both ions. If students find the charges first, use plain symbols and `data-display="charges"`, and put both charge boxes inside the wrapper before the counts. One extra box can sit between them. The tiles then carry the charges the student typed. The model never adds the charges or says that a formula is neutral. Counts run from 1 to 12.
+
+```control ion-ratio
+$anstypes = array("number","number","number","number")
+$answer = array(2,-3,3,2)
+$abstolerance = 0.000001
+```
+
+```qtext ion-ratio
+<p>Sr is in group 2 and As is in group 15. Give each ion charge, then the smallest whole-number formula. Use a minus sign for a negative charge and digits alone for a positive charge.</p>
+<div class="stem-chem" data-kind="ion-ratio" data-ions="Sr|As" data-display="charges">
+  <p>Charge of Sr $answerbox[0]</p>
+  <p>Charge of As $answerbox[1]</p>
+  <p>Sr subscript $answerbox[2] As subscript $answerbox[3]. Include 1.</p>
+</div>
+```
+
+### Set the charge of an ion
+
+Use `ion-charge` for up to four signed charges, with one name per box in `data-labels`. Every scale runs from −8 to 8. Add `data-display="valence"` to pair the outer electrons of each neutral atom with its ion charge, for up to eight atoms. Add `data-display="transfer"` to let students try removing and adding electrons first. Those moves are not saved and never set a charge. Ask for the name of the ion type in a separate part.
+
+```control ion-charge
+$anstypes = array("number","number","number","number")
+$answer = array(2,2,6,-2)
+$abstolerance = 0.000001
+```
+
+```qtext ion-charge
+<p>Be is in group 2 and Te is in group 16. Give the outer electrons of each neutral atom and the usual charge of its ion.</p>
+<div class="stem-chem" data-kind="ion-charge" data-display="valence" data-labels="Be|Te">
+  <p>Be outer electrons $answerbox[0] ion charge $answerbox[1]</p>
+  <p>Te outer electrons $answerbox[2] ion charge $answerbox[3]</p>
+</div>
+```
+
+### Count shared electrons
+
+Use `shared-pairs` with `data-count` set to `pairs`, `electrons` or `pairs|electrons`. Name each molecule in `data-labels`. In `data-atoms` give both atoms, such as `P–P`, or one central atom. Leave it out when the prompt does not name the atoms. Lines follow only the pair count and dots follow only the electron count, so one answer never shows the other. The sketch does not draw hydrogen atoms or say when a shell is full.
+
+```control shared-pairs
+$anstypes = array("number","number","number","number")
+$answer = array(3,6,1,2)
+$abstolerance = 0.000001
+```
+
+```qtext shared-pairs
+<p>P has five outer electrons. Br and Cl have seven each. Use the octet model to count the shared pairs and shared electrons in P₂ and BrCl.</p>
+<div class="stem-chem" data-kind="shared-pairs" data-labels="P₂|BrCl" data-atoms="P–P|Br–Cl" data-count="pairs|electrons">
+  <p>P₂ pairs $answerbox[0] electrons $answerbox[1]</p>
+  <p>BrCl pairs $answerbox[2] electrons $answerbox[3]</p>
+</div>
+```
+
+### Compare electronegativity
+
+Use `bond-gap` with the printed bonds in `data-bonds` and the printed values in `data-values`. Join the two symbols of a bond with an en dash. Both atoms appear on a scale from 0 to 4, and the student sets the difference on a second scale of the same length. Give one box per bond, to one decimal place. With `data-display="rank"` give a difference and then a rank for each bond. The order list repeats the student's ranks, including ties. To show the atoms beside a single answer, put that box in a `stem-axis` from 0 to 4 in steps of 0.1. Keep cutoffs, bond types and partial charges in separate parts.
+
+```control bond-gap
+$anstypes = array("number","number","number","number","number","number")
+$answer = array(2,3,1.1,2,0.5,1)
+$abstolerance = 0.000001
+```
+
+```qtext bond-gap
+<p>Use these electronegativities. As 2.0, B 2.0, F 4.0, I 2.5, O 3.5, Se 2.4. Find each difference to one decimal place. Rank the bonds from least polar (1) to most polar.</p>
+<div class="stem-chem" data-kind="bond-gap" data-display="rank" data-bonds="B–F|Se–O|As–I" data-values="As 2.0|B 2.0|F 4.0|I 2.5|O 3.5|Se 2.4">
+  <p>B–F difference $answerbox[0] rank $answerbox[1]</p>
+  <p>Se–O difference $answerbox[2] rank $answerbox[3]</p>
+  <p>As–I difference $answerbox[4] rank $answerbox[5]</p>
+</div>
+```
+
 ### Count a group in a formula
 
 Use `formula-count` around one whole-number answer. Give the formula as printed, including parentheses. Set `data-group` to the text inside one pair of parentheses or use `data-element="O"` to count one element. A tap adds **one** to the student's tally, even on a symbol with a subscript. Keep the second count independent.
@@ -588,6 +662,8 @@ For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a 
 For moles and molar mass, preserve formula subscripts and group multipliers. Pair each atom count with its own mass contribution in u and ask for the total separately. Distinguish one particle in u, molar mass in g/mol, sample mass in g and amount in mol. Name the entities counted and supply the Avogadro constant when needed. State the intermediate rounding rule and final significant figures. Preserve independent answers and teacher-graded reasoning.
 
 For reaction types, print each equation with its states and charges. For a precipitate, name both solutions and give a solubility guide, then ask for the exchanged salts, the solid and the spectator ions separately. For a weak acid, show the proton donor, the products and the equilibrium arrow in every choice. Ask for the oxidation state of one atom with a signed integer, digits alone for positive values, and 0 for a free element. Keep the states before and after, the oxidized and reduced elements, the oxidizing and reducing agents and the electron counts as separate answers. A reaction pattern alone does not establish electron transfer.
+
+For ionic and covalent bonding, give the group numbers or outer electrons and print any electronegativity values students need. Ask for each ion charge as a signed integer, with digits alone for positive values. Ask for each subscript separately and include 1. Keep the total positive and negative charge, the shared pairs, the shared electrons, each electronegativity difference, the rank, the bond type and the partial charges as separate answers. State how to rank ties. Describe any cutoff between bond types as approximate.
 
 For reaction stoichiometry, print the balanced equation. Ask for a mole ratio in the requested direction with separate numerator and denominator fields. Compare amounts in moles divided by each coefficient before choosing a limiting reactant. For one-to-one pairs, keep product count, excess species and leftover count independent. Distinguish measured and theoretical yield. Allow percent yield above 100% when interpreting experimental results. Never calculate or preselect another graded answer from a student's prediction.
 

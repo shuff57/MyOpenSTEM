@@ -13,6 +13,8 @@ for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the che
               'diluting a stock solution', 'buret readings', 'titration end point', 'reagent volume',
               'gas stoichiometry', 'gas-volume ratios', 'gas collected over water', 'dry gas pressure',
               'oxidation states', 'redox', 'oxidizing agent', 'electron transfer', 'precipitates', 'proton transfer',
+              'ionic bonding', 'ionic formulas', 'covalent bonds', 'polar bonds', 'bond polarity', 'electronegativity',
+              'shared electron pairs', 'valence electrons', 'ion charges', 'charge of each ion', 'cations',
               'weak acids', 'acid–base neutralization', 'single displacement reactions', 'classifying chemical reactions',
               'formula mass', 'molar masses', 'counting atoms', 'Avogadro’s number', 'grams to moles',
               'moles to grams', 'mole conversions', 'atomic mass', 'molecular mass', 'count formula units',
@@ -21,11 +23,13 @@ for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the che
     assert 'chemistry' in interaction_guides(topic), topic
 for other in ('balance a budget', 'pressure to perform', 'mass of a sample', 'endpoint of a segment',
               'precipitation in April', 'classify a triangle', 'exchange rates', 'neutral colors',
+              'polar coordinates', 'savings bonds', 'bond yields', 'Ionic columns', 'shared pairs of socks', 'charges on a bill',
               'stock price', 'dilution of shares', 'volume of a cylinder', 'scientific notation', 'bond yield'):
     assert 'chemistry' not in interaction_guides(other), other
 chemistry = guides_for(['chemistry'])[0]
 assert all(word in chemistry for word in ('stem-chem', 'data-centers', 'data-equation', 'data-volumes',
                                         'data-conditions', 'gas-formula', 'data-vapor', 'data-format="scientific"',
+                                        'ion-ratio', 'ion-charge', 'shared-pairs', 'bond-gap', 'data-bonds',
                                         'ion-exchange', 'data-ions', 'proton-transfer', 'data-acid', 'data-species', 'data-kind="electrons"',
                                         'formula-count', 'formula-mass', 'data-masses', 'mole-conversion', 'data-samples',
                                         'mole-ratio', 'reactant-comparison', 'data-counts', 'reactant-roles', 'percent yield',

@@ -34,6 +34,7 @@ function chemistrySalt(array $cation, array $anion): string {
 }
 
 // One [minimum, maximum, decimal places] per submitted field, in DOM order.
+// A null entry is an ordinary box that the drawing leaves alone.
 // The wet-gas dial uses its native axis, which check.php scores separately.
 function chemistryRanges(DOMElement $g, int $numbers): ?array {
     $kind = $g->getAttribute('data-kind');
@@ -68,6 +69,58 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
         }
         return count(array_unique($names)) === ($change ? $numbers / 2 : $numbers)
             ? array_fill(0, $numbers, [-8, 8, 0]) : null;
+    }
+    if ($kind === 'ion-ratio') {
+        $ions = plotList($g, 'data-ions');
+        $entered = $g->getAttribute('data-display') === 'charges';
+        if (!in_array($g->getAttribute('data-display'), ['', 'charges'], true) || count($ions) < 2 || count($ions) > 12
+                || count($ions) % 2 || ($entered ? count($ions) !== 2 || !in_array($numbers, [4, 5], true)
+                    : $numbers !== count($ions))) {
+            return null;
+        }
+        $pairs = [];
+        foreach (array_chunk($ions, 2) as $pair) {
+            $parts = array_map(fn($ion) => preg_match('/^[A-Z][a-z]?$/D', $ion) ? [$ion, 0, ''] : chemistryIon($ion), $pair);
+            // Print both charges or neither. Entered charges come from the student.
+            if (in_array(null, $parts, true) || $parts[0][0] === $parts[1][0]
+                    || !in_array($parts[0][2] . $parts[1][2], $entered ? [''] : ['', '⁺⁻'], true)) {
+                return null;
+            }
+            $pairs[] = implode('|', $pair);
+        }
+        return count(array_unique($pairs)) !== count($pairs) ? null : array_merge($entered ? [[-8, 8, 0], [-8, 8, 0]] : [],
+            $numbers === 5 && $entered ? [null] : [], array_fill(0, count($ions), [1, 12, 0]));
+    }
+    if ($kind === 'bond-gap') {
+        $bonds = plotList($g, 'data-bonds');
+        $ranked = $g->getAttribute('data-display') === 'rank';
+        $values = [];
+        foreach (plotList($g, 'data-values') as $entry) {
+            if (!preg_match('/^([A-Z][a-z]?) ([0-3](?:\.[0-9])?|4(?:\.0)?)$/D', $entry, $m) || isset($values[$m[1]])) {
+                return null;
+            }
+            $values[$m[1]] = $m[2];
+        }
+        $axes = 0;
+        foreach ($g->getElementsByTagName('div') as $div) {
+            $axes += in_array('stem-axis', preg_split('/\s+/', $div->getAttribute('class')), true) ? 1 : 0;
+        }
+        if (!$bonds || count($bonds) > 8 || count(array_unique($bonds)) !== count($bonds)
+                || !in_array($g->getAttribute('data-display'), ['', 'rank'], true)
+                || ($axes ? $axes !== 1 || $numbers !== 1 || $ranked : $numbers !== count($bonds) * ($ranked ? 2 : 1))) {
+            return null;
+        }
+        foreach ($bonds as $bond) {
+            $ends = explode('–', $bond);
+            if (count($ends) !== 2 || !isset($values[$ends[0]], $values[$ends[1]])) {
+                return null;
+            }
+        }
+        $ranges = [];
+        for ($i = 0; $i < $numbers; $i++) {
+            $ranges[] = $ranked && $i % 2 ? [1, 9, 0] : [0, 4, 1];
+        }
+        return $ranges;
     }
     if ($kind === 'formula-count') {
         $formula = $g->getAttribute('data-formula');
@@ -128,6 +181,25 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             return null;
         }
         return array_map(fn($limit, $p) => [0, $limit, (int)$p], $limits, $places);
+    }
+    if ($kind === 'ion-charge') {
+        $mode = $g->getAttribute('data-display');
+        $valence = $mode === 'valence';
+        if (!in_array($mode, ['', 'valence', 'transfer'], true) || $size > ($valence ? 8 : 4)
+                || $numbers !== $size * ($valence ? 2 : 1)) {
+            return null;
+        }
+        return array_merge(...array_fill(0, $size, $valence ? [[0, 8, 0], [-8, 8, 0]] : [[-8, 8, 0]]));
+    }
+    if ($kind === 'shared-pairs') {
+        $limits = ['pairs' => [[0, 8, 0]], 'electrons' => [[0, 16, 0]], 'pairs|electrons' => [[0, 8, 0], [0, 16, 0]]];
+        $row = $limits[$g->getAttribute('data-count')] ?? null;
+        $atoms = plotList($g, 'data-atoms');
+        if (!$row || $size > 6 || $numbers !== $size * count($row) || ($g->hasAttribute('data-atoms')
+                && (count($atoms) !== $size || array_filter($atoms, fn($a) => !preg_match('/^[A-Z][a-z]?(?:–[A-Z][a-z]?)?$/uD', $a))))) {
+            return null;
+        }
+        return array_merge(...array_fill(0, $size, $row));
     }
     if ($kind === 'electrons') {
         return $size === $numbers && $size <= 4 ? array_fill(0, $size, [0, 60, 0]) : null;
@@ -446,6 +518,10 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
             break;
         case 'oxidation':
         case 'electrons':
+        case 'ion-ratio':
+        case 'ion-charge':
+        case 'shared-pairs':
+        case 'bond-gap':
         case 'formula-count':
         case 'formula-mass':
         case 'mole-conversion':
@@ -460,6 +536,9 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
             }
             $valid = true;
             foreach ($fields as $index => $field) {
+                if ($ranges[$index] === null) {
+                    continue;
+                }
                 [$lo, $hi, $digits] = $ranges[$index];
                 $name = $field->getAttribute('name');
                 $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
@@ -471,10 +550,10 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                 }
                 $axis = $xp->query('ancestor::div[contains(concat(" ", normalize-space(@class), " "), " stem-axis ")]',
                     $field)->item(0);
-                if ($axis && ($kind !== 'gas-volumes' || plotValue($axis, 'data-min') !== 0.0
-                        || plotValue($axis, 'data-max') !== $hi || $axis->getAttribute('data-precision') !== (string)$digits
+                if ($axis && (!in_array($kind, ['gas-volumes', 'bond-gap'], true) || plotValue($axis, 'data-min') !== 0.0
+                        || plotValue($axis, 'data-max') !== (float)$hi || $axis->getAttribute('data-precision') !== (string)$digits
                         || abs(plotValue($axis, 'data-step') - 10 ** -$digits) > 1e-10)) {
-                    return "stem-chem $kind needs matching cylinder and axis scales for part " . ($i + 1);
+                    return "stem-chem $kind needs matching drawing and axis scales for part " . ($i + 1);
                 }
             }
             break;

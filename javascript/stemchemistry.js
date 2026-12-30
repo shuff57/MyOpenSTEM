@@ -1974,6 +1974,9 @@ window.stemChemistry = function (ui) {
   }
 
   function subscript(n) { return [...String(n)].map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join(''); }
+  function ionCount(ion, n) {
+    return n === 1 ? ion.body : (ion.group ? '(' + ion.body + ')' : ion.body) + subscript(n);
+  }
 
   // Pair a cation with an anion. With checkboxes each pair toggles the salt
   // that has the same ions. With radio choices the counts are only a sketch,
@@ -1984,14 +1987,13 @@ window.stemChemistry = function (ui) {
     if (ions.length !== 4 || ions.some((ion, i) => !ion || ion.sign !== (i % 2 ? '⁻' : '⁺') || ion.charge > 4) ||
         new Set(ions.map(ion => ion.name)).size !== 4 || numbers.length || selects.length || choices.length < 2 ||
         choices.some(f => f.type !== choices[0].type || f.name.split('[')[0] !== choices[0].name.split('[')[0])) { return; }
-    const part = (ion, n) => n === 1 ? ion.body : (ion.group ? '(' + ion.body + ')' : ion.body) + subscript(n);
     const salts = [];
     if (several) {
       for (const cation of [ions[0], ions[2]]) {
         for (const anion of [ions[1], ions[3]]) {
           let divisor = cation.charge;
           while (anion.charge % divisor || cation.charge % divisor) { divisor--; }
-          const formula = part(cation, anion.charge / divisor) + part(anion, cation.charge / divisor);
+          const formula = ionCount(cation, anion.charge / divisor) + ionCount(anion, cation.charge / divisor);
           salts.push({cation, anion, field:choices.find(f => optionLabel(f) === formula)});
         }
       }
@@ -2062,7 +2064,7 @@ window.stemChemistry = function (ui) {
           marks.replaceChildren(...Array.from({length:total}, () => make('span', '', sign === '⁺' ? '+' : '−')));
         }
       });
-      text(formula, ready ? part(cation, sketch['⁺']) + part(anion, sketch['⁻']) :
+      text(formula, ready ? ionCount(cation, sketch['⁺']) + ionCount(anion, sketch['⁻']) :
         cation || anion ? t('Now pick an ion with the opposite charge.') : t('Pick one ion of each charge.'));
     }
     return sync;
@@ -2148,14 +2150,12 @@ window.stemChemistry = function (ui) {
     return parts.every(Boolean) ? parts.reduce((a, b) => a + b, 0) : 0;
   }
 
-  // One signed scale for one atom. The range is the same for every element.
-  // Show the student's value on each printed atom without adding the values.
-  function oxidationLine(parent, config) {
+  // One signed scale from -8 to 8. The range never changes, so it cannot hint
+  // at an answer. A caller can draw its own view of the value above the scale.
+  function signedLine(parent, config, view) {
     const item = add(parent, 'div', 'sc-beam sc-state');
     const name = add(item, 'strong');
-    const printed = add(item, 'div', 'sc-state-formula');
-    const atoms = add(item, 'div', 'sc-state-atoms');
-    atoms.setAttribute('aria-hidden', 'true');
+    const show = view ? view(item) : null;
     const surface = add(item, 'div', 'sc-surface sc-ruler');
     const svg = svgFrame(surface, 336, 66, 'sc-apparatus');
     const x = v => 168 + 18 * v;
@@ -2175,13 +2175,29 @@ window.stemChemistry = function (ui) {
     const zero = button(tools.querySelector('.sc-fine'), '0', () => enter(range().field, 0));
     tools.querySelector('.sc-clear').before(zero);
     const note = add(item, 'div', 'sc-note');
-    let last = '';
     return instrument(surface, svg, range, (c, v, display, outside) => {
       const known = v !== null && !outside && Number.isInteger(v);
-      const shown = display.trim().replace(/^-/, '−');
       text(name, c.title);
-      const key = c.species + '/' + c.element + '/' + (known ? v : '');
-      if (key !== last) {
+      if (show) { show(c, known ? v : null); }
+      thumb.setAttribute('visibility', v === null || outside ? 'hidden' : 'visible');
+      if (v !== null) { thumb.setAttribute('cx', x(v)); }
+      adjust(c, v, display.trim().replace(/^-/, '−'));
+      label(zero, t('Set to zero') + ' · ' + c.title);
+      zero.disabled = locked(c.field) || v === 0;
+      text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+    });
+  }
+
+  // Show the student's value on each printed atom without adding the values.
+  function oxidationLine(parent, config) {
+    return signedLine(parent, config, item => {
+      const printed = add(item, 'div', 'sc-state-formula');
+      const atoms = add(item, 'div', 'sc-state-atoms');
+      atoms.setAttribute('aria-hidden', 'true');
+      let last = '';
+      return (c, v) => {
+        const key = c.species + '/' + c.element + '/' + (v ?? '');
+        if (key === last) { return; }
         printed.replaceChildren();
         c.species.split(/([A-Z][a-z]?[₀-₉0-9]*)/).filter(Boolean).forEach(piece => {
           add(printed, tokenSymbol(piece) === c.element ? 'mark' : 'span', '', piece);
@@ -2189,17 +2205,11 @@ window.stemChemistry = function (ui) {
         atoms.replaceChildren(...Array.from({length:atomsIn(c.species, c.element)}, () => {
           const atom = make('span', 'sc-state-atom');
           add(atom, 'span', '', c.element);
-          add(atom, 'span', 'sc-state-value', known ? (v < 0 ? '−' + -v : v) : '□');
+          add(atom, 'span', 'sc-state-value', v === null ? '□' : v < 0 ? '−' + -v : v);
           return atom;
         }));
         last = key;
-      }
-      thumb.setAttribute('visibility', v === null || outside ? 'hidden' : 'visible');
-      if (v !== null) { thumb.setAttribute('cx', x(v)); }
-      adjust(c, v, shown);
-      label(zero, t('Set to zero') + ' · ' + c.title);
-      zero.disabled = locked(c.field) || v === 0;
-      text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+      };
     });
   }
 
@@ -2247,8 +2257,327 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  // Tabs for a model that edits one row at a time. A dot marks a row with no
+  // blanks left. It does not say whether the row is right.
+  function rowTabs(model, title, names, rows, select, cls = '') {
+    const tabs = names.length > 1 ? group(model, title, 'sc-samples ' + cls) : null;
+    const picks = tabs ? names.map((name, i) => button(tabs, name, () => select(i))) : [];
+    rows.forEach((fields, i) => fields.forEach(field => {
+      field.addEventListener('focus', () => select(i));
+      field.addEventListener('input', () => select(i));
+    }));
+    return active => picks.forEach((pick, i) => {
+      const done = rows[i].every(f => f.value.trim());
+      pressed(pick, i === active);
+      pick.classList.toggle('sc-answered', done);
+      label(pick, names[i] + (done ? ' · ' + t('answered') : ''));
+    });
+  }
+
+  function superscript(n) {
+    if (!n) { return n === 0 ? '⁰' : ''; }
+    const size = Math.abs(n) === 1 ? '' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[Math.abs(n)];
+    return size + (n < 0 ? '⁻' : '⁺');
+  }
+
+  // Add whole ions to a formula. A tile carries a charge only when the prompt
+  // prints it or the student has entered it. Never total the charges here,
+  // because that sum tells the student whether the formula is neutral.
+  function ionRatio({data, model, numbers, choices, selects}) {
+    const entered = data.display === 'charges';
+    const ions = list(data.ions).map(raw => /^[A-Z][a-z]?$/.test(raw) ? {name:raw, body:raw, sign:''} : ionParts(raw));
+    const counts = entered ? numbers.slice(-2) : numbers;
+    if (choices.length || selects.length || !['', 'charges'].includes(data.display || '') ||
+        !ions.length || ions.length > 12 || ions.length % 2 || counts.length !== ions.length ||
+        (entered && ![4, 5].includes(numbers.length)) ||
+        ions.some((ion, i) => !ion || (ion.sign && (entered || ion.sign !== (i % 2 ? '⁻' : '⁺'))) ||
+          (i % 2 && (ion.body === ions[i - 1].body || !ion.sign !== !ions[i - 1].sign)))) { return; }
+    const pairs = Array.from({length:ions.length / 2}, (_, i) => ions.slice(2 * i, 2 * i + 2));
+    const names = pairs.map(([a, b]) => a.name + ' + ' + b.name);
+    if (new Set(names).size !== names.length) { return; }
+    panel(model, t('Build a formula from ions'), entered ?
+      t('Set the charge of each ion. Then add ions one at a time and check the charges yourself.') :
+      t('Add ions one at a time. The formula shows the counts you set, including any that do not balance.'));
+    let active = 0;
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    const rows = pairs.map((_, i) => counts.slice(2 * i, 2 * i + 2));
+    const tabs = rowTabs(model, t('Ion pairs'), names, rows, select);
+    const scales = entered ? add(model, 'div', 'sc-beams') : null;
+    const charges = entered ? ions.map((ion, i) =>
+      signedLine(scales, () => ({field:numbers[i], title:ion.name + ' · ' + t('Charge')}))) : [];
+    const formula = add(model, 'div', 'sc-built');
+    formula.setAttribute('role', 'status');
+    const trays = [0, 1].map(side => {
+      const row = add(model, 'div', 'sc-charge-row');
+      const change = counter(row, '', () => rows[active][side], 1, 12);
+      const tiles = add(row, 'div', 'sc-ions ' + (side ? 'sc-anion' : 'sc-cation'));
+      tiles.setAttribute('aria-hidden', 'true');
+      const note = add(row, 'div', 'sc-note');
+      return {change, tiles, note};
+    });
+    function sync() {
+      tabs(active);
+      charges.forEach(update => update());
+      const built = trays.map(({change, tiles, note}, side) => {
+        const ion = pairs[active][side], field = rows[active][side];
+        const n = integer(field, 1, 12);
+        const name = ion.name + (entered ? superscript(integer(numbers[side], -8, 8)) : '');
+        change(name);
+        if (tiles.children.length !== (n || 0) || tiles.textContent !== name.repeat(n || 0)) {
+          tiles.replaceChildren(...Array.from({length:n || 0}, () => make('span', '', name)));
+        }
+        text(note, n === null && field.value.trim() ? t('Outside the drawing range. The typed response is kept.') : '');
+        return n === null ? ion.body + '□' : ionCount(ion, n);
+      });
+      text(formula, built.join(''));
+    }
+    return sync;
+  }
+
+  // Signed charges, with an optional count of outer electrons beside each one.
+  // The electron moves in "transfer" are scratch work and never set a charge.
+  function ionCharge({data, model, numbers, choices, selects}) {
+    const mode = data.display || '', valence = mode === 'valence';
+    const size = valence ? 2 : 1, names = distinctLabels(data, numbers.length / size);
+    if (!names || !['', 'valence', 'transfer'].includes(mode) || names.length > (valence ? 8 : 4) ||
+        choices.length || selects.length) { return; }
+    panel(model, valence ? t('Outer electrons and charge') : t('Set each charge'), valence ?
+      t('Pick an atom. Count the outer electrons of the neutral atom, then set the charge of its ion.') :
+      mode ? t('Try the electron changes, then set each charge yourself. Zero and blank are different answers.') :
+        t('Set each signed charge. Zero and blank are different answers.'));
+    let active = 0;
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    const rows = names.map((_, i) => numbers.slice(size * i, size * (i + 1)));
+    const updates = [];
+    const tabs = valence ? rowTabs(model, t('Atoms'), names, rows, select) : null;
+    if (valence) {
+      const row = add(model, 'div', 'sc-electron-row');
+      const change = counter(row, '', () => rows[active][0], 0, 8, true);
+      const marks = add(row, 'div', 'sc-electrons');
+      marks.setAttribute('aria-hidden', 'true');
+      const note = add(row, 'div', 'sc-note');
+      updates.push(() => {
+        const field = rows[active][0], n = integer(field, 0, 8);
+        change(names[active] + ' · ' + t('Outer electrons'));
+        if (marks.children.length !== (n || 0)) {
+          marks.replaceChildren(...Array.from({length:n || 0}, () => make('span', '', 'e⁻')));
+        }
+        text(note, n === null && field.value.trim() ? t('Outside the drawing range. The typed response is kept.') : '');
+      });
+      const beam = add(model, 'div', 'sc-beams');
+      updates.push(signedLine(beam, () => ({field:rows[active][1], title:names[active] + ' · ' + t('Charge')})));
+    } else {
+      if (mode) {
+        const board = add(model, 'div', 'sc-moves');
+        names.forEach(name => {
+          let moved = 0;
+          const row = group(board, name + ' · ' + t('Electron changes'), 'sc-move');
+          add(row, 'strong', '', name);
+          const less = button(row, t('Remove') + ' e⁻', () => { moved--; show(); });
+          const more = button(row, t('Add') + ' e⁻', () => { moved++; show(); });
+          const result = add(row, 'output', 'sc-small');
+          label(less, t('Remove an electron from') + ' ' + name);
+          label(more, t('Add an electron to') + ' ' + name);
+          function show() {
+            less.disabled = moved <= -8;
+            more.disabled = moved >= 8;
+            text(result, !moved ? t('No change yet') : Math.abs(moved) + ' e⁻ ' + (moved < 0 ? t('removed') : t('added')));
+          }
+          show();
+        });
+        add(model, 'div', 'sc-note', t('The electron changes are scratch work and are not submitted.'));
+      }
+      const beams = add(model, 'div', 'sc-beams');
+      names.forEach((name, i) => updates.push(signedLine(beams, () =>
+        ({field:numbers[i], title:name + ' · ' + t('Charge')}))));
+    }
+    function sync() {
+      if (tabs) { tabs(active); }
+      updates.forEach(update => update());
+    }
+    return sync;
+  }
+
+  // Lines come only from the pair count and dots only from the electron count,
+  // so neither answer gives away the other. Bonds to H are never drawn.
+  function sharedPairs({data, model, numbers, choices, selects}) {
+    const measures = list(data.count), size = measures.length;
+    const names = distinctLabels(data, numbers.length / size);
+    const atoms = data.atoms === undefined ? (names || []).map(() => '–') : list(data.atoms);
+    if (!names || !['pairs', 'electrons', 'pairs|electrons'].includes(data.count) || names.length > 6 ||
+        choices.length || selects.length || atoms.length !== names.length ||
+        (data.atoms !== undefined && atoms.some(a => !/^[A-Z][a-z]?(?:–[A-Z][a-z]?)?$/.test(a)))) { return; }
+    panel(model, t('Shared electrons'), size > 1 ?
+      t('Each line is one shared pair. Each dot is one shared electron. Set the two counts separately.') :
+      measures[0] === 'pairs' ? t('Each line is one shared pair. Add one at a time.') :
+        t('Each dot is one shared electron. Add one at a time.'));
+    let active = 0;
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    const tray = group(model, t('Molecules'), 'sc-bonds');
+    const tiles = names.map((name, i) => {
+      const pick = names.length > 1 ? button(tray, '', () => select(i), 'sc-bond-tile') :
+        add(tray, 'div', 'sc-bond-tile');
+      const svg = svgFrame(pick, 96, 74, 'sc-bond-art');
+      const ends = atoms[i].split('–');
+      const marks = draw(svg, 'g', {});
+      ends.forEach((symbol, k) => {
+        const cx = ends.length > 1 ? 18 + 60 * k : 48;
+        draw(svg, 'circle', {cx, cy:28, r:13, class:'sc-core'});
+        draw(svg, 'text', {x:cx, y:33, class:'sc-sign'}, symbol);
+      });
+      add(pick, 'span', '', name);
+      return {pick, marks, lone:ends.length === 1, last:''};
+    });
+    const limits = {pairs:8, electrons:16};
+    const titles = {pairs:t('Shared pairs'), electrons:t('Shared electrons')};
+    const steps = measures.map((m, k) => counter(model, '', () => numbers[active * size + k], 0, limits[m], true));
+    const note = add(model, 'div', 'sc-note');
+    // Fixed places around one atom, so the sketch does not suggest a shape.
+    const places = [[1, 0], [-1, 0], [0, -1], [0, 1], [.7, -.7], [-.7, .7], [.7, .7], [-.7, -.7]];
+    function sync() {
+      tiles.forEach((tile, i) => {
+        const value = m => measures.includes(m) ?
+          integer(numbers[i * size + measures.indexOf(m)], 0, limits[m]) || 0 : 0;
+        const pairs = value('pairs'), dots = value('electrons'), key = pairs + '/' + dots;
+        if (key !== tile.last) {
+          tile.marks.replaceChildren();
+          for (let k = 0; k < pairs; k++) {
+            const [dx, dy] = places[k], y = 28 + 5 * (k - (pairs - 1) / 2);
+            if (tile.lone) { line(tile.marks, 48 + 13 * dx, 28 + 13 * dy, 48 + 26 * dx, 28 + 26 * dy, 'sc-pair-line'); }
+            else { line(tile.marks, 30, y, 66, y, 'sc-pair-line'); }
+          }
+          for (let k = 0; k < dots; k++) {
+            draw(tile.marks, 'circle', {cx:48 + 5.5 * (k - (dots - 1) / 2), cy:65, r:2.2, class:'sc-warm'});
+          }
+          tile.last = key;
+        }
+        if (names.length > 1) {
+          const done = numbers.slice(i * size, (i + 1) * size).every(f => f.value.trim());
+          pressed(tile.pick, i === active);
+          label(tile.pick, names[i] + (done ? ' · ' + t('answered') : ''));
+        }
+      });
+      steps.forEach((step, k) => step(names[active] + ' · ' + titles[measures[k]]));
+      text(note, measures.some((m, k) => {
+        const field = numbers[active * size + k];
+        return field.value.trim() && integer(field, 0, limits[m]) === null;
+      }) ? t('Outside the drawing range. The typed response is kept.') : '');
+    }
+    numbers.forEach((field, i) => {
+      field.addEventListener('focus', () => select(Math.floor(i / size)));
+      field.addEventListener('input', () => select(Math.floor(i / size)));
+    });
+    return sync;
+  }
+
+  // Place both atoms of a bond on the printed scale. The student sets the gap
+  // on a second scale of the same length. Never print the gap, a cutoff or a
+  // partial charge. The order list repeats the student's own ranks.
+  function bondGap({data, root, model, numbers, choices, selects}) {
+    const bonds = list(data.bonds).map(name => ({name, ends:name.split('–')}));
+    const ranked = data.display === 'rank', size = ranked ? 2 : 1;
+    const values = Object.create(null);
+    for (const entry of list(data.values)) {
+      const match = entry.match(/^([A-Z][a-z]?) ([0-3](?:\.\d)?|4(?:\.0)?)$/);
+      if (!match || match[1] in values) { return; }
+      values[match[1]] = match[2];
+    }
+    // One field inside a native axis keeps that axis as its control.
+    const view = numbers.length === 1 && root.contains(numbers[0].closest('.stem-axis'));
+    if (choices.length || selects.length || !['', 'rank'].includes(data.display || '') || !bonds.length ||
+        bonds.length > 8 || new Set(bonds.map(b => b.name)).size !== bonds.length || (view && ranked) ||
+        (!view && numbers.length !== bonds.length * size) ||
+        bonds.some(({ends}) => ends.length !== 2 || ends.some(e => !(e in values)))) { return; }
+    panel(model, t('Electronegativity scale'), view ?
+      t('Both atoms sit at their printed values. Read the distance between them and set your answer below.') :
+      ranked ? t('Pick a bond and compare its two atoms. Set the difference on the lower scale, then give the bond a rank.') :
+        t('Pick a bond and compare its two atoms. Set the difference on the lower scale.'));
+    let active = 0;
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    const rows = bonds.map((_, i) => view ? [] : numbers.slice(i * size, (i + 1) * size));
+    const tabs = view && bonds.length > 1 ? group(model, t('Bonds'), 'sc-samples') : null;
+    const picks = tabs ? bonds.map((b, i) => button(tabs, b.name, () => select(i))) : [];
+    const mark = view ? null : rowTabs(model, t('Bonds'), bonds.map(b => b.name), rows, select);
+    const x = v => 28 + 71 * v;
+    const item = add(model, 'div', 'sc-beam sc-gap');
+    const name = add(item, 'strong');
+    item.setAttribute('role', 'group');
+    const board = svgFrame(item, 340, view ? 112 : 92, 'sc-apparatus sc-gap-art');
+    function ruler(svg, y, numbersAt) {
+      line(svg, x(0), y, x(4), y);
+      for (let k = 0; k <= 40; k++) { line(svg, x(k / 10), y, x(k / 10), y + (k % 10 ? k % 5 ? 4 : 7 : 11)); }
+      if (numbersAt) { for (let k = 0; k <= 4; k++) { word(svg, x(k), numbersAt, k); } }
+    }
+    ruler(board, 46, view ? 106 : 0);
+    // One atom above the scale and one below, so equal values stay readable.
+    const atoms = [0, 1].map(side => {
+      const g = draw(board, 'g', {});
+      draw(g, 'path', {d:side ? 'M0 47L-6 60H6Z' : 'M0 45L-6 32H6Z', class:side ? 'sc-warm' : 'sc-cool'});
+      const caption = draw(g, 'text', {y:side ? 79 : 25, 'text-anchor':'middle', class:'sc-tick-text'});
+      return {g, caption};
+    });
+    let gap = null, rank = null, order = null;
+    if (!view) {
+      const surface = add(item, 'div', 'sc-surface sc-ruler');
+      const svg = svgFrame(surface, 340, 58, 'sc-apparatus sc-gap-art');
+      ruler(svg, 20, 47);
+      const span = bar(svg, x(0), 16, 0, 8, 'sc-warm', 2);
+      const thumb = draw(svg, 'circle', {cy:20, r:9, class:'sc-thumb'});
+      const config = () => ({field:rows[active][0], digits:1, step:.1, lo:0, hi:4, unit:'',
+        title:bonds[active].name + ' · ' + t('Difference'), map:point => (point.x - 28) / 71});
+      const tools = add(item, 'div', 'sc-tools sc-beam-edit');
+      const adjust = adjustments(tools, config);
+      const zero = button(tools.querySelector('.sc-fine'), '0', () => enter(rows[active][0], '0.0'));
+      tools.querySelector('.sc-clear').before(zero);
+      const note = add(item, 'div', 'sc-note');
+      gap = instrument(surface, svg, config, (c, v, display, outside) => {
+        const hidden = v === null || outside;
+        thumb.setAttribute('visibility', hidden ? 'hidden' : 'visible');
+        span.setAttribute('width', hidden ? 0 : 71 * v);
+        if (v !== null) { thumb.setAttribute('cx', x(v)); }
+        adjust(c, v, display);
+        label(zero, t('Set to zero') + ' · ' + c.title);
+        zero.disabled = locked(c.field) || v === 0;
+        text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+      });
+      if (ranked) {
+        rank = counter(model, '', () => rows[active][1], 1, 9);
+        order = add(model, 'ol', 'sc-order');
+        label(order, t('Your order'));
+      }
+    }
+    let last = null;
+    function sync() {
+      const bond = bonds[active];
+      picks.forEach((pick, i) => pressed(pick, i === active));
+      if (mark) { mark(active); }
+      text(name, bond.name);
+      atoms.forEach(({g, caption}, side) => {
+        const symbol = bond.ends[side];
+        g.setAttribute('transform', 'translate(' + x(+values[symbol]) + ' 0)');
+        text(caption, symbol + ' ' + values[symbol]);
+      });
+      label(item, bond.name + ' · ' + bond.ends.map(e => e + ' ' + values[e]).join(' · '));
+      if (gap) { gap(); }
+      if (!rank) { return; }
+      rank(bond.name + ' · ' + t('Rank'));
+      const given = rows.map(fields => integer(fields[1], 1, 9)), key = given.join();
+      if (key === last) { return; }
+      last = key;
+      order.replaceChildren(...[...new Set(given)].filter(n => n !== null).sort((a, b) => a - b).map(n => {
+        const li = make('li');
+        add(li, 'strong', '', n);
+        bonds.forEach((b, i) => { if (given[i] === n) { add(li, 'span', '', b.name); } });
+        return li;
+      }));
+      order.hidden = !order.children.length;
+    }
+    return sync;
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
     'ion-exchange':ionExchange, 'proton-transfer':protonTransfer, electrons, oxidation,
+    'ion-ratio':ionRatio, 'ion-charge':ionCharge, 'shared-pairs':sharedPairs, 'bond-gap':bondGap,
     'formula-count':formulaCount, 'formula-mass':formulaMass, 'mole-conversion':moleConversion,
     'mole-ratio':moleRatio, 'reactant-comparison':reactionScales, yield:reactionScales,
     'reactant-roles':reactantRoles, 'particle-pairs':particlePairs,
