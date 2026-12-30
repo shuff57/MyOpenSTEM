@@ -88,9 +88,14 @@ export async function studentWord(sheet, root) {
             add(block, 'p', 'For keyboard entry, describe positions relative to the origin. Add lines as needed.');
             for (let i = 1; i <= count; i++) add(block, 'p', 'Entry ' + i + '   _______________________________________');
         }
-        for (const image of prompt.querySelectorAll('img[data-answer-spaces]')) {
+        const pictures = prompt.querySelectorAll('img');
+        for (const [index, image] of pictures.entries()) {
+            if (!image.dataset.answerSpaces) continue;
+            const option = image.closest('[role="group"] > ol[type="A" i] > li, [role="radiogroup"] > ol[type="A" i] > li');
+            const label = option ? ', choice ' + String.fromCharCode(65 + [...option.parentElement.children].indexOf(option))
+                : pictures.length > 1 ? ', picture ' + (index + 1) : '';
             const positions = Array.from({length: Number(image.dataset.answerSpaces)}, (_, i) => (i + 1) + '. __________');
-            add(block, 'p', 'For keyboard entry    ' + positions.join('     '));
+            add(block, 'p', 'For keyboard entry' + label + '    ' + positions.join('     '));
         }
         blocks.push(block);
     }

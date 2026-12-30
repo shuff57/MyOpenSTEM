@@ -173,7 +173,8 @@ export function formatPrompt(element, item, format = 'print') {
     } else if (item.parts.length > 1) {
         const summary = element.ownerDocument.createElement('p');
         summary.className = 'sheet-part-points';
-        const spaces = element.querySelector('img[data-answer-spaces]')?.dataset.answerSpaces;
+        const numbered = element.querySelectorAll('img[data-answer-spaces]');
+        const spaces = numbered.length === 1 && numbered[0].dataset.answerSpaces;
         summary.textContent = Number(spaces) === item.parts.length && item.parts.every(n => n === item.parts[0])
             ? spaces + ' spaces · ' + partPoints(item, item.parts[0]) + ' each'
             : partSummary(item);

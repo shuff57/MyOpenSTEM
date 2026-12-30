@@ -4,20 +4,11 @@
 // teacher key, so a reopened file does not depend on a live question bank.
 function stemWorksheetDiagram($diagram): ?array {
     if (!is_array($diagram)) return null;
-    $source = $diagram['source'] ?? $diagram['id'] ?? null;
-    // A flattened worksheet image has no generator or movable covers.
-    // Its generated description can list up to 100 numbered positions.
-    if ($source === null && isset($diagram['answerSpaces'])) {
-        $count = $diagram['answerSpaces'];
-        if (!is_int($count) || $count < 1 || $count > 100) {
-            throw new InvalidArgumentException(_('Check the number of answer spaces on the worksheet picture.'));
-        }
-        return ['alt' => stemStudioText($diagram['alt'] ?? '', 5000, true), 'answerSpaces' => $count];
-    }
     // Studio asks for this text explicitly in the student description field.
     // Keep it separate from arbitrary image metadata and generator settings.
     $alt = stemStudioText($diagram['alt'] ?? '', 500);
     $description = $alt === '' ? [] : ['alt' => $alt];
+    $source = $diagram['source'] ?? $diagram['id'] ?? null;
     if ($source === null || (is_string($source) && preg_match('/^studio-[a-f0-9]{64}$/D', $source))) {
         return $description ?: null; // An uploaded image has no generator.
     }
@@ -32,6 +23,46 @@ function stemWorksheetDiagram($diagram): ?array {
         if (!is_scalar($value) || !preg_match('/^[a-zA-Z0-9_-]{1,90}$/D', (string)$key)) throw new InvalidArgumentException(_('Check the figure settings.'));
     }
     return ['source' => $source, 'params' => $params] + $description;
+}
+
+// A flattened package has no generator or movable covers. Bind public
+// descriptions to both position and asset, after stripping all raw HTML
+// attributes. Two choices can use the same bytes with different labels.
+function stemWorksheetStudentPictures(string &$html, $pictures): array {
+    if (!is_array($pictures) || !array_is_list($pictures)) {
+        throw new InvalidArgumentException(_('Check the worksheet picture descriptions.'));
+    }
+    if (!$pictures) return [];
+    $doc = stemWorksheetDom($html);
+    $images = $doc->getElementsByTagName('img');
+    $clean = [];
+    foreach ($pictures as $index => $picture) {
+        $id = $picture['asset'] ?? null;
+        if (count($pictures) !== $images->length || !is_string($id) ||
+            $images[$index]->getAttribute('src') !== '#stem-worksheet-figure-' . $id) {
+            throw new InvalidArgumentException(_('Restore the original worksheet pictures to keep their descriptions in order.'));
+        }
+        $entry = ['asset' => $id];
+        $image = $images[$index];
+        $count = $picture['answerSpaces'] ?? null;
+        if ($count !== null && (!is_int($count) || $count < 1 || $count > 100)) {
+            throw new InvalidArgumentException(_('Check the number of answer spaces on the worksheet picture.'));
+        }
+        if (isset($picture['alt']) || $count !== null) {
+            // The generated description can list up to 100 numbered positions.
+            $entry['alt'] = stemStudioText($picture['alt'] ?? '', $count ? 5000 : 500, true);
+            $image->setAttribute('alt', $entry['alt']);
+            $image->setAttribute('data-student-description', 'true');
+        }
+        if ($count !== null) {
+            $entry['answerSpaces'] = $count;
+            $image->setAttribute('class', 'worksheet-pinned');
+            $image->setAttribute('data-answer-spaces', (string)$count);
+        }
+        $clean[] = $entry;
+    }
+    $html = stemWorksheetBody($doc);
+    return $clean;
 }
 
 // Published questions retain their public artwork path, but may no longer
@@ -99,6 +130,10 @@ function stemWorksheetContent(array $item): array {
     $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
     $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000), origin: 'file',
         studentAlt: $diagram['alt'] ?? null);
+    $pictures = stemWorksheetStudentPictures($html, $item['studentPictures'] ?? []);
+    if ($pictures && (!empty($item['masks']) || preg_match('/class="[^"]*\bstudio-answer-pin\b/', $html))) {
+        throw new InvalidArgumentException(_('Use the original editable worksheet to move numbered spaces on a flattened picture.'));
+    }
     $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000), origin: 'file');
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
@@ -121,6 +156,7 @@ function stemWorksheetContent(array $item): array {
     }
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
+    if ($pictures) $clean['studentPictures'] = $pictures;
     // A teacher-only list of accepted letter sets for each select-all part.
     // Keep the printed key editable. The exporter checks both against the
     // current choices before transferring any machine-readable selection.
@@ -319,17 +355,6 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
         }
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
-        // Restore the same keyboard fields and print size as a newly
-        // flattened picture. Never trust data attributes in an edited file.
-        if (isset($form['diagram']['answerSpaces']) && !isset($item['masks'])) {
-            $doc = stemWorksheetDom($item['html']);
-            $images = $doc->getElementsByTagName('img');
-            if ($images->length === 1 && str_starts_with($images[0]->getAttribute('src'), '#stem-worksheet-figure-')) {
-                $images[0]->setAttribute('class', 'worksheet-pinned');
-                $images[0]->setAttribute('data-answer-spaces', (string)$form['diagram']['answerSpaces']);
-                $item['html'] = stemWorksheetBody($doc);
-            }
-        }
         if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);
         if ($output === 'vershion') {
             if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];

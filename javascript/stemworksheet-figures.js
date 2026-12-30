@@ -129,11 +129,19 @@ export async function checkWorksheetFigures(tools, sheet, version, privateFile =
 }
 
 export function figureActions({root, tools, node, field, button, run, parent, data, figures, where, update, change}) {
-    if (!tools || !data.html.includes('<img')) return;
+    if (!data.html.includes('<img')) return;
     const source = data.diagram?.source;
     const pins = data.html.includes('studio-answer-pin');
+    if (!source && !pins) {
+        // Flattened pictures can be reviewed without a live generator.
+        const pictures = data.studentPictures || [data.diagram];
+        for (const [index, picture] of pictures.entries()) {
+            if (picture?.alt) node('p', 'Student description for picture ' + (index + 1) + ' — ' + picture.alt, parent);
+        }
+        return;
+    }
     const content = fragment(data.html);
-    if (content.querySelectorAll('img').length !== 1 || (!pins && !source)) return;
+    if (!tools || content.querySelectorAll('img').length !== 1) return;
     const actions = node('div', null, parent);
     actions.className = 'ws-actions';
     if (source) button('Edit figure', actions, () => open(false));

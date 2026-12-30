@@ -6,6 +6,8 @@ No web server, database, account, or student material is used. Every browser
 request is intercepted. Set CHROME_BIN to use an installed Chromium browser.
 """
 import base64
+from copy import deepcopy
+import hashlib
 from io import BytesIO
 import json
 import mimetypes
@@ -31,7 +33,7 @@ $data = json_decode(base64_decode('%s'), true, 512, JSON_THROW_ON_ERROR);
 try {
     $sheet = isset($data['format']) ? vershionWorksheet($data) : stemStudioValidateWorksheet($data);
     $result = [];
-    foreach (['print', 'docx', 'vershion', 'key'] as $format) {
+    foreach (['print', 'docx', 'vershion', 'key', 'json'] as $format) {
         $result[$format] = stemWorksheetCheck($sheet, ['output' => $format, 'reviewPictureChoices' => %s]);
     }
     echo json_encode($result, JSON_THROW_ON_ERROR);
@@ -489,6 +491,14 @@ def assert_choice_instructions(page):
             doc = archive.read('word/document.xml')
             assert doc.count(one.encode()) == 3 and doc.count(many.encode()) == 3
             assert b'A: AA' not in doc and b'B: BB' not in doc and PRIVATE.encode() not in doc
+    # The current control wins over either stock hint left in an edited file.
+    records[0]['allowMultiple'] = True
+    records[1]['allowMultiple'] = False
+    updated = project(package)
+    changed = exchange(page, updated['vershion'])['file']['questionBanks'][0]['record']['bank']['questions']
+    for original, current, stale in ((changed[0], many, one), (changed[1], one, many)):
+        text = json.dumps(original['stem'])
+        assert text.count(current) == 1 and stale not in text
     # Keep edited wording even if an editor leaves the generated tag in place.
     hint = next(p for p in records[0]['stem']['content'] if p.get('worksheetChoiceHint'))
     hint['content'][0]['text'] = 'TEACHER_WORDING'
@@ -852,6 +862,134 @@ def assert_picture_reopen(page):
         with word_archive(page, data['docx']) as archive:
             document = ElementTree.fromstring(archive.read('word/document.xml'))
             assert [n.get('descr') for n in document.iterfind('.//{*}docPr')] == [p['alt'] for p in pictures]
+    # An edited public description wins over the automatic wave samples.
+    pictures[2].update(worksheetStudentAlt='EDITED_WAVE', alt=PRIVATE)
+    edited = project(package)
+    assert PRIVATE not in json.dumps(edited['print'])
+    with word_archive(page, edited['docx']) as archive:
+        assert b'EDITED_WAVE' in archive.read('word/document.xml')
+    again = exchange(page, edited['vershion'])['file']['questionBanks'][0]['record']['bank']['questions']
+    assert image(again[2]['stem'])['worksheetStudentAlt'] == 'EDITED_WAVE'
+
+
+def assert_composite_pictures(page):
+    # Use the same pixels for two options. A separate prompt also has a
+    # flattened numbered field. No raw image metadata is student-facing.
+    img = '<img src="/img/studio/box-plot.png">'
+    choice = '<div role="radiogroup"><ol type="A"><li>' + img + '</li><li>{}</li></ol></div>'
+    source = worksheet(
+        {'html': '<div class="studio-diagram">FIELD<div><img src="/img/quickscience/punnett-square.png">' +
+                 '<span class="studio-answer-pin" style="left:46%;top:50%">1 __________</span></div></div>'},
+        {'html': 'PAIR' + choice.format(img), 'key': 'A:'},
+        {'html': 'PROMPT' + choice.format('BB'), 'key': 'B: BB'})
+    package = exchange(page, project(source)['vershion'])['file']
+    bank = package['questionBanks'][0]['record']
+    field, pair, mixed = bank['bank']['questions']
+    pinned = next(b for b in field['stem']['content'] if b['type'] == 'block-image')
+    mixed['stem']['content'].insert(0, deepcopy(pinned))
+    mixed['choices'][0]['content']['content'][0] = deepcopy(pinned)
+    # A desktop editor can embed the original PNG. A private Studio save
+    # rasterizes it afresh, so both descriptions need the resulting media ID.
+    original = (ROOT / 'img/studio/box-plot.png').read_bytes()
+    asset = 'sha256:' + hashlib.sha256(original).hexdigest()
+    box = next(m for m in bank['media'] if m['id'] != pinned['asset'])
+    box.update(id=asset, data=base64.b64encode(original).decode())
+    for option in pair['choices']:
+        option['content']['content'][0]['asset'] = asset
+    labels = ['LEFT_OPTION', 'RIGHT_OPTION', 'THIRD_OPTION']
+    for option, label in zip([*pair['choices'], mixed['choices'][0]], labels):
+        picture = option['content']['content'][0]
+        assert picture['type'] == 'block-image'
+        picture.update(alt=PRIVATE, worksheetStudentAlt=label)
+    expected = [pinned['alt'], *labels[:2], pinned['alt'], labels[2]]
+    for _ in range(2):
+        data = project(package)
+        assert 'error' not in data, data.get('error')
+        assert PRIVATE not in json.dumps(data['print']) and 'studentPictures' not in json.dumps(data['print'])
+        review = page.evaluate("""async sheet => {
+            const {figureActions, unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
+            const parent = document.createElement('div');
+            const node = (name, text, element) => {
+                const child = document.createElement(name);
+                child.textContent = text;
+                element.append(child);
+                return child;
+            };
+            for (const data of sheet.questions) figureActions({node, parent, data});
+            return {text:[...parent.children].map(el=>el.textContent), checks:unverifiedPictures(sheet).length};
+        }""", data['json'])
+        assert review['checks'] == 5
+        assert review['text'] == [f'Student description for picture {n} — {alt}'
+                                  for n, alt in zip([1, 1, 2, 1, 2], expected)]
+        saved = page.evaluate("""async sheet => {
+            const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+            return resolveMedia(sheet, true);
+        }""", data['json'])
+        pictures = saved['questions'][1]['studentPictures']
+        assert pictures[0]['asset'] == pictures[1]['asset'] and pictures[0]['asset'] in saved['figures']
+        data = project(saved)
+        assert 'error' not in data, data.get('error')
+        with word_archive(page, data['docx']) as archive:
+            doc = archive.read('word/document.xml')
+            assert [n.get('descr') for n in ElementTree.fromstring(doc).iterfind('.//{*}docPr')] == expected
+            assert doc.count(b'For keyboard entry') == 3 and doc.count(b'1. __________') == 3
+            assert b'For keyboard entry, picture 1' in doc and b'For keyboard entry, choice A' in doc
+            assert PRIVATE.encode() not in doc
+        package = exchange(page, data['vershion'])['file']
+        bank = package['questionBanks'][0]['record']
+        assert len(bank['media']) == 2 and PRIVATE not in json.dumps(package)
+        field, pair, mixed = bank['bank']['questions']
+        assert [c['correct'] for c in pair['choices']] == [True, False]
+        assert [c['correct'] for c in mixed['choices']] == [False, True]
+        assert [c['content']['content'][0]['worksheetStudentAlt'] for c in pair['choices']] == labels[:2]
+        assert next(n for n in mixed['stem']['content'] if n['type'] == 'block-image')['worksheetAnswerSpaces'] == 1
+        option = mixed['choices'][0]['content']['content'][0]
+        assert option['worksheetAnswerSpaces'] == 1 and option['worksheetStudentAlt'] == labels[2]
+
+    saved['questions'][0]['masks'] = [{'x': 10, 'y': 20}]
+    assert 'flattened picture' in project(saved)['error']
+    del saved['questions'][0]['masks']
+    saved['questions'][1]['studentPictures'][0]['asset'] = '0' * 64
+    assert 'Restore the original worksheet pictures' in project(saved)['error']
+    option['worksheetStudentAlt'] = 'Figure'
+    option['worksheetAnswerSpaces'] = 100
+    saved = exchange(page, project(package)['vershion'])['file']
+    assert 'error' not in project(saved)
+    choices = saved['questionBanks'][0]['record']['bank']['questions'][2]['choices']
+    assert choices[0]['content']['content'][0]['worksheetAnswerSpaces'] == 100
+    option.pop('worksheetStudentAlt')
+    assert 'answer spaces' in project(package)['error']
+    pair['choices'][0]['hidden'] = True
+    assert 'hidden' in project(package)['error']
+
+
+def assert_hidden_pictures(page):
+    # A rejected key image must never supply a description or answer spaces
+    # for a visible picture, even when the same media bytes are reused.
+    source = worksheet({'html': '<img src="/img/studio/box-plot.png"> BLANK_MARK ____', 'key': 'K1',
+                        'diagram': {'alt': 'PUBLIC_MARK'}})
+    package = exchange(page, project(source)['vershion'])['file']
+    record = package['questionBanks'][0]['record']['bank']['questions'][0]
+    assert record['type'] == 'fill-in-the-blank'
+    blocks = record['stem']['content']
+    picture = next(b for b in blocks if b['type'] == 'block-image')
+    secret = dict(picture, worksheetStudentAlt=PRIVATE, worksheetAnswerSpaces=42)
+    blank = next(n for b in blocks for n in b.get('content', []) if n['type'] == 'blank')
+    solution = blank['content']
+    for hidden in (secret, dict(secret, type='inline-image'), {'type': 'paragraph', 'content': [secret]},
+                   dict(secret, asset='sha256:' + '0' * 64)):
+        blank['content'] = [hidden]
+        assert 'answer contains a picture' in project(package)['error']
+    blank['content'] = solution
+    for hidden in (dict(secret, hidden=True), dict(secret, visible=False),
+                   {'type': 'paragraph', 'hidden': True, 'content': [secret]}):
+        blocks.append(hidden)
+        assert 'hidden' in project(package)['error']
+        blocks.pop()
+    for node in (package['exams'][0]['positions'][0], record, record['stem'], picture):
+        node['hidden'] = True
+        assert 'hidden' in project(package)['error']
+        del node['hidden']
 
 
 def word_archive(page, sheet):
@@ -1127,6 +1265,9 @@ def main():
         print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_picture_reopen(page)
         print('Passed student descriptions and numbered Word fields through package reopen and re-export')
+        assert_composite_pictures(page)
+        assert_hidden_pictures(page)
+        print('Passed repeated pictures, separate choice labels and rejected hidden images')
         assert_scoring(page)
         print('Passed native scoring, work space, part labels and package reopen checks')
         assert_documents(page)

@@ -418,6 +418,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 delete data.wholeScoreParts;
                 data.issue = '';
                 delete data.diagram;
+                delete data.studentPictures;
                 item.lines ||= 2;
                 change(true);
             });
