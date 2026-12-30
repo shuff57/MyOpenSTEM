@@ -511,6 +511,20 @@ def check_teacher_screens_lead(browser):
         go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
         said, bar = page.locator(".stem-who-sum p").bounding_box(), page.locator(".stem-who-sum .stem-bar").bounding_box()
         assert page.locator(".stem-who-sum p").inner_text() == "6 of 8 finished"
+        assert page.locator(".stem-who-none .stem-who-how").inner_text() == "Missing"
+        assert "below 60%" in page.locator(".stem-who .stem-gb-key").inner_text()
+        form = page.locator(".stem-who-sum form")
+        assert form.get_by_role("button", name="Message 2 who haven’t finished").is_visible()
+        wanted = [parse_qs(urlsplit(a.get_attribute("href")).query)["uid"][0]
+                  for a in page.locator(".stem-who-none li > a, .stem-who-started li > a").all()]
+        assert len(wanted) == 2 and sorted(wanted) == sorted(form.locator("input").evaluate_all("all => all.map(i => i.value)"))
+        assert "masssend=Message" in form.get_attribute("action") and form.locator("[name=message]").count() == 0
+        form.get_by_role("button").click()  # open a blank draft only
+        page.get_by_role("heading", name="Message 2 students").wait_for()
+        assert sorted(page.locator("[name=tolist]").input_value().split(",")) == sorted(wanted)
+        assert page.locator("[name=subject]").input_value() == "" and not page.locator("[name=aidselect]").count()
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        page.locator(".stem-who-sum .stem-bar").wait_for()
         assert 0 <= bar["x"] - said["x"] - said["width"] <= 24 and said["y"] <= bar["y"] <= said["y"] + said["height"], (said, bar)
         state = page.locator(".stem-state").inner_text()
         assert "Was due" in state and "Past due" not in state, state
@@ -538,6 +552,9 @@ def check_teacher_screens_lead(browser):
                                                    "Inequalities homework"], work
         trouble = page.locator(".stem-trouble")
         assert trouble.locator("li").count() == 8 and trouble.locator("li:visible").count() == 5
+        assert trouble.locator("h3").count() == 2, "each question group should name its assignment"
+        assert trouble.locator("li").first.locator("span").first.inner_text().startswith("Question ")
+        assert page.locator(".stem-gb-key").is_visible()
         trouble.locator("summary").click()
         assert trouble.locator("li:visible").count() == 8 and overflow(page) <= 0
         trouble.get_by_role("link", name="Match slope and y-intercept to an equation").click()
@@ -3686,6 +3703,8 @@ def check_roster(browser):
             [row.querySelector('th a')?.textContent.replace(/\\s+/g, ' ').trim(), row.querySelector('.stem-row-total')?.textContent.replace('so far', '').trim()]))""")
         go(page, "/course/listusers.php?cid=1")
         assert page.locator("h1").inner_text() == "Students (8)", page.locator("h1").inner_text()
+        assert "below 60%" in page.locator(".stem-gb-key").inner_text()
+        assert "or unfinished" in page.locator("#myTable thead").inner_text()
         rows = {row[1].strip(): row for row in page.evaluate(
             "[...document.querySelectorAll('#myTable tbody tr')].map(row => [row.cells[0].innerText, row.cells[1].querySelector('a').innerText,"
             "...[...row.cells].slice(2).map(cell => cell.innerText)])")}

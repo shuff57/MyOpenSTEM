@@ -1497,6 +1497,9 @@ function gbstudisp($stu) {
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" class="stem-needs-tick" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg);
 		echo ' <button type="button" class="stem-gb-done">', _('Done'), '</button></div>';
 	}
+	if ($stemStaff && empty($stemPrinting)) {
+		echo stemScoreKey(_('missing, or a final score below 60%'));
+	}
 	$stemRows = isset($stemFold) ? ob_get_clean() : '';
 	if ($stemStaff && $isteacher) {
 		echo stemTroubleList(stemMissedQuestions($cid, $stu), $assessGbUrl . '?' . Sanitize::generateQueryStringFromMap(['stu' => $stu, 'cid' => $cid, 'uid' => $gbt[1][4][0]]));
@@ -2650,8 +2653,7 @@ function gbinstrdisp() {
 		echo $stemCells, '</tr>';
 	}
 	echo "</tbody></table></div></div>";
-	echo $stemEmpty ? '' : '<p class="stem-gb-key"><span><span class="stem-low stem-low-key">' . _('Shaded') . '</span> ' . _('missing, or a final score below 60%') . '</span>'
-		. ($stemSigns ? ' <span>' . stemFeedbackSign('') . ' ' . _('you wrote feedback') . '</span>' : '') . '</p>';
+	echo $stemEmpty ? '' : stemScoreKey(_('missing, or a final score below 60%'), $stemSigns);
 	if ($n>0) {
 		$sarr = array_merge($sortarr, array_fill(0,$n,"'N'"));
 	} else {

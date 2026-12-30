@@ -827,7 +827,7 @@ if ($overwriteBody==1) {
 		}
 		if ($showwork) {
 			$columns[] = [_('Grade').'<small class="stem-gb-sub">'._('so far').'</small>', '"N"', 'c', _('Lowest grade')];
-			$columns[] = [_('Missing'), '"N"', '', _('Most missing'), 'descending'];
+			$columns[] = [_('Missing').'<small class="stem-gb-sub">'._('or unfinished').'</small>', '"N"', '', _('Most missing'), 'descending'];
 		}
 		$columns[] = [_('Last visit'), '"D"', '', _('Longest away')];
 		if ($haslatepasses) {
@@ -863,6 +863,9 @@ if ($overwriteBody==1) {
 			echo '<p>', _('No students match this section.'), '</p>';
 		} else {
 ?>
+	<?php if ($showwork) { ?>
+	<p class="stem-roster-word stem-roster-context"><?= _('Grades so far') ?></p>
+	<?php } ?>
 	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Students table') ?>">
 	<table class="gb stem-roster" id=myTable>
 	<caption class="sr-only"><?php echo _('Students'); ?></caption>
@@ -954,6 +957,7 @@ if ($overwriteBody==1) {
 		</tbody>
 	</table>
 	</div>
+	<?= $showwork ? stemScoreKey(_('grade so far below 60%')) : '' ?>
 	<?= stemRosterBar($cid, $canMessage, $numstu != $numunlocked) ?>
 	<script type="text/javascript">
 		initSortTable('myTable',Array(false,<?= implode(',', array_column($columns, 1)) ?>,false),false);

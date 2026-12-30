@@ -363,8 +363,9 @@
 
 	//names by how far they've got, above the score table
 	$stemNeedsGrading = $stemStarted = [];
+	require_once '../includes/stemprogress.php';
+	$stemLimited = isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
 	if ($aver > 1) {
-		require_once "../includes/stemprogress.php";
 		$roster = $names = [];
 		foreach ($lines as $line) {
 			if ($line['locked'] > 0) { continue; }
@@ -384,6 +385,9 @@
 		}
 		foreach ($lines as $line) {
 			$stemWhen[$line['userid']] = (int) $line['lastchange'];
+			if (!$stemLimited && $line['thisenddate'] < $now && in_array($line['userid'], $groups['none'])) {
+				$detail[$line['userid']] = _('Missing');
+			}
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
 				$stemScores[$line['userid']] = 100 * $line['score'] / $totalpossible;
 				$detail[$line['userid']] = stemScore($line['score'], $totalpossible, $stemMarks);
@@ -403,7 +407,7 @@
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
-			. _('All scores') . '</summary>';
+			. _('Scores and grading options') . '</summary>';
 	}
 
 	if ($hasUA > 0) {
@@ -459,8 +463,6 @@
 		$assessGbUrl = "../assess2/gbviewassess.php?";
 	}
 
-	require_once '../includes/stemprogress.php';
-	$stemLimited = isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
 	$lc = 1;
 	$n = 0;
 	$ntime = 0;
