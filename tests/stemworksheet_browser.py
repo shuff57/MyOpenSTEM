@@ -1581,7 +1581,7 @@ def assert_teacher_word(page):
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
     large['questions'][2]['key'] = 'W' * 9997 + 'END'
     large['questions'][3]['key'] = r'\(5−3\), \(60°\), \(−5°\text{C}\), \(\text{60°}\)'
-    large['questions'][4]['key'] = r'\(\begin{pmatrix}1&2\\3&4\end{pmatrix}\)'
+    large['questions'][4]['key'] = r'\(A=\begin{pmatrix}1&2\\3&4\end{pmatrix}\)'
     with word_archive(page, large, teacher=True) as archive:
         rows = ElementTree.fromstring(archive.read('word/document.xml')).findall('.//{*}tr')
         assert rows[1].find('.//{*}cantSplit') is None and 'P38' in ''.join(rows[1].itertext())
@@ -1603,7 +1603,9 @@ def assert_teacher_word(page):
         for (const tex of ['\\notARealMathCommand{2}', 'x\\tag{1}', '\\color{red}{x}',
             '\\begin{array}{c|c}a & b\\end{array}', 'a \\hline b',
             '\\begin{aligned}x&=2\\\\y&=4\\end{aligned}', '\\begin{array}{cr}x&=2\\end{array}',
-            '\\begin{array}{c:c}x&y\\end{array}', '\\begin{matrix}x&\\lt 3\\end{matrix}', '90{}^{\\circ}']) {
+            '\\begin{array}{c:c}x&y\\end{array}', '\\begin{matrix}x&\\lt3\\end{matrix}',
+            '\\begin{array}{c@{=}c}x&y\\end{array}', '\\begin{array}{cc}1&2\\\\\\hline3&4\\end{array}',
+            '\\begin{gathered}x+1\\\\=3\\end{gathered}', '>5', 'x=', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }

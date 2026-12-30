@@ -223,15 +223,19 @@ function keyMath(tex) {
 }
 
 function unsupportedKeyMath(tex) {
-    // The converter can omit labels, rules and colour without a warning.
-    if (/\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)\b/.test(tex) ||
-        /\\begin\s*\{[dt]?array\}\s*\{[^}]*[|:]/.test(tex)) return true;
-    // A superscript on an empty base prints an editable placeholder.
-    if (/\{\s*\}\s*[\^_]/.test(tex)) return true;
-    // Writer can print alignment marks and replace a relation at the
-    // boundary of a matrix cell with an error glyph.
-    return /\\begin\s*\{(?:align(?:ed)?(?:at)?|flalign|split)\*?\}/.test(tex) ||
-        (/\\begin\s*\{/.test(tex) && /&\s*(?:[=<>]|\\[gl]t\b)|(?:[=<>]|\\[gl]t)\s*&/.test(tex));
+    // The converter can silently omit tags, colours, table rules or
+    // material inserted by a custom array column specification.
+    if (/\\(?:tag|hline|cline|multicolumn|color|textcolor|colorbox|fcolorbox)(?![a-zA-Z])/.test(tex) ||
+        /\\begin\s*\{[dt]?array\}(?!\s*\{[lcr\s]+\})/.test(tex) ||
+        /\\begin\s*\{(?:align(?:ed)?(?:at)?|flalign|split)\*?\}/.test(tex)) return true;
+    // Writer prints error glyphs for a bare relation at either end
+    // of a row, cell or group, and placeholders for baseless scripts.
+    const layout = tex.replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
+        .replace(/\\(?:quad|qquad|enspace|thinspace)(?![a-zA-Z])|\\[,;:! ]|\s+/g, '')
+        .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
+        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}').replace(/\\\\/g, '&')
+        .replace(/\{\}/g, '');
+    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&{])[=<>^_]|[=<>](?:[&}]|$)/.test(layout);
 }
 
 // Use the server's key projection for one version. Never include the
