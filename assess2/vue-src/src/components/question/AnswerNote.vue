@@ -5,8 +5,8 @@
       <span role="status">{{ text }}</span>
       <!-- seen only: said aloud, it would be said again every second -->
       <span v-if="sending && slowReply && waited >= 10" class="answer-waited" aria-hidden="true">{{ ' ' + $t('answer-waited', { n: waited }) }}</span>
-      <template v-if="more && !result && (open || showsUnreadable || (hint && text === hint))">
-        {{ ' ' }}<button type="button" class="linkbutton answer-more" :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
+      <template v-if="offerHelp">
+        {{ ' ' }}<button type="button" class="linkbutton answer-more" :aria-expanded="open ? 'true' : 'false'" @click="open = !open" @keydown.esc="open = false">
           {{ $t('answer-more') }}
         </button>
       </template>
@@ -33,10 +33,11 @@ export default {
   // result: the line above says how the answer did, so nothing more about it is needed
   // note: why the last press sent nothing
   // more: the longer help on typing an answer, behind a link after the hint
+  // sharedHelp: keep the shared typing help available while other parts are being saved or retried
   // unreadable: what the answer box says it can't read, when this line says it for the box
   // noTry: what is in the box has not used a try yet
   components: { Icons },
-  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'unreadable', 'noTry'],
+  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'sharedHelp', 'unreadable', 'noTry'],
   data: function () {
     return {
       open: false,
@@ -62,8 +63,12 @@ export default {
       const qn = store.submittingQns[0];
       return this.$t(!store.autoSaving && comesBack(store.assessInfo.questions[qn]) ? 'answer-other_checking' : 'answer-other_sending', { n: qn + 1 });
     },
+    offerHelp () {
+      return this.more && (this.sharedHelp ||
+        (!this.result && (this.open || this.showsUnreadable || (this.hint && this.text === this.hint))));
+    },
     helpShown () {
-      return !!this.more && this.open && !this.result;
+      return this.open && this.offerHelp;
     },
     slowText () {
       if (store.autoSaving) {
