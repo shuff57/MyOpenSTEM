@@ -519,6 +519,121 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-molecule-pick { gap
   font-size: .88em;
 }
 .stem-chem .sc-state-value { color: var(--sc-sea); font-weight: 700; }
+/* Particle tallies, isotope notation and selected columns of the periodic table. */
+.stem-chem .sc-count-board {
+  display: block;
+  margin: 12px auto 0;
+  width: min(100%, 350px);
+  border-radius: 8px;
+  background: var(--sc-wash);
+  fill: color-mix(in srgb, var(--sc-quiet) 13%, transparent);
+}
+.stem-chem .sc-counted { fill: var(--sc-sea); }
+.stem-chem [data-particle=neutrons] .sc-counted { fill: var(--sc-slate); }
+.stem-chem [data-particle=electrons] .sc-counted { fill: var(--sc-copper); }
+.stem-chem :is(.sc-tallies, .sc-atom-options, .sc-elements) { justify-content: center; }
+html.stemui :is(#app.assess-player, .question) .sc-model :is(.sc-tally, .sc-element) {
+  flex-direction: column;
+  flex: 1 1 86px;
+  gap: 2px;
+  padding: 7px 4px;
+}
+.stem-chem .sc-tally strong { font-size: 1.2em; }
+.stem-chem .sc-atom-scale .sc-apparatus { display: block; width: min(100%, 456px); }
+.stem-chem .sc-atom-scale .sc-tick-text { font-size: 16px; }
+.stem-chem .sc-nuclide {
+  display: grid;
+  grid-template-columns: minmax(50px, 66px) minmax(56px, max-content) minmax(50px, 66px);
+  justify-content: center;
+  text-align: center;
+  margin-block: 12px;
+  padding: 12px 4px;
+  background: var(--sc-wash);
+  border-radius: 8px;
+}
+.stem-chem .sc-nuclide .sc-symbol {
+  grid-area: 1 / 2 / 3 / 3;
+  font-size: 2.35em;
+  font-weight: 550;
+  color: var(--sc-slate);
+}
+.stem-chem .sc-nuclide .sc-mass { grid-area: 1 / 1; }
+.stem-chem .sc-nuclide .sc-atomic { grid-area: 2 / 1; }
+.stem-chem .sc-nuclide .sc-charge { grid-area: 1 / 3; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-nuclide .sc-btn {
+  padding-inline: 3px;
+  font-size: 1.08em;
+  border-color: var(--sc-sea);
+}
+.stem-chem .sc-nuclide span.sc-atomic { font-size: 1.3em; font-weight: 600; }
+.stem-chem .sc-isotopes { display: grid; gap: .65em; margin-block: .5em; }
+.stem-chem .sc-isotope {
+  display: flex;
+  gap: 2px 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: .94em;
+}
+.stem-chem .sc-isotope strong { margin-inline-end: auto; }
+.stem-chem .sc-share { flex: 0 0 100%; background: var(--sc-wash); border-radius: 4px; }
+.stem-chem .sc-share > span { display: block; height: 8px; border-radius: inherit; background: var(--sc-sea); }
+.stem-chem .sc-isotope-tick { stroke: var(--sc-copper); stroke-width: 2.5; }
+.stem-chem .sc-given-mean { text-align: center; color: var(--sc-sea); }
+.stem-chem .sc-element strong { font-size: 1.5em; line-height: 1.2; }
+.stem-chem .sc-element span { font-size: .86em; font-weight: 500; }
+.stem-chem .sc-category { min-height: 1.25em; }
+.stem-chem .sc-elements { align-items: stretch; }
+.stem-chem .sc-elements:has(> :nth-child(4):last-child) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stem-chem .sc-group-title { display: block; text-align: center; margin: 12px 0 6px; }
+.stem-chem .sc-group-grid {
+  display: grid;
+  margin: auto;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  max-width: 34em;
+}
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-group-grid .sc-btn {
+  min-width: 0;
+  padding: 5px 2px;
+}
+.stem-chem .sc-model table.sc-period-grid {
+  width: min(100%, 340px);
+  margin: auto;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+  border: 0;
+}
+.stem-chem .sc-period-grid caption { text-align: center; font-size: .9em; }
+.stem-chem .sc-model .sc-period-grid :is(th, td) {
+  padding: 0;
+  border: 0;
+  text-align: center;
+  background: transparent;
+  color: var(--sc-ink);
+}
+.stem-chem .sc-period-grid tr > :first-child { width: 2em; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-period-grid .sc-btn {
+  min-width: 0;
+  width: 100%;
+  padding: 4px 0;
+}
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-period-grid :is(th.sc-guide, .sc-btn.sc-guide[aria-pressed=false]) {
+  background: var(--sc-amber);
+  color: var(--sc-copper);
+  box-shadow: inset 0 -3px var(--sc-copper);
+}
+@container (max-width: 455px) {
+  .stem-chem .sc-elements:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stem-chem .sc-group-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container (max-width: 294px) {
+  .stem-chem .sc-group-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stem-chem .sc-atom-scale .sc-tick-text { font-size: 19px; }
+}
+
 /* Whole ions, shared pairs and electronegativity. */
 .stem-chem .sc-ions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .stem-chem .sc-ions span {

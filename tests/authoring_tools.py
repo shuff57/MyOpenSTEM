@@ -277,6 +277,70 @@ Try a model | https://example.org/model
         path.write_text(original)
 
 
+def atom_checks(check):
+    particle = ('<div class="stem-chem" data-kind="particle-counts" data-labels="Zn-64" '
+                'data-count="neutrons|electrons">$answerbox[0] $answerbox[1]</div>')
+    pair = '$anstypes = array("number","number")\n$answer = array(34,30)\n$abstolerance = 0.000001'
+    check(particle, pair, 'multipart')
+    for invalid in ['electrons|neutrons', 'protons', 'neutrons|neutrons', 'difference']:
+        check(particle.replace('neutrons|electrons', invalid), pair, 'multipart', error='invalid stem-chem particle-counts')
+    difference = '<div class="stem-chem" data-kind="particle-counts" data-labels="Change" data-count="difference">$answerbox</div>'
+    check(difference, '$answer = 0')
+    check(difference, '$answer = 21', error='reachable scale')
+    check(particle, pair.replace('34,30', '34.5,30'), 'multipart', error='reachable scale')
+
+    symbol = ('<div class="stem-chem" data-kind="isotope-symbol" data-labels="Sc">'
+              '$answerbox[0] $answerbox[1] $answerbox[2]</div>')
+    isotope = '$anstypes = array("number","number","number")\n$answer = array(45,21,3)'
+    check(symbol, isotope, 'multipart')
+    check(symbol.replace('Sc', 'Sc³⁺'), isotope, 'multipart', error='invalid stem-chem isotope-symbol')
+    check(symbol, isotope.replace('21,3', '21,-9'), 'multipart', error='reachable scale')
+    match_symbol = ('<div class="stem-chem" data-kind="isotope-symbol" data-display="match-atomic" data-labels="X|Y">'
+                    '$answerbox[0] $answerbox[1] $answerbox[2] $answerbox[3] $answerbox[4]</div>')
+    symbols = ('$anstypes = array("number","number","number","number","matching")\n'
+               '$answer = array(45,3,89,0)\n$questions[4] = array("Y","X")\n'
+               '$answers[4] = array("₂₁Sc","₃₉Y")\n$matchlist[4] = "1,0"')
+    check(match_symbol, symbols, 'multipart')
+    for before, after in [('₂₁Sc', 'Sc'), ('₂₁Sc', '₃₉Y'), ('"Y","X"', '"X","Z"')]:
+        check(match_symbol, symbols.replace(before, after), 'multipart', error='invalid stem-chem isotope-symbol')
+    check(match_symbol.replace('match-atomic', 'match'), symbols, 'multipart', error='invalid stem-chem isotope-symbol')
+
+    mean = ('<div class="stem-chem" data-kind="isotope-mass" data-labels="Low|High" '
+            'data-masses="61.92|63.92" data-shares="25|75" data-precision="2">$answerbox</div>')
+    check(mean, '$answer = 63.42\n$abstolerance = 0.000001')
+    for before, after in [('61.92', '63.92'), ('61.92', '-4'), ('25|75', '25|70'), ('25|75', '101|-1'),
+                          ('Low|High', 'Low|Low'), ('precision="2"', 'precision="6"')]:
+        check(mean.replace(before, after), '$answer = 63.42', error='invalid stem-chem isotope-mass')
+    check(mean, '$answer = 94', error='reachable scale')
+    compare = mean.replace('data-shares="25|75"', 'data-display="compare" data-shares="40|80"').replace(
+        '$answerbox', '$answerbox[0] $answerbox[1]')
+    check(compare, pair.replace('34,30', '63.12,63.52'), 'multipart')
+    share_axis = '<div class="stem-axis" data-min="0" data-max="100" data-step="0.01" data-precision="2">$answerbox[0]</div>'
+    inverse = compare.replace('compare', 'shares').replace('data-shares="40|80"', 'data-mean="63.42"')
+    inverse = inverse.replace('$answerbox[0]', share_axis)
+    check(inverse, pair.replace('34,30', '25,75'), 'multipart')
+    check(inverse.replace('63.42', '50'), pair, 'multipart', error='invalid stem-chem isotope-mass')
+    check(inverse.replace('0.01', '0.1'), pair, 'multipart', error='matching drawing')
+    check(inverse, pair.replace('34,30', '25,101'), 'multipart', error='reachable scale')
+
+    place = ('<div class="stem-chem" data-kind="periodic-table" data-labels="In|Xe" data-display="place">'
+             '$answerbox[0] $answerbox[1]</div>')
+    check(place, pair.replace('34,30', '13,18'), 'multipart')
+    check(place, pair.replace('34,30', '13,19'), 'multipart', error='reachable scale')
+    check(place.replace('data-display', 'data-groups="13|18" data-display'), pair, 'multipart',
+          error='invalid stem-chem periodic-table')
+    table = '<div class="stem-chem" data-kind="periodic-table" data-labels="In|Xe" data-groups="13|18">$answerbox</div>'
+    categories = '$questions = array("Xe","In")\n$answers = array("Block one","Block two")\n$matchlist = "1,0"'
+    check(table, categories, 'matching')
+    for before, after in [('13|18', '13|20'), ('13|18', '13'), ('In|Xe', 'In|Y'), ('In|Xe', 'Xe|Xe')]:
+        check(table.replace(before, after), categories, 'matching', error='invalid stem-chem periodic-table')
+    locate = ('<div class="stem-chem" data-kind="periodic-table" data-display="locate" data-groups="13|18" '
+              'data-periods="4|5" data-symbols="Ga|Kr|In|Xe">$answerbox</div>')
+    check(locate, categories, 'matching')
+    for before, after in [('13|18', '18|13'), ('4|5', '4|8'), ('Ga|Kr', 'Ga'), ('Ga|Kr', 'Ga|Ga'), ('Ga', 'ga')]:
+        check(locate.replace(before, after), categories, 'matching', error='invalid stem-chem periodic-table')
+
+
 def simulation_checks(work, question_id, pool):
     """Check both successful submissions and author errors that leave a plain form."""
     pending = []
@@ -455,6 +519,7 @@ Synthetic fixture
     check(gap, level.replace('0.3', '0.25') + '\n$abstolerance = 0', 'multipart', error='reachable scale')
     check(gap, level.replace(',1)', ',10)'), 'multipart', error='reachable scale')
     check(alone.replace('data-max="4"', 'data-max="5"'), single, 'multipart', error='matching drawing')
+    atom_checks(check)
     swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
     solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'
     check(swap, solids, 'choices')

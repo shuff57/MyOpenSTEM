@@ -33,6 +33,52 @@ function chemistrySalt(array $cation, array $anion): string {
     return $part($cation, intdiv($anion[1], $divisor)) . $part($anion, intdiv($cation[1], $divisor));
 }
 
+// Validate a single matching exercise by the printed row labels. The player
+// shuffles both sides and uses the resulting option indices at run time.
+function chemistryMatching(DOMXPath $xp, DOMElement $g, array $names, ?string $pattern = null): bool {
+    $options = [];
+    foreach ($xp->query('.//ul[contains(concat(" ", normalize-space(@class), " "), " matchans ")]/li', $g) as $li) {
+        $parts = $xp->query('./node()[not(self::span[@class="matchletter"])]', $li);
+        $option = trim(implode('', array_map(fn($p) => $p->textContent, iterator_to_array($parts))));
+        if ($option === '' || mb_strlen($option) > 64 || ($pattern && !preg_match($pattern, $option))) {
+            return false;
+        }
+        $options[] = $option;
+    }
+    if (count($options) < 2 || count($options) > 12 || count(array_unique($options)) !== count($options)) {
+        return false;
+    }
+    $values = array_merge(['-'], array_map('strval', array_keys($options)));
+    $found = [];
+    foreach ($g->getElementsByTagName('select') as $field) {
+        $id = $field->getAttribute('id');
+        if (!preg_match('/^[\w-]+$/D', $id) || !str_starts_with($field->getAttribute('name'), 'qn')
+                || array_map(fn($o) => $o->getAttribute('value'), iterator_to_array($field->getElementsByTagName('option'))) !== $values) {
+            return false;
+        }
+        $found[] = trim($xp->query('.//label[@for="' . $id . '"]', $g)->item(0)->textContent ?? '');
+    }
+    return $names && count(array_unique($names)) === count($names) && count($found) === count($names) && !array_diff($names, $found);
+}
+
+function chemistryGrid(DOMElement $g): bool {
+    $groups = plotList($g, 'data-groups');
+    $periods = plotList($g, 'data-periods');
+    foreach ([[18, $groups], [7, $periods]] as [$limit, $labels]) {
+        if (count($labels) < 2 || count($labels) > 4) {
+            return false;
+        }
+        foreach ($labels as $k => $n) {
+            if (!preg_match('/^[1-9]\d?$/D', $n) || $n > $limit || ($k && $n <= $labels[$k - 1])) {
+                return false;
+            }
+        }
+    }
+    $symbols = plotList($g, 'data-symbols');
+    return count($symbols) === count($groups) * count($periods) && count(array_unique($symbols)) === count($symbols)
+        && !array_filter($symbols, fn($s) => !preg_match('/^[A-Z][a-z]?$/D', $s));
+}
+
 // One [minimum, maximum, decimal places] per submitted field, in DOM order.
 // A null entry is an ordinary box that the drawing leaves alone.
 // The wet-gas dial uses its native axis, which check.php scores separately.
@@ -138,6 +184,67 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             || array_filter(array_merge($names, $conditions, $units), fn($x) => $x === '' || mb_strlen($x) > 64)
             || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
         return null;
+    }
+    if ($kind === 'particle-counts') {
+        $counts = plotList($g, 'data-count');
+        return $size <= 4 && $numbers === $size * count($counts) && $g->getAttribute('data-display') === ''
+            && in_array($g->getAttribute('data-count'), ['protons|neutrons|electrons', 'protons|neutrons', 'neutrons|electrons', 'difference'], true)
+            ? array_fill(0, $numbers, [0, $counts === ['difference'] ? 20 : 200, 0]) : null;
+    }
+    if ($kind === 'isotope-symbol') {
+        $mode = $g->getAttribute('data-display');
+        $row = $mode === 'match-atomic' ? [[0, 300, 0], [-8, 8, 0]] : [[0, 300, 0], [0, 120, 0], [-8, 8, 0]];
+        if ($size > 4 || $numbers !== $size * count($row) || !in_array($mode, ['', 'match', 'match-atomic'], true)
+                || ($mode === '' && array_filter($names, fn($s) => !preg_match('/^[A-Z][a-z]?$/D', $s)))) {
+            return null;
+        }
+        return array_merge(...array_fill(0, $size, $row));
+    }
+    if ($kind === 'isotope-mass') {
+        $mode = $g->getAttribute('data-display');
+        $masses = plotList($g, 'data-masses');
+        $shares = plotList($g, 'data-shares');
+        $positive = '/^\d+(?:\.\d+)?$/D';
+        if (!in_array($mode, ['', 'compare', 'shares'], true) || count($masses) !== $size || $size < 2
+                || $size > ($mode ? 2 : 4) || $numbers !== ($mode ? 2 : 1)
+                || !preg_match('/^[0-4]$/D', $g->getAttribute('data-precision'))) {
+            return null;
+        }
+        foreach ($masses as $i => $mass) {
+            if (strlen($mass) > 12 || !preg_match($positive, $mass) || $mass <= 0 || $mass > 400
+                    || ($i && $mass <= $masses[$i - 1])) {
+                return null;
+            }
+        }
+        $digits = (int)$places[0];
+        $axes = array_filter(iterator_to_array($g->getElementsByTagName('div')),
+            fn($div) => in_array('stem-axis', preg_split('/\s+/', $div->getAttribute('class')), true));
+        if ($mode === 'shares') {
+            $mean = $g->getAttribute('data-mean');
+            if ($shares || strlen($mean) > 12 || !preg_match($positive, $mean) || $mean < $masses[0] || $mean > $masses[1]) {
+                return null;
+            }
+            if ($axes) {
+                $inputs = reset($axes)->getElementsByTagName('input');
+                if (count($axes) !== 1 || $inputs->length !== 1 || !$inputs->item(0)->isSameNode($g->getElementsByTagName('input')->item(0))) {
+                    return null;
+                }
+            }
+            return array_fill(0, 2, [0, 100, $digits]);
+        }
+        if ($axes || $g->hasAttribute('data-mean') || count($shares) !== $size
+                || array_filter($shares, fn($s) => strlen($s) > 10 || !preg_match($positive, $s) || $s > 100)
+                || ($mode !== 'compare' && abs(array_sum($shares) - 100) > 0.00001)) {
+            return null;
+        }
+        // Extend both ends so the range itself doesn't answer a bounds question.
+        $pad = max(1, ceil((max($masses) - min($masses)) / 3));
+        return array_fill(0, $numbers, [max(0, floor(min($masses)) - $pad), ceil(max($masses)) + $pad, $digits]);
+    }
+    if ($kind === 'periodic-table') {
+        return $g->getAttribute('data-display') === 'place' && !$g->hasAttribute('data-groups') && $size <= 6 && $size === $numbers
+            && !array_filter($names, fn($s) => !preg_match('/^[A-Z][a-z]?$/D', $s))
+            ? array_fill(0, $numbers, [1, 18, 0]) : null;
     }
     if ($kind === 'formula-mass') {
         $formula = $g->getAttribute('data-formula');
@@ -516,6 +623,10 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                     && round($hi, (int)$precision) == $hi && abs(plotValue($axis, 'data-step') * 10 ** (int)$precision - 1) <= 1e-9;
             }
             break;
+        case 'periodic-table':
+        case 'isotope-symbol':
+        case 'particle-counts':
+        case 'isotope-mass':
         case 'oxidation':
         case 'electrons':
         case 'ion-ratio':
@@ -530,6 +641,31 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
         case 'gas-volumes':
         case 'gas-formula':
         case 'quantities':
+            $mode = $g->getAttribute('data-display');
+            if ($kind === 'periodic-table' && $mode !== 'place') {
+                if (!$selects || $selects !== $fields->length) {
+                    break;
+                }
+                if ($mode === 'locate') {
+                    $valid = chemistryGrid($g);
+                } else {
+                    $names = $labels('labels');
+                    $columns = $labels('groups');
+                    $valid = $mode === '' && count($names) <= 6 && count($columns) === count($names)
+                        && !array_filter($columns, fn($v) => !preg_match('/^([1-9]|1[0-8])$/D', $v))
+                        && !array_filter($names, fn($s) => !preg_match('/^[A-Z][a-z]?$/D', $s))
+                        && chemistryMatching($xp, $g, $names);
+                }
+                break;
+            }
+            if ($kind === 'isotope-symbol' && $mode !== '') {
+                $pattern = $mode === 'match-atomic' ? '/^[₁-₉][₀-₉]{0,2}[A-Z][a-z]?$/uD' : '/^[A-Z][a-z]?$/D';
+                if (!$numbers || $selects + $numbers !== $fields->length || !chemistryMatching($xp, $g, $labels('labels'), $pattern)) {
+                    break;
+                }
+                $fields = $xp->query('.//input[starts-with(@name,"qn") and @type="text"]', $g);
+                $plain = true;
+            }
             $ranges = $plain ? chemistryRanges($g, $numbers) : null;
             if (!$ranges) {
                 break;
@@ -550,7 +686,7 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                 }
                 $axis = $xp->query('ancestor::div[contains(concat(" ", normalize-space(@class), " "), " stem-axis ")]',
                     $field)->item(0);
-                if ($axis && (!in_array($kind, ['gas-volumes', 'bond-gap'], true) || plotValue($axis, 'data-min') !== 0.0
+                if ($axis && (!in_array($kind, ['gas-volumes', 'bond-gap', 'isotope-mass'], true) || plotValue($axis, 'data-min') !== 0.0
                         || plotValue($axis, 'data-max') !== (float)$hi || $axis->getAttribute('data-precision') !== (string)$digits
                         || abs(plotValue($axis, 'data-step') - 10 ** -$digits) > 1e-10)) {
                     return "stem-chem $kind needs matching drawing and axis scales for part " . ($i + 1);

@@ -15,6 +15,8 @@ for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the che
               'oxidation states', 'redox', 'oxidizing agent', 'electron transfer', 'precipitates', 'proton transfer',
               'ionic bonding', 'ionic formulas', 'covalent bonds', 'polar bonds', 'bond polarity', 'electronegativity',
               'shared electron pairs', 'valence electrons', 'ion charges', 'charge of each ion', 'cations',
+              'isotope symbols', 'isotopic abundance', 'mass number', 'atomic numbers', 'periodic table',
+              'subatomic particles', 'count the neutrons', 'alkaline earth metals', 'metalloids',
               'weak acids', 'acid–base neutralization', 'single displacement reactions', 'classifying chemical reactions',
               'formula mass', 'molar masses', 'counting atoms', 'Avogadro’s number', 'grams to moles',
               'moles to grams', 'mole conversions', 'atomic mass', 'molecular mass', 'count formula units',
@@ -24,12 +26,14 @@ for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the che
 for other in ('balance a budget', 'pressure to perform', 'mass of a sample', 'endpoint of a segment',
               'precipitation in April', 'classify a triangle', 'exchange rates', 'neutral colors',
               'polar coordinates', 'savings bonds', 'bond yields', 'Ionic columns', 'shared pairs of socks', 'charges on a bill',
+              'periodic functions', 'periodic payments', 'sample average', 'atomic operations', 'table of contents',
               'stock price', 'dilution of shares', 'volume of a cylinder', 'scientific notation', 'bond yield'):
     assert 'chemistry' not in interaction_guides(other), other
 chemistry = guides_for(['chemistry'])[0]
 assert all(word in chemistry for word in ('stem-chem', 'data-centers', 'data-equation', 'data-volumes',
                                         'data-conditions', 'gas-formula', 'data-vapor', 'data-format="scientific"',
                                         'ion-ratio', 'ion-charge', 'shared-pairs', 'bond-gap', 'data-bonds',
+                                        'particle-counts', 'isotope-symbol', 'isotope-mass', 'periodic-table', 'data-shares',
                                         'ion-exchange', 'data-ions', 'proton-transfer', 'data-acid', 'data-species', 'data-kind="electrons"',
                                         'formula-count', 'formula-mass', 'data-masses', 'mole-conversion', 'data-samples',
                                         'mole-ratio', 'reactant-comparison', 'data-counts', 'reactant-roles', 'percent yield',
