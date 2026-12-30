@@ -2328,6 +2328,24 @@ def assert_paper_groups(page):
                 throw Error('Split group after an empty paragraph');
             }
         }
+        // Editors can insert a blank line between a prompt and its options.
+        for (const gap of ['<p></p>', '<p><br></p>', '<p>&nbsp;</p>']) {
+            main.innerHTML = '<section><div style="height:176px">PRIOR</div><p>ASK</p>' + gap + hint + choices + '</section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent.trim() !== 'PRIOR' || !next.textContent.includes('ASK')) {
+                throw Error('Split prompt at a blank paragraph');
+            }
+        }
+        // A long prompt can split, but the written instruction belongs
+        // with its options, even after the native hint class is gone.
+        main.innerHTML = '<section><p style="height:176px">LONG</p>' +
+            '<p><em>Circle one.</em><em> Answer __________</em></p>' + choices + '</section>';
+        const long = main.firstChild;
+        const tail = splitPageSection(long, main);
+        if (long.textContent !== 'LONG' || !tail.textContent.includes('Answer') || tail.querySelectorAll('li').length !== 3) {
+            throw Error('Stranded written instruction');
+        }
         // A plain div can carry the lead-in in authored HTML.
         for (const widget of [small, '<div role="radiogroup">' + hint + choices + '</div>']) {
             main.innerHTML = '<section><div style="height:200px">PRIOR</div>' +
@@ -2371,6 +2389,38 @@ def assert_paper_groups(page):
     assert len(rows) == 12
     for head, tail, fits in rows:
         assert head == 'PRIOR' and fits and all(tail.count(t) == 1 for t in ('ASK', 'ALPHA', 'BETA', 'GAMMA')), (head, tail)
+
+
+def assert_illustrated_breaks(page):
+    # Test whole sheets. Moving a graph to an empty page is of little
+    # help if the next split then leaves its question on a third page.
+    page.evaluate("""async () => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const chart = '<p><img alt="Graph" src="data:image/svg+xml,' +
+            encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="400"></svg>') + '"></p>';
+        const question = {context: chart, points: 1, parts: [], lines: 6, space: 'lines'};
+        const sheet = {title: 'Practice', label: '', directionsHtml: '<p>Directions</p>', questions: [question]};
+        for (const rows of [13, 14, 15, 16, 17, 18]) {
+            question.html = (rows % 2 ? '<p><br></p>' : '') + '<p>LEAD</p><table>' +
+                Array.from({length: rows}, (_, i) => '<tr><td>' + i + '</td><td>value</td></tr>').join('') + '</table>';
+            const count = await renderPages(document, [sheet], location.origin);
+            const first = document.querySelector('main');
+            const numbers = [...document.querySelectorAll('tr')].map(row => Number(row.cells[0].textContent));
+            if (count !== 2 || !first.querySelector('img') || !first.textContent.includes('LEAD') ||
+                numbers.length !== rows || numbers.some((n, i) => n !== i) ||
+                document.querySelectorAll('.sheet-space').length !== 6) {
+                throw Error('Detached figure or split table incorrectly at ' + rows + ' rows');
+            }
+        }
+        question.context = chart + ('<p>' + 'Passage '.repeat(80) + '</p>').repeat(6);
+        question.html = '<p>ASK</p>';
+        await renderPages(document, [sheet], location.origin);
+        const first = document.querySelector('main');
+        if (!first.querySelector('img') || !first.textContent.includes('Passage') ||
+            document.querySelectorAll('img').length !== 1 || document.body.textContent.split('Passage').length !== 481) {
+            throw Error('Did not start the illustrated passage under the directions');
+        }
+    }""")
 
 
 def assert_rate_fractions(page):
@@ -2510,6 +2560,7 @@ def main():
         assert_word_flowing_body(page)
         assert_reopened_intro_choices(page)
         assert_paper_groups(page)
+        assert_illustrated_breaks(page)
         assert_rate_fractions(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')

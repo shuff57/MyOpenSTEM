@@ -13,7 +13,9 @@ function compactGroups(body, height) {
     const groups = [];
     function previous(node) {
         let prev = node.previousSibling;
-        while (prev && blank(prev)) prev = prev.previousSibling;
+        // Skip only empty editor paragraphs, never a picture or a control.
+        while (prev && (blank(prev) || (prev.nodeName === 'P' && !prev.textContent.trim() &&
+            !prev.querySelector(':not(br)')))) prev = prev.previousSibling;
         return prev;
     }
     for (const block of body.querySelectorAll('table, ol, ul')) {
@@ -25,6 +27,7 @@ function compactGroups(body, height) {
                 !(hint?.nodeName === 'P' && /^Circle (?:one|all that apply)\.\s+Answer\s+_{8,}$/.test(hint.textContent.trim()))) continue;
             start = hint;
         }
+        const instruction = start;
         // Native prompts and tables may be wrapped in several divs.
         // Reopened choice lists instead follow a written instruction.
         while (start.parentNode !== body && !previous(start)) start = start.parentNode;
@@ -42,7 +45,12 @@ function compactGroups(body, height) {
         range.setStartBefore(start);
         range.setEndAfter(block);
         if (range.getBoundingClientRect().height <= height * .65) groups.push({start, block});
-        else if (block.getBoundingClientRect().height <= height * .65) groups.push({start: block, block});
+        else if (start !== instruction) {
+            // Keep the written instruction with its options when a long
+            // lead-in must split. For a table the fallback is just the table.
+            range.setStartBefore(instruction);
+            if (range.getBoundingClientRect().height <= height * .65) groups.push({start: instruction, block});
+        }
     }
     return groups;
 }
@@ -176,12 +184,23 @@ export function splitPageSection(section, main) {
         cut = cuts[low];
         showPrefix(cut);
     }
-    // A figure on its own at the bottom of a partially occupied page
-    // leaves the reader without a prompt. Try the whole item on a fresh page.
-    if (main.childElementCount > 1 && body.querySelector('.sheet-context img') &&
-        source.querySelector('.sheet-prompt') && !body.querySelector('.sheet-prompt')) {
-        body.replaceChildren(source);
-        return section;
+    // A table and graph may each fit on a fresh page but not together.
+    // In that case let the table split before detaching it from the graph.
+    const context = body.querySelector('.sheet-context');
+    function hasPrompt() {
+        const prompt = body.querySelector('.sheet-prompt');
+        return prompt && (prompt.textContent.trim() || prompt.querySelector('img, table, hr'));
+    }
+    if (context && !context.textContent.trim() && context.querySelector('img') &&
+        source.querySelector('.sheet-prompt') && !hasPrompt()) {
+        if (cut !== cuts[low]) {
+            cut = cuts[low];
+            showPrefix(cut);
+        }
+        if (main.childElementCount > 1 && !hasPrompt()) {
+            body.replaceChildren(source);
+            return section;
+        }
     }
     range.selectNodeContents(source);
     if (cut.offset) range.setStart(cut.node, cut.offset);
