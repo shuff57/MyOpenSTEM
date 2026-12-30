@@ -567,6 +567,7 @@ def check_teacher_facts_stay(browser):
         database("UPDATE imas_users SET FirstName='Christopher',LastName='Montgomery-Vanderbilt' WHERE id=7",
                  "UPDATE imas_students SET timelimitmult=1.5 WHERE courseid=1 AND userid=7",
                  "UPDATE imas_students SET locked=UNIX_TIMESTAMP()-9 WHERE courseid=1 AND userid=8",
+                 "UPDATE imas_students SET gbcomment='Keep it up' WHERE courseid=1 AND userid=6",
                  "INSERT INTO imas_gbitems (id,courseid,name,points,showdate,gbcategory,outcomes) VALUES (71,1,'Paper quiz',10,UNIX_TIMESTAMP()-86400,0,'')",
                  "INSERT INTO imas_grades (gradetype,gradetypeid,userid,score,feedback) VALUES ('offline',71,6,8,'')")
         context, page = open_page(browser, "laptop", "rrivera")
@@ -605,6 +606,14 @@ def check_teacher_facts_stay(browser):
         paper = next(head for head in heads if "Paper quiz" in head)
         assert "10 pts" in paper and "Due" not in paper, "the day students see it is called a due date: " + paper
         assert any("Due" in head for head in heads), heads
+        locked = page.locator("#myTable tbody label.greystrike")
+        assert locked.count() == 1 and locked.evaluate("""label =>
+            getComputedStyle(label).textDecorationLine.includes('line-through') &&
+            getComputedStyle(label.querySelector('a')).display === 'inline'"""), "locked names lose their strikethrough"
+        # The comment opens the student like the name, without ticking a selection box.
+        page.locator("#myTable tbody th .stem-feedback-sign").click()
+        page.wait_for_url("**/gradebook.php?cid=1&stu=6")
+        assert page.locator("#stem-stu-notes[open]").count() == 1
         context.close()
 
         for size, width in (("laptop", 1280), ("laptop", 768), ("laptop", 601), ("phone", 390)):
@@ -2679,6 +2688,12 @@ def check_gradebook_phone_links(browser):
                  "SELECT userid,courseid,'A',4,UNIX_TIMESTAMP() FROM imas_students WHERE courseid=1")
         go(page, "/course/gradebook.php?cid=1")
         assert "3 of 3 finished" in page.locator("#myTable tr", has_text="Chen").inner_text()
+        # A visible assignment outside the grade can have answers to grade without any zeros in the total.
+        database("UPDATE imas_assessments SET cntingb=3 WHERE courseid=1 AND id=2")
+        go(page, "/course/gradebook.php?cid=1&gbmode=3")
+        assert "Explain your reasoning" in page.locator("#stem-gb-pick").text_content()
+        assert "Ungraded answers" not in page.locator(".stem-gb-counts").inner_text()
+        database("UPDATE imas_assessments SET cntingb=1 WHERE courseid=1 AND id=2")
         # When the class has just opened, work can be counted before a grade exists.
         database("UPDATE imas_assessments SET startdate=UNIX_TIMESTAMP()-3600,enddate=UNIX_TIMESTAMP()+86400 WHERE courseid=1 AND id IN (1,2,3)",
                  "UPDATE imas_gbitems SET cntingb=0 WHERE courseid=1",

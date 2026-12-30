@@ -1784,7 +1784,8 @@ thead .stem-gb-sub > span { display: block; white-space: nowrap; }
 .stem-gb-mixed { display: none; }
 .stem-paper-shell .midwrapper .stem-gb-context > p { margin: 0 0 .5rem; padding: 0; color: var(--stem-quiet); font-size: .9375rem; }
 @media (min-width: 641px) {
-    .stem-paper-shell .midwrapper table#myTable.stem-gb-all .trld > label > a { display: inline-block; line-height: 2rem; vertical-align: middle; }
+    /* Keep locked names in the line their label strikes through. */
+    .stem-paper-shell .midwrapper table#myTable.stem-gb-all .trld > label:not(.greystrike) > a { display: inline-block; line-height: 2rem; vertical-align: middle; }
 }
 .stem-paper-shell .stem-gb-sub :is(small, .small, button) { font-size: inherit; }
 /* the sort arrow ends that line, not a line of its own */

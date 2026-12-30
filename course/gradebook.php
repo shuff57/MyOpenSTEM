@@ -749,9 +749,9 @@ function stemColumnNote($col) {
 }
 
 // Whether past-due work with no score is a 0 in the total: not when it is dropped, or in a part that adds nothing
-function stemCountsAsZero($gbt, $i) {
+function stemCountsAsZero($gbt, $i, $row = 1, $mode = 0) {
 	$col = $gbt[0][1][$i];
-	if ($col[4] != 1 || $col[2] <= 0 || (($gbt[1][1][$i][5] ?? 0) & 1)) {
+	if ($col[4] != 1 || $col[2] <= 0 || (($gbt[$row][1][$i][5] ?? 0) & (1 << $mode))) {
 		return false;
 	}
 	if ($gbt[0][4][0] == 1) { // weighted
@@ -2153,8 +2153,28 @@ function gbinstrdisp() {
 		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1);
 	}
 	// how many have finished each one: what its title opens. Only the students in this table are counted.
+	$stemRows = [];
+	foreach ($gbt as $rowIndex => $row) {
+		if ($rowIndex > 0 && ($row[4][0] ?? 0) > 0) {
+			$stemRows[$row[4][0]] = $rowIndex;
+		}
+	}
 	$stemDone = stemGroups($cid, array_column(array_filter($gbt[0][1], function ($col) { return $col[6]==0 && $col[15]>1; }), 7),
-		array_intersect_key($stemCounted, array_flip(array_map(function ($row) { return $row[4][0] ?? 0; }, array_slice($gbt, 1)))), $stemWaiting);
+		array_intersect_key($stemCounted, $stemRows), $stemWaiting);
+	// The total can include work in a collapsed category. Only explain zeros that count.
+	if ($catfilter < 0 && !$hidepast && $availshow == 3) {
+		foreach ($gbt[0][1] as $j => $col) {
+			if ($col[6] != 0 || $col[3] > $equivavailshow) {
+				continue;
+			}
+			foreach ($stemDone[$col[7]]['grade'] ?? [] as $uid) {
+				if (stemCountsAsZero($gbt, $j, $stemRows[$uid], $availshow)) {
+					$stemWaitingHere = true;
+					break 2;
+				}
+			}
+		}
+	}
 	if ($catfilter>-2) {
 		for ($i=0;$i<count($gbt[0][1]);$i++) { //assessment headers
 			if (!$isteacher && !$istutor && $gbt[0][1][$i][4]==0) { //skip if hidden
@@ -2191,8 +2211,6 @@ function gbinstrdisp() {
 			$stemFinished = '';
 			if ($gbt[0][1][$i][6]==0 && isset($stemDone[$gbt[0][1][$i][7]])) {
 				$stemAid = $gbt[0][1][$i][7];
-				// This group already excludes locked and excused students and other sections of the class.
-				$stemWaitingHere = $stemWaitingHere || ($gbt[0][1][$i][4] > 0 && !empty($stemDone[$stemAid]['grade']));
 				$stemPicks[array_key_last($stemPicks)]['aid'] = $stemAid;
 				if (stemGroupSize($stemDone[$stemAid]) > 0) {
 					$stemFinished = stemFinishedWords($stemDone[$stemAid]);
@@ -2238,7 +2256,7 @@ function gbinstrdisp() {
 		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1);
 	}
 	[$stemCompleted, $stemMixed] = stemGradebookCompletions($stemPicks, $stemDone);
-	$stemEmpty = count(array_filter($gbt, function ($row) { return ($row[4][0] ?? 0) > 0; })) === 0;
+	$stemEmpty = !$stemRows;
 	if (!$stemEmpty) {
 		stemGradebookPicks($stemSectionPick, $stemPicks);
 		$stemColumns = count($stemPicks) > 1 && $catfilter > -2 ? stemColumnOrder() : '';
@@ -2303,12 +2321,11 @@ function gbinstrdisp() {
 		}
 		echo '>'."<a href=\"gradebook.php?cid=$cid&amp;stu={$gbt[$i][4][0]}\">";
 		echo $gbt[$i][0][0]=='Averages' ? _('Class average') : stemNameByLast($gbt[$i][0][0]);
-		echo '</a>';
 		if (!empty($gbt[$i][4][3]) && $gbt[$i][4][3]==1) {
 			$stemSigns = true;
 			echo stemFeedbackSign(_('Has overall feedback'));
 		}
-		echo '</label>';
+		echo '</a></label>';
 		// Before the first due date there can be progress to show but no points to divide by.
 		$stemHasTotal = $catfilter < 0 && !$hidepast && !empty($gbt[$i][3][4+$availshow]);
 		if ($stemHasTotal || isset($stemCompleted[$stemUid])) {
