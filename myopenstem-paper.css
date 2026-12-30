@@ -891,8 +891,13 @@ body.stem-guide {
     flex: 1 1 16rem;
 }
 
-.stem-who dl {
-    margin: 0 0 1.5rem;
+.stem-who {
+    margin-block-end: 1.5rem;
+}
+
+.stem-who dl,
+.stem-who dl > div:last-child > dd {
+    margin: 0;
 }
 
 .stem-who dt {
@@ -904,8 +909,13 @@ body.stem-guide {
     margin-block-end: .5rem;
 }
 
-.stem-paper-shell .midwrapper .stem-who dt :is(button, a.abutton) {
+.stem-paper-shell .midwrapper .stem-who :is(dt, .stem-who-sum) :is(button, a.abutton) {
     margin: 0;
+}
+
+@media (max-width: 640px) {
+    .stem-who-sum > form { inline-size: 100%; margin: 0; }
+    .stem-who-sum > form > button { inline-size: 100%; }
 }
 
 .stem-who dd {
@@ -990,6 +1000,11 @@ body.stem-guide {
         padding: .5rem .9rem;
     }
 
+    /* Leave at least 44px of tappable name and status above the two separate actions. */
+    .stem-who li:has(> a):has(> .stem-help-do) {
+        grid-template-rows: minmax(2rem, auto) auto;
+    }
+
     .stem-who li > :is(.stem-who-when, .stem-help-do) {
         grid-column: 1 / -1;
     }
@@ -1018,15 +1033,29 @@ body.stem-guide {
     border-block-start: 1px solid var(--stem-border);
     border-radius: 0;
 }
+.stem-trouble > details > h3 {
+    padding-inline: 1rem;
+}
+
+.stem-paper-shell .midwrapper .stem-trouble h3 {
+    margin-block: 1rem .375rem;
+    font: 600 1rem/1.5 var(--stem-ui-font);
+    overflow-wrap: anywhere;
+}
+
+.stem-paper-shell .midwrapper .stem-trouble > p {
+    margin: 0;
+    padding: 0;
+    color: var(--stem-quiet);
+}
 
 .stem-trouble li {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr) minmax(8rem, 30%);
     align-items: center;
-    justify-content: space-between;
-    align-content: center;
-    gap: 0 1.5rem;
+    gap: .25rem 1rem;
+    overflow-wrap: anywhere;
     box-sizing: border-box;
     margin: 0;
     min-block-size: 3.25rem;
@@ -1047,13 +1076,24 @@ body.stem-guide {
     color: var(--stem-quiet);
 }
 
+.stem-trouble li > span:last-child { text-align: end; }
+
 @media (max-width: 640px) {
     .stem-trouble li {
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: flex-start;
-        justify-content: center;
-        padding-block: .5rem;
+        grid-template-columns: 1fr 1fr;
+        row-gap: 0;
+        padding-block: .5rem .25rem;
+    }
+    /* Anchor the hit area to the row, including its number and response. The shared phone
+       link rule otherwise positions it relative to just the title or name. */
+    .stem-paper-shell .midwrapper :is(.stem-trouble, .stem-who) li > a {
+        position: static;
+        z-index: auto;
+    }
+    .stem-paper-shell .midwrapper .stem-trouble li > a {
+        grid-area: 2 / 1 / auto / -1;
+        padding-block: .25rem;
+        min-block-size: 0;
     }
 }
 
@@ -1622,6 +1662,7 @@ body.stem-paper-shell .midwrapper .stem-roster .stem-roster-tick > label > input
     .stem-paper-shell .midwrapper #headerlistusers .stem-title-actions > :is(a.abutton, details) { order: 0; inline-size: auto; margin: 0; }
     .stem-paper-shell #headerlistusers > h1 { flex-basis: 8rem; white-space: nowrap; }
     .stem-paper-shell .midwrapper .stem-selecting .stem-select-all { display: inline-flex; flex-basis: 100%; align-items: center; min-block-size: 2.75rem; }
+    .stem-paper-shell .midwrapper p.stem-roster-context { display: block; margin: .25rem 0 .375rem; padding: 0 3.5rem 0 0; text-align: end; color: var(--stem-quiet); font-size: .9375rem; font-weight: 600; }
     .stem-roster-word { display: inline; }
     .stem-paper-shell .stem-roster-table { overflow: visible; border: 0; }
     .stem-paper-shell .report-scroll > table#myTable.stem-roster { min-inline-size: 0; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); background: var(--stem-surface); }

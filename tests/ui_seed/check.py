@@ -495,6 +495,37 @@ def check_teacher_results(browser):
     context.close()
 
 
+def check_paper_work_not_missing(browser):
+    """An unopened assignment with a paper score is graded, with no invented turn-in date or reminder."""
+    try:
+        database("INSERT INTO imas_assessment_records (assessmentid,userid,status,lastchange,score,scoreddata)"
+                 " VALUES (1,8,0,0,15,'')")
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+            assert page.locator(".stem-who-sum p").inner_text() == "7 of 8 finished"
+            paper = page.locator(".stem-who-finished li", has_text="Sam Whitfield")
+            assert "15 of 50" in paper.inner_text() and "Turned in" not in paper.inner_text()
+            assert "Noah Kim" in page.locator(".stem-who-started").inner_text()
+            assert page.locator(".stem-who-none, .stem-who-sum form").count() == 0
+            page.locator(".stem-scores > summary").click()
+            row = page.locator("#myTable tr", has_text="Whitfield").inner_text()
+            assert "Missing" not in row and "15" in row, row
+            assert "Score entered" in row and "Never started" not in row, row
+            context.close()
+        # A blank record can exist with no activity. Keep its numerical zero and explain it the same way in both lists.
+        database("UPDATE imas_assessment_records SET score=0 WHERE assessmentid=1 AND userid=8")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "Missing" in page.locator(".stem-who-none li", has_text="Whitfield").inner_text()
+        page.locator(".stem-scores > summary").click()
+        row = page.locator("#myTable tr", has_text="Whitfield")
+        assert "Missing" in row.inner_text() and row.locator("a[href*='uid=8']").first.inner_text().strip() == "0"
+        context.close()
+    finally:
+        restore()
+
+
 def check_teacher_screens_lead(browser):
     """What a teacher came for stands first: one filled button at home, the grade beside the name, Results once students
     have started, and the questions a student has trouble with, each opening the answer they gave."""
@@ -511,6 +542,23 @@ def check_teacher_screens_lead(browser):
         go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
         said, bar = page.locator(".stem-who-sum p").bounding_box(), page.locator(".stem-who-sum .stem-bar").bounding_box()
         assert page.locator(".stem-who-sum p").inner_text() == "6 of 8 finished"
+        assert page.locator(".stem-who-none .stem-who-how").inner_text() == "Missing"
+        assert "below 60%" in page.locator(".stem-who .stem-gb-key").inner_text()
+        key = page.locator(".stem-who .stem-gb-key").bounding_box()
+        options = page.locator(".stem-scores > summary").bounding_box()
+        assert options["y"] - key["y"] - key["height"] >= 12, "the key runs into grading options"
+        form = page.locator(".stem-who-sum form")
+        assert form.get_by_role("button", name="Message 2 who haven’t finished").is_visible()
+        wanted = [parse_qs(urlsplit(a.get_attribute("href")).query)["uid"][0]
+                  for a in page.locator(".stem-who-none li > a, .stem-who-started li > a").all()]
+        assert len(wanted) == 2 and sorted(wanted) == sorted(form.locator("input").evaluate_all("all => all.map(i => i.value)"))
+        assert "masssend=Message" in form.get_attribute("action") and form.locator("[name=message]").count() == 0
+        form.get_by_role("button").click()  # open a blank draft only
+        page.get_by_role("heading", name="Message 2 students").wait_for()
+        assert sorted(page.locator("[name=tolist]").input_value().split(",")) == sorted(wanted)
+        assert page.locator("[name=subject]").input_value() == "" and not page.locator("[name=aidselect]").count()
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        page.locator(".stem-who-sum .stem-bar").wait_for()
         assert 0 <= bar["x"] - said["x"] - said["width"] <= 24 and said["y"] <= bar["y"] <= said["y"] + said["height"], (said, bar)
         state = page.locator(".stem-state").inner_text()
         assert "Was due" in state and "Past due" not in state, state
@@ -538,8 +586,23 @@ def check_teacher_screens_lead(browser):
                                                    "Inequalities homework"], work
         trouble = page.locator(".stem-trouble")
         assert trouble.locator("li").count() == 8 and trouble.locator("li:visible").count() == 5
+        assert trouble.locator("h3:visible").count() == 2, "each question group should name its assignment"
+        assert trouble.locator("li").first.locator("span").first.inner_text().startswith("Question ")
+        assert page.locator(".stem-gb-key").is_visible()
+        first = trouble.locator("li").first
+        page.emulate_media(media="print")
+        assert "Question 1 Slope between two points" in " ".join(first.inner_text().split())
+        page.emulate_media(media="screen")
+        first.scroll_into_view_if_needed()
+        assert first.evaluate("""row => {
+            const r = row.getBoundingClientRect(), hit = document.elementFromPoint(r.right - 8, r.top + 8);
+            return r.height >= 44 && hit?.closest('a') === row.querySelector('a');
+        }"""), "the response end of a row does not open the problem"
         trouble.locator("summary").click()
         assert trouble.locator("li:visible").count() == 8 and overflow(page) <= 0
+        assert trouble.locator("h3:visible").count() == 3
+        assert trouble.locator("details h3").inner_text() == "Linear equations practice"
+        assert trouble.locator("details li > span:first-child").all_inner_texts() == ["Question 3", "Question 4", "Question 5"]
         trouble.get_by_role("link", name="Match slope and y-intercept to an equation").click()
         page.wait_for_url("**/gbviewassess.php?*uid=6*#qwrap3")
         page.locator("#qwrap3").wait_for()
@@ -3686,6 +3749,10 @@ def check_roster(browser):
             [row.querySelector('th a')?.textContent.replace(/\\s+/g, ' ').trim(), row.querySelector('.stem-row-total')?.textContent.replace('so far', '').trim()]))""")
         go(page, "/course/listusers.php?cid=1")
         assert page.locator("h1").inner_text() == "Students (8)", page.locator("h1").inner_text()
+        assert "below 60%" in page.locator(".stem-gb-key").inner_text()
+        assert "in progress or waiting for a grade" in page.locator(".stem-gb-key").inner_text()
+        assert not page.locator("#myTable tr", has_text="Nair").locator(".stem-roster-grade.stem-low").count()
+        assert "or unfinished" in page.locator("#myTable thead").inner_text()
         rows = {row[1].strip(): row for row in page.evaluate(
             "[...document.querySelectorAll('#myTable tbody tr')].map(row => [row.cells[0].innerText, row.cells[1].querySelector('a').innerText,"
             "...[...row.cells].slice(2).map(cell => cell.innerText)])")}
@@ -3835,6 +3902,7 @@ def check_high_contrast(browser):
             context, page = open_page(browser, size, "rrivera")
             go(page, "/course/listusers.php?cid=1")
             assert page.locator(".stem-paper-shell").count() == 0, "this is not the high-contrast page"
+            assert not page.locator(".stem-low-key").count(), "a shading key without any shading"
             assert not page.locator("#stem-roster-sort").is_visible() and not page.locator(".stem-roster-pick").is_visible(), size
             row = page.locator("#myTable tbody tr", has_text="Whitfield")
             assert row.inner_text().count("missing") == 1 and "Visited" not in row.inner_text(), row.inner_text()
@@ -3843,6 +3911,9 @@ def check_high_contrast(browser):
             menu, by = row.locator(".stem-roster-row-actions > ul").bounding_box(), button.bounding_box()
             assert menu["x"] >= 0 and menu["x"] + menu["width"] <= SIZES[size][0], (size, menu)
             assert min(abs(menu["y"] - by["y"] - by["height"]), abs(menu["y"] + menu["height"] - by["y"])) < 12, (size, menu, by)
+            go(page, "/course/gradebook.php?cid=1&stu=6")
+            first = " ".join(page.locator(".stem-trouble li").first.inner_text().split())
+            assert "Question 1 Slope between two points" in first, first
             context.close()
         context, page = open_page(browser, "laptop", "nalvarez")
         go(page, "/course/course.php?cid=2")
@@ -6892,9 +6963,28 @@ def check_phone_results_have_both_buttons(browser):
     for width in (360, 390):
         page.set_viewport_size({"width": width, "height": 844})
         go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        for row in page.locator(".stem-who li:has(> a):has(> .stem-help-do)").all():
+            row.scroll_into_view_if_needed()
+            assert row.evaluate("""row => {
+                const r = row.getBoundingClientRect(), a = row.querySelector('a');
+                return [1, 22, 43].every(dy =>
+                    document.elementFromPoint(r.left + 30, r.top + dy)?.closest('a') === a);
+            }"""), (width, "the name has less than 44px above the actions")
         for name in ("Message", "Give more time"):
             ways = page.locator(".stem-help-do > *:visible", has_text=name)
             assert ways.count() == 2 and all(one.bounding_box()["height"] >= 44 for one in ways.all()), (width, name, ways.count())
+            for way in ways.all():
+                way.scroll_into_view_if_needed()
+                assert way.evaluate("""a => {
+                    const r = a.getBoundingClientRect();
+                    return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+                }"""), (width, name, "the row covers its action")
+        finished = page.locator(".stem-who-finished li").first
+        finished.scroll_into_view_if_needed()
+        assert finished.evaluate("""row => {
+            const r = row.getBoundingClientRect();
+            return document.elementFromPoint(r.right - 8, r.top + 8)?.closest('a') === row.querySelector('a');
+        }"""), "the score end of the row does not open the work"
         assert overflow(page) <= 0, width
     context.close()
 
