@@ -18,6 +18,16 @@ def choices(index, options, kind='radio'):
                    for j, text in enumerate(options))
 
 
+def matching(index, rows, answers):
+    options = ''.join(f'<option value="{j}">{letter}</option>' for j, letter in enumerate('ab'))
+    fields = ''.join(f'<li><select id="sel{index}-{j}" name="qn{index}-{j}"><option value="-">-</option>'
+                     f'{options}</select><label for="sel{index}-{j}">{row}</label></li>' for j, row in enumerate(rows))
+    labels = ''.join(f'<li><span class="matchletter">{letter}.</span> {answer}</li>'
+                     for letter, answer in zip('ab', answers, strict=True))
+    return (f'<div class="match"><ul>{fields}</ul></div>'
+            f'<div class="match"><ul class="matchans">{labels}</ul></div>')
+
+
 def fixture():
     bonds = ['≡ triple', '– single', '= double']
     return f"""
@@ -214,7 +224,55 @@ def fixture():
         <div class="stem-chem" id="gapview" data-kind="bond-gap" data-bonds="Ge–Te|B–Te" data-values="B 2.0|Ge 1.8|Te 2.1">
           <div class="stem-axis" data-min="0" data-max="4" data-step="0.1" data-precision="1">{number(196)}</div>
         </div>
+        <div class="stem-chem" id="counting" data-kind="particle-counts" data-labels="Zn-64|Zn-66"
+             data-count="neutrons|electrons">{number(230)} {number(231)} {number(232)} {number(233)}</div>
+        <div class="stem-chem" id="difference" data-kind="particle-counts" data-labels="Change"
+             data-count="difference">{number(234)}</div>
+        <div class="stem-chem" id="isotope" data-kind="isotope-symbol" data-labels="Sc">
+          {number(235)} {number(236)} {number(237)}
+        </div>
+        <div class="stem-chem" id="unknown" data-kind="isotope-symbol" data-labels="X|Y" data-display="match">
+          {number(238)} {number(239)} {number(240)} {number(241)} {number(242)} {number(243)}
+          {matching(244, ['Y', 'X'], ['Y', 'Sc'])}
+        </div>
+        <div class="stem-chem" id="subscript" data-kind="isotope-symbol" data-labels="X|Y" data-display="match-atomic">
+          {number(245)} {number(246)} {number(247)} {number(248)}
+          {matching(249, ['Y', 'X'], ['₂₁Sc', '₃₉Y'])}
+        </div>
+        <div class="stem-chem" id="mean" data-kind="isotope-mass" data-labels="Low|High" data-masses="61.92|63.92"
+             data-shares="25|75" data-precision="2">{number(250)}</div>
+        <div class="stem-chem" id="samples-mean" data-kind="isotope-mass" data-labels="East|West" data-display="compare"
+             data-masses="61.92|63.92" data-shares="40|80" data-precision="2">{number(251)} {number(252)}</div>
+        <div class="stem-chem" id="shares" data-kind="isotope-mass" data-display="shares" data-labels="Low|High"
+             data-masses="61.92|63.92" data-mean="63.42" data-precision="2">
+          <div class="stem-axis" data-min="0" data-max="100" data-step="0.01" data-precision="2">{number(253)}</div>
+          {number(254)}
+        </div>
+        <div class="stem-chem" id="place" data-kind="periodic-table" data-display="place" data-labels="In|Xe">
+          {number(255)} {number(256)}
+        </div>
+        <div class="stem-chem" id="groups" data-kind="periodic-table" data-labels="Xe|In" data-groups="18|13">
+          {matching(257, ['In', 'Xe'], ['Block two', 'Block one'])}
+        </div>
+        <div class="stem-chem" id="locate" data-kind="periodic-table" data-display="locate" data-groups="13|18"
+             data-periods="4|5" data-symbols="Ga|Kr|In|Xe">
+          {matching(258, ['East', 'West'], ['Indium', 'Xenon'])}
+        </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="particle-counts" data-labels="X" data-count="neutrons">{number(259)}</div>
+          <div class="stem-chem" data-kind="isotope-symbol" data-labels="Sc">{number(260)} {number(261)}</div>
+          <div class="stem-chem" data-kind="isotope-mass" data-masses="63.92|61.92" data-shares="50|50"
+               data-labels="Low|High" data-precision="1">{number(262)}</div>
+          <div class="stem-chem" data-kind="periodic-table" data-display="place" data-groups="1" data-labels="Na">
+            {number(263)}
+          </div>
+          <div class="stem-chem" data-kind="periodic-table" data-labels="Xe|In" data-groups="18|13">
+            {matching(264, ['In', 'Y'], ['Block one', 'Block two'])}
+          </div>
+          <div class="stem-chem" data-kind="periodic-table" data-display="locate" data-groups="13|18"
+               data-periods="4|5" data-symbols="Ga|Kr|In">
+            {matching(265, ['East', 'West'], ['Indium', 'Xenon'])}
+          </div>
           <div class="stem-chem" data-kind="ion-ratio" data-ions="Cs⁺|Ga³⁺">{number(201)} {number(202)}</div>
           <div class="stem-chem" data-kind="ion-charge" data-labels="Ge|Ge">{number(203)} {number(204)}</div>
           <div class="stem-chem" data-kind="shared-pairs" data-labels="S₂" data-count="lines">{number(205)}</div>
@@ -556,6 +614,116 @@ def moles(page):
     sliders.last.press('Delete')
     sliders.first.press('Delete')
     assert values(convert) == ['32.00', '', '20.00', '0.2500']
+
+
+def atoms(page):
+    counting = page.locator('#counting')
+    scale = counting.get_by_role('slider')
+    scale.press('PageUp')
+    expect(counting.locator('.sc-counted')).to_have_count(10)
+    counting.locator('.sc-tally').last.tap()
+    scale.press('End')
+    expect(counting.locator('.sc-counted')).to_have_count(200)
+    counting.locator('.sc-samples button').last.press('Enter')
+    expect(scale).to_have_attribute('aria-valuetext', 'Unset')
+    scale.press('Home')
+    assert values(counting) == ['10', '200', '', '0']
+    counting.locator('input').nth(2).fill('117')
+    expect(counting.locator('.sc-counted')).to_have_count(117)
+    counting.locator('input').nth(2).evaluate('el => el.readOnly = true')
+    expect(scale).to_have_attribute('aria-disabled', 'true')
+    scale.press('Delete')
+    counting.locator('.sc-tally').last.tap()
+    scale.press('ArrowUp')
+    assert values(counting) == ['10', '200', '117', '1']
+    difference = page.locator('#difference')
+    difference.get_by_role('slider').press('End')
+    expect(difference.locator('.sc-counted')).to_have_count(20)
+    difference.locator('.sc-clear').tap()
+    assert values(difference) == ['']
+
+    isotope = page.locator('#isotope')
+    expect(isotope.locator('.sc-symbol')).to_have_text('Sc')
+    isotope.locator('.sc-charge').tap()
+    isotope.get_by_role('slider').press('ArrowLeft')
+    expect(isotope.locator('.sc-charge')).to_have_text('−')
+    isotope.locator('input').last.fill('3')
+    expect(isotope.locator('.sc-charge')).to_have_text('3+')
+    isotope.locator('.sc-atomic').press('Enter')
+    isotope.get_by_role('slider').press('PageUp')
+    assert values(isotope) == ['', '10', '3']
+
+    unknown = page.locator('#unknown')
+    options = unknown.locator('.sc-atom-options button')
+    expect(unknown.locator('.sc-symbol')).to_have_text('□')
+    options.last.press('Enter')
+    expect(unknown.locator('select').last).to_have_value('1')
+    expect(unknown.locator('select').first).to_have_value('-')
+    expect(unknown.locator('.sc-symbol')).to_have_text('Sc')
+    assert values(unknown) == [''] * 6
+    unknown.locator('select').last.evaluate('e => e.disabled = true')
+    expect(options.last).to_be_disabled()
+    unknown.get_by_role('slider').press('Home')
+    assert values(unknown) == ['0'] + [''] * 5
+    unknown.locator('.sc-samples button').last.tap()
+    options.first.tap()
+    expect(unknown.locator('select').first).to_have_value('0')
+    options.first.tap()
+    expect(unknown.locator('select').first).to_have_value('-')
+    partial = page.locator('#subscript')
+    partial.locator('select').first.select_option('1')
+    expect(partial.locator('.sc-symbol')).to_have_text('Y')
+    expect(partial.locator('.sc-atomic')).to_have_text('39')
+    expect(partial.locator('button.sc-atomic')).to_have_count(0)
+    partial.locator('.sc-atom-options button').last.tap()
+    expect(partial.locator('.sc-atomic')).to_have_text('□')
+
+    mean = page.locator('#mean')
+    expect(mean.locator('.sc-isotope-tick')).to_have_count(2)
+    assert mean.locator('.sc-share span').evaluate_all('els => els.map(e => e.style.width)') == ['25%', '75%']
+    mean.get_by_role('slider').press('Home')
+    mean.get_by_role('slider').press('ArrowRight')
+    assert values(mean) == ['60.01']
+    samples = page.locator('#samples-mean')
+    samples.get_by_role('slider').last.press('End')
+    assert values(samples) == ['', '65.00']
+    shares = page.locator('#shares')
+    expect(shares.locator('.sc-given-mean')).to_contain_text('63.42')
+    expect(shares.locator('.sc-share')).to_have_count(0)
+    shares.locator('.sc-atom-scale [role=slider]').first.press('PageUp')
+    assert values(shares) == ['0.10', '']
+    shares.locator('.sc-atom-scale [aria-label^="Set to zero"]').last.tap()
+    assert values(shares) == ['0.10', '0.00']
+    shares.locator('.sc-atom-scale .sc-clear').first.tap()
+    assert values(shares) == ['', '0.00']
+
+    place = page.locator('#place')
+    pick = place.locator('.sc-group-grid button').last
+    pick.tap()
+    assert values(place) == ['18', '']
+    pick.press('Enter')
+    assert values(place) == ['', '']
+    place.locator('input').last.fill('7')
+    expect(place.locator('.sc-group-grid button').nth(6)).to_have_attribute('aria-pressed', 'true')
+    groups = page.locator('#groups')
+    expect(groups.locator('.sc-element strong')).to_have_text(['In', 'Xe'])
+    groups.locator('.sc-element').first.press('Enter')
+    groups.locator('.sc-atom-options button').last.tap()
+    expect(groups.locator('select').first).to_have_value('1')
+    expect(groups.locator('select').last).to_have_value('-')
+    expect(groups.locator('.sc-category')).to_have_text(['Block one', '—'])
+    groups.locator('select').last.select_option('0')
+    expect(groups.locator('.sc-atom-options button').first).to_have_attribute('aria-pressed', 'true')
+    locate = page.locator('#locate')
+    locate.locator('select').last.select_option('1')
+    cell = locate.get_by_role('button', name='Kr · Period 4 · Group 18')
+    cell.press('Enter')
+    expect(locate.locator('button.sc-guide')).to_have_text(['Ga', 'Kr', 'Xe'])
+    expect(locate.locator('th.sc-guide')).to_have_text(['18', '4'])
+    cell.tap()
+    expect(locate.locator('.sc-guide')).to_have_count(0)
+    expect(locate.locator('select').first).to_have_value('-')
+    expect(locate.locator('select').last).to_have_value('1')
 
 
 def bonding(page):
@@ -921,9 +1089,10 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(54)
+    expect(page.locator('.sc-model')).to_have_count(65)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(44)
+    expect(page.locator('#invalid input:visible')).to_have_count(49)
+    expect(page.locator('#invalid select:visible')).to_have_count(4)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -935,6 +1104,7 @@ def run(page, path, student):
     stoichiometry(page)
     moles(page)
     classification(page)
+    atoms(page)
     bonding(page)
     reactions(page)
     aqueous(page)

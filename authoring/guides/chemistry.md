@@ -310,6 +310,81 @@ $noshuffle[0] = "answers"
 <div class="stem-chem" data-kind="trace" data-equation="2Li + F₂ → 2LiF|2HgO → 2Hg + O₂">$answerbox[0]</div>
 ```
 
+### Count subatomic particles
+
+Use `particle-counts` around the numeric boxes in row order. Give one name in `data-labels` per row, up to four rows. Set `data-count` to `protons|neutrons|electrons`, `protons|neutrons` or `neutrons|electrons`. Counts run from 0 to 200. For one difference per row use `difference` (0 to 20) and leave the identity of the changing particle out of the label. Put a separate signed charge in `ion-charge`. The dots are a tally, with no implied shell structure.
+
+```control particle-counts
+$anstypes = array("number","number","number","number")
+$answer = array(34,30,36,30)
+$abstolerance = 0.000001
+```
+
+```qtext particle-counts
+<p>Zinc has atomic number 30. For each neutral atom, give the number of neutrons and the number of electrons.</p>
+<div class="stem-chem" data-kind="particle-counts" data-labels="Zn-64|Zn-66" data-count="neutrons|electrons">
+  <p>Zn-64 neutrons $answerbox[0] electrons $answerbox[1]</p>
+  <p>Zn-66 neutrons $answerbox[2] electrons $answerbox[3]</p>
+</div>
+```
+
+### Build an isotope symbol
+
+Use `isotope-symbol` for the mass number, atomic number and signed charge, in that order. Each element in `data-labels` gets three boxes. The positions are upper left, lower left and upper right. The whole-number scales run from 0 to 300 and 0 to 120. Charge runs from −8 to 8. A positive charge displays with a plus sign in the symbol and uses digits alone in the box.
+
+If the student identifies the element, give the printed row labels instead. Use `data-display="match"` and include a final matching part with those row labels and plain element symbols as options. Use `match-atomic` when the matching options include the atomic number as a subscript before each symbol, such as ₂₁Sc. Then each row has just two numeric boxes, mass number and charge. The central symbol follows the selected match. Do not infer it from another box.
+
+```control isotope-symbol
+$anstypes = array("number","number","number")
+$answer = array(45,21,3)
+$abstolerance = 0.000001
+```
+
+```qtext isotope-symbol
+<p>A scandium ion has 21 protons, 24 neutrons and 18 electrons. Complete the symbol for Sc. Enter a negative sign for a negative charge and digits alone for a positive charge.</p>
+<div class="stem-chem" data-kind="isotope-symbol" data-labels="Sc">
+  <p>Mass number $answerbox[0] atomic number $answerbox[1] charge $answerbox[2]</p>
+</div>
+```
+
+### Compare isotope masses
+
+Use `isotope-mass` with two to four isotope labels, increasing masses in u and the printed shares in percent. Set `data-precision` to the requested number of decimal places, from 0 through 4. Give one box for the average. The marks show the printed masses and the scale extends beyond them.
+
+For two samples of the same pair of isotopes, use `data-display="compare"` with sample labels and two average boxes. Supply the lighter isotope's share in the first sample and the heavier isotope's share in the second, only if both are given. To solve for two percentages, use `data-display="shares"` with the two isotope labels and masses. Replace `data-shares` with the printed `data-mean`. Give a separate percentage box for each isotope. The first may use a matching `stem-axis` from 0 to 100. Never fill the second percentage from the first.
+
+```control isotope-mass
+$anstypes = array("number")
+$answer = array(63.42)
+$abstolerance = 0.000001
+```
+
+```qtext isotope-mass
+<p>A simulated sample has two isotopes. Light atoms have mass 61.92 u and make up 25% of the sample by count. Heavy atoms have mass 63.92 u and make up 75%. Give the average mass to two decimal places.</p>
+<div class="stem-chem" data-kind="isotope-mass" data-labels="Light|Heavy" data-masses="61.92|63.92" data-shares="25|75" data-precision="2">
+  <p>Average mass $answerbox[0] u</p>
+</div>
+```
+
+### Work with periodic groups
+
+Use `periodic-table` with up to six element symbols in `data-labels`. When the group numbers are graded, use `data-display="place"` and one box per symbol. Leave `data-groups` out. Students choose from groups 1 through 18. Keep family and classification answers separate.
+
+If group numbers are given, supply them in order in `data-groups`, omit `data-display` and wrap one matching part. The row labels must be the printed symbols. The choices are the categories the student assigns. Repeated groups are allowed. For a printed rectangle of the table use `data-display="locate"` around a matching part with `data-groups` and `data-periods` in increasing order and `data-symbols` in row order. Use two to four columns and two to four rows. Highlighting a cell is scratch work. Students still submit their matches below the table.
+
+```control periodic-table
+$anstypes = array("number","number","number")
+$answer = array(13,15,18)
+$abstolerance = 0.000001
+```
+
+```qtext periodic-table
+<p>Look up indium, antimony and xenon. Give the number of the group containing each element.</p>
+<div class="stem-chem" data-kind="periodic-table" data-display="place" data-labels="In|Sb|Xe">
+  <p>In $answerbox[0] Sb $answerbox[1] Xe $answerbox[2]</p>
+</div>
+```
+
 ### Build a formula from ions
 
 Use `ion-ratio` for the number of each ion in a formula. List the ions in `data-ions` in the order of the answer boxes, positive ion first. Two boxes make one formula. For several formulas list every pair, up to six. Print a charge in `data-ions` only when the prompt prints it, and then for both ions. If students find the charges first, use plain symbols and `data-display="charges"`, and put both charge boxes inside the wrapper before the counts. One extra box can sit between them. The tiles then carry the charges the student typed. The model never adds the charges or says that a formula is neutral. Counts run from 1 to 12.
@@ -662,6 +737,8 @@ For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a 
 For moles and molar mass, preserve formula subscripts and group multipliers. Pair each atom count with its own mass contribution in u and ask for the total separately. Distinguish one particle in u, molar mass in g/mol, sample mass in g and amount in mol. Name the entities counted and supply the Avogadro constant when needed. State the intermediate rounding rule and final significant figures. Preserve independent answers and teacher-graded reasoning.
 
 For reaction types, print each equation with its states and charges. For a precipitate, name both solutions and give a solubility guide, then ask for the exchanged salts, the solid and the spectator ions separately. For a weak acid, show the proton donor, the products and the equilibrium arrow in every choice. Ask for the oxidation state of one atom with a signed integer, digits alone for positive values, and 0 for a free element. Keep the states before and after, the oxidized and reduced elements, the oxidizing and reducing agents and the electron counts as separate answers. A reaction pattern alone does not establish electron transfer.
+
+For isotopes, keep particle counts, mass number, atomic number and signed charge independent. In isotope notation put mass at upper left, atomic number at lower left and charge at upper right. Distinguish a blank from zero. For isotope abundance give measured masses in u, distinguish percentages from fractions and specify rounding. Never compute the other share for the student. In a periodic table question print only the reference data the student may use. Keep group number, family and classification distinct.
 
 For ionic and covalent bonding, give the group numbers or outer electrons and print any electronegativity values students need. Ask for each ion charge as a signed integer, with digits alone for positive values. Ask for each subscript separately and include 1. Keep the total positive and negative charge, the shared pairs, the shared electrons, each electronegativity difference, the rank, the bond type and the partial charges as separate answers. State how to rank ties. Describe any cutoff between bond types as approximate.
 
