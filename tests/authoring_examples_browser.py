@@ -155,6 +155,48 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-electron-row').last.get_by_role('button', name='Increase').press('Space')
         assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '1'], case
         assert page.locator('.sc-electrons span').count() == 1, case
+    if page.locator('.stem-chem[data-kind=ion-ratio]').count():
+        page.locator('.sc-state .sc-ruler').last.press('ArrowLeft')
+        page.locator('.sc-charge-row').last.get_by_role('button', name='Increase').press('Space')
+        assert page.locator('.sc-ions span').all_inner_texts() == ['As⁻'], case
+        assert page.locator('.sc-built').inner_text() == 'Sr□As', case
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '-1', '', '1'], case
+    if page.locator('.stem-chem[data-kind=ion-charge]').count():
+        page.locator('.sc-samples button').last.press('Space')
+        page.locator('.sc-electron-row').get_by_role('button', name='Increase').press('Space')
+        page.locator('.sc-state').get_by_role('button', name='Set to zero').click()
+        assert page.locator('.sc-electrons span').count() == 1, case
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '1', '0'], case
+    if page.locator('.stem-chem[data-kind=shared-pairs]').count():
+        page.locator('.sc-bond-tile').last.press('Space')
+        page.locator('.sc-counter').first.get_by_role('button', name='Increase').press('Space')
+        assert page.locator('.sc-pair-line').count() == 1 and not page.locator('.sc-bond-art .sc-warm').count(), case
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '1', ''], case
+    if page.locator('.stem-chem[data-kind=bond-gap]').count():
+        page.locator('.sc-samples button').last.press('Space')
+        page.locator('.sc-gap .sc-ruler').press('ArrowRight')
+        page.locator('.sc-counter').get_by_role('button', name='Increase').press('Space')
+        assert page.locator('.sc-order').inner_text().split() == ['1', 'As–I'], case
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '', '', '0.1', '1'], case
+    if page.locator('.stem-chem[data-kind=particle-counts]').count():
+        page.locator('.sc-samples button').last.press('Space')
+        page.locator('.sc-tally').last.press('Space')
+        page.locator('.sc-atom-scale .sc-ruler').press('PageUp')
+        assert page.locator('.sc-counted').count() == 10, case
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '', '10'], case
+    if page.locator('.stem-chem[data-kind=isotope-symbol]').count():
+        page.locator('.sc-nuclide .sc-charge').press('Space')
+        page.locator('.sc-atom-scale .sc-ruler').press('ArrowLeft')
+        assert page.locator('.sc-nuclide .sc-charge').inner_text() == '−', case
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '-1'], case
+    if page.locator('.stem-chem[data-kind=isotope-mass]').count():
+        page.locator('.sc-atom-scale .sc-ruler').press('ArrowRight')
+        assert page.locator('.sc-isotope-tick').count() == 2, case
+        assert fields.first.input_value() == '60.01', case
+    if page.locator('.stem-chem[data-kind=periodic-table]').count():
+        page.locator('.sc-element').last.press('Space')
+        page.locator('.sc-group-grid button').nth(9).press('Space')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '10'], case
     if 'reaction-match' in case:
         page.locator('.sc-tools button', has_text='B').first.click()
         assert page.locator('.sc-trace').inner_text().replace('\n', '').startswith('2HgO'), case

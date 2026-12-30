@@ -1,9 +1,12 @@
 """Synthetic fixtures for the book splitter, brief builder and, with --engine, the PHP checker."""
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / 'authoring' / 'tools'
@@ -184,7 +187,9 @@ Synthetic fixture
         bad = subprocess.run(['sh', TOOLS / 'check.sh', work, ids[2]], capture_output=True, text=True)
         assert bad.returncode == 1 and error in bad.stdout, bad.stdout
     matching_report(work, ids[1])
-    simulation_checks(work, ids[0])
+    # Each check starts its own container on its own copy, so they can overlap.
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+        simulation_checks(work, ids[0], pool)
 
 
 def matching_report(work, question_id):
@@ -272,12 +277,82 @@ Try a model | https://example.org/model
         path.write_text(original)
 
 
-def simulation_checks(work, question_id):
-    """Check both successful submissions and author errors that leave a plain form."""
-    path = work / 'q' / f'{question_id}.q'
+def atom_checks(check):
+    particle = ('<div class="stem-chem" data-kind="particle-counts" data-labels="Zn-64" '
+                'data-count="neutrons|electrons">$answerbox[0] $answerbox[1]</div>')
+    pair = '$anstypes = array("number","number")\n$answer = array(34,30)\n$abstolerance = 0.000001'
+    check(particle, pair, 'multipart')
+    for invalid in ['electrons|neutrons', 'protons', 'neutrons|neutrons', 'difference']:
+        check(particle.replace('neutrons|electrons', invalid), pair, 'multipart', error='invalid stem-chem particle-counts')
+    difference = '<div class="stem-chem" data-kind="particle-counts" data-labels="Change" data-count="difference">$answerbox</div>'
+    check(difference, '$answer = 0')
+    check(difference, '$answer = 21', error='reachable scale')
+    check(particle, pair.replace('34,30', '34.5,30'), 'multipart', error='reachable scale')
 
-    def check(text, control='$answer = 2+$v', kind='number', error=None):
-        path.write_text(f"""ID: {question_id}
+    symbol = ('<div class="stem-chem" data-kind="isotope-symbol" data-labels="Sc">'
+              '$answerbox[0] $answerbox[1] $answerbox[2]</div>')
+    isotope = '$anstypes = array("number","number","number")\n$answer = array(45,21,3)'
+    check(symbol, isotope, 'multipart')
+    check(symbol.replace('Sc', 'Sc³⁺'), isotope, 'multipart', error='invalid stem-chem isotope-symbol')
+    check(symbol, isotope.replace('21,3', '21,-9'), 'multipart', error='reachable scale')
+    match_symbol = ('<div class="stem-chem" data-kind="isotope-symbol" data-display="match-atomic" data-labels="X|Y">'
+                    '$answerbox[0] $answerbox[1] $answerbox[2] $answerbox[3] $answerbox[4]</div>')
+    symbols = ('$anstypes = array("number","number","number","number","matching")\n'
+               '$answer = array(45,3,89,0)\n$questions[4] = array("Y","X")\n'
+               '$answers[4] = array("₂₁Sc","₃₉Y")\n$matchlist[4] = "1,0"')
+    check(match_symbol, symbols, 'multipart')
+    for before, after in [('₂₁Sc', 'Sc'), ('₂₁Sc', '₃₉Y'), ('"Y","X"', '"X","Z"')]:
+        check(match_symbol, symbols.replace(before, after), 'multipart', error='invalid stem-chem isotope-symbol')
+    check(match_symbol.replace('match-atomic', 'match'), symbols, 'multipart', error='invalid stem-chem isotope-symbol')
+
+    mean = ('<div class="stem-chem" data-kind="isotope-mass" data-labels="Low|High" '
+            'data-masses="61.92|63.92" data-shares="25|75" data-precision="2">$answerbox</div>')
+    check(mean, '$answer = 63.42\n$abstolerance = 0.000001')
+    for before, after in [('61.92', '63.92'), ('61.92', '-4'), ('25|75', '25|70'), ('25|75', '101|-1'),
+                          ('Low|High', 'Low|Low'), ('precision="2"', 'precision="6"')]:
+        check(mean.replace(before, after), '$answer = 63.42', error='invalid stem-chem isotope-mass')
+    check(mean, '$answer = 94', error='reachable scale')
+    compare = mean.replace('data-shares="25|75"', 'data-display="compare" data-shares="40|80"').replace(
+        '$answerbox', '$answerbox[0] $answerbox[1]')
+    check(compare, pair.replace('34,30', '63.12,63.52'), 'multipart')
+    share_axis = '<div class="stem-axis" data-min="0" data-max="100" data-step="0.01" data-precision="2">$answerbox[0]</div>'
+    inverse = compare.replace('compare', 'shares').replace('data-shares="40|80"', 'data-mean="63.42"')
+    inverse = inverse.replace('$answerbox[0]', share_axis)
+    check(inverse, pair.replace('34,30', '25,75'), 'multipart')
+    check(inverse.replace('63.42', '50'), pair, 'multipart', error='invalid stem-chem isotope-mass')
+    check(inverse.replace('0.01', '0.1'), pair, 'multipart', error='matching drawing')
+    check(inverse, pair.replace('34,30', '25,101'), 'multipart', error='reachable scale')
+
+    place = ('<div class="stem-chem" data-kind="periodic-table" data-labels="In|Xe" data-display="place">'
+             '$answerbox[0] $answerbox[1]</div>')
+    check(place, pair.replace('34,30', '13,18'), 'multipart')
+    check(place, pair.replace('34,30', '13,19'), 'multipart', error='reachable scale')
+    check(place.replace('data-display', 'data-groups="13|18" data-display'), pair, 'multipart',
+          error='invalid stem-chem periodic-table')
+    table = '<div class="stem-chem" data-kind="periodic-table" data-labels="In|Xe" data-groups="13|18">$answerbox</div>'
+    categories = '$questions = array("Xe","In")\n$answers = array("Block one","Block two")\n$matchlist = "1,0"'
+    check(table, categories, 'matching')
+    for before, after in [('13|18', '13|20'), ('13|18', '13'), ('In|Xe', 'In|Y'), ('In|Xe', 'Xe|Xe')]:
+        check(table.replace(before, after), categories, 'matching', error='invalid stem-chem periodic-table')
+    locate = ('<div class="stem-chem" data-kind="periodic-table" data-display="locate" data-groups="13|18" '
+              'data-periods="4|5" data-symbols="Ga|Kr|In|Xe">$answerbox</div>')
+    check(locate, categories, 'matching')
+    for before, after in [('13|18', '18|13'), ('4|5', '4|8'), ('Ga|Kr', 'Ga'), ('Ga|Kr', 'Ga|Ga'), ('Ga', 'ga')]:
+        check(locate.replace(before, after), categories, 'matching', error='invalid stem-chem periodic-table')
+
+
+def simulation_checks(work, question_id, pool):
+    """Check both successful submissions and author errors that leave a plain form."""
+    pending = []
+
+    def check(*args, **kwargs):
+        pending.append(pool.submit(check_one, len(pending), *args, **kwargs))
+        return pending[-1]
+
+    def check_one(index, text, control='$answer = 2+$v', kind='number', error=None):
+        copy = work.parent / f'{work.name}-check-{index}'
+        shutil.copytree(work, copy)
+        source = f"""ID: {question_id}
 TITLE: Synthetic response
 TYPE: {kind}
 === CONTROL
@@ -288,11 +363,13 @@ $v = rand(0,3)
 {text}
 === BOOK
 Synthetic fixture
-""")
-        result = subprocess.run(['sh', TOOLS / 'check.sh', work, question_id], capture_output=True, text=True)
-        assert result.returncode == (1 if error else 0), result.stdout + result.stderr
+"""
+        (copy / 'q' / f'{question_id}.q').write_text(source)
+        result = subprocess.run(['sh', TOOLS / 'check.sh', copy, question_id], capture_output=True, text=True)
+        assert result.returncode == (1 if error else 0), source + result.stdout + result.stderr
         if error:
-            assert error in result.stdout, result.stdout
+            assert error in result.stdout, source + result.stdout
+        shutil.rmtree(copy)
         return result.stdout
 
     entry = '<span class="stem-entry" {}>$answerbox</span>'
@@ -360,7 +437,7 @@ Synthetic fixture
         check(gases.replace(old, new), pair, 'multipart', error='invalid stem-chem gas-volumes')
     check(gases.replace('"100"', '"50"'), pair, 'multipart', error='reachable scale')
     axis = '<div class="stem-axis" data-min="0" data-max="100" data-precision="2" data-step="0.01">$answerbox[0]</div>'
-    check(gases.replace('$answerbox[0]', axis.replace('0.01', '0.02')), pair, 'multipart', error='matching cylinder')
+    check(gases.replace('$answerbox[0]', axis.replace('0.01', '0.02')), pair, 'multipart', error='matching drawing')
     amounts = ('<div class="stem-chem" data-kind="quantities" data-labels="A" data-units="mol" '
                'data-format="scientific" data-precision="3">$answerbox[0] $answerbox[1]</div>')
     sci = pair.replace('20,70', '9.999,-2') + '\n$abstolerance = 0'
@@ -392,6 +469,57 @@ Synthetic fixture
     check(moved, pair.replace('70', '12'), 'multipart')
     check(moved, pair, 'multipart', error='reachable scale')
     check(moved.replace('Lost|Gained', 'Lost|Lost'), pair, 'multipart', error='invalid stem-chem electrons')
+    four = '$anstypes = array("number","number","number","number")\n$answer = array(1,-2,2,1)'
+    ratio = '<div class="stem-chem" data-kind="ion-ratio" data-ions="Cs|Se" data-display="charges">{}</div>'
+    boxes = ' '.join(f'$answerbox[{i}]' for i in range(4))
+    ratio = ratio.format(boxes)
+    counts = '$anstypes = array("number","number")\n$answer = array(2,3)'
+    printed = '<div class="stem-chem" data-kind="ion-ratio" data-ions="Ga³⁺|S²⁻">$answerbox[0] $answerbox[1]</div>'
+    check(ratio, four, 'multipart')
+    check(ratio.replace(boxes, boxes + ' $answerbox[4]'), four.replace('"number")', '"number","number")')
+          .replace('(1,-2,2,1)', '(1,-2,-1,2,1)'), 'multipart')
+    check(printed, counts, 'multipart')
+    check(printed.replace('Ga³⁺|S²⁻', 'Ga|S'), counts, 'multipart')
+    for old, new in [('Ga³⁺', 'Ga'), ('S²⁻', 'S²⁺'), ('|S²⁻', ''), ('S²⁻', 'Ga³⁺'), ('data-ions', 'data-display="sum" data-ions'),
+                     ('data-ions', 'data-display="charges" data-ions')]:
+        check(printed.replace(old, new), counts, 'multipart', error='invalid stem-chem ion-ratio')
+    check(ratio.replace('Cs|Se', 'Cs⁺|Se²⁻'), four, 'multipart', error='invalid stem-chem ion-ratio')
+    check(printed, counts.replace('2,3', '2,13'), 'multipart', error='reachable scale')
+    check(ratio, four.replace('-2', '-9'), 'multipart', error='reachable scale')
+    charges = '<div class="stem-chem" data-kind="ion-charge" data-labels="Ge|Te">$answerbox[0] $answerbox[1]</div>'
+    outer = charges.replace('data-labels', 'data-display="valence" data-labels').replace('$answerbox[0] $answerbox[1]', boxes)
+    check(charges, signed, 'multipart')
+    check(charges.replace('data-labels', 'data-display="transfer" data-labels'), signed, 'multipart')
+    check(outer, four, 'multipart')
+    for invalid in [charges.replace('Ge|Te', 'Ge|Ge'), charges.replace('Ge|Te', 'Ge'), outer.replace('Ge|Te', 'Ge|Te|Sb'),
+                    charges.replace('data-labels', 'data-display="sum" data-labels')]:
+        check(invalid, signed if invalid.count('$') == 2 else four, 'multipart', error='invalid stem-chem ion-charge')
+    check(charges, signed.replace('6,', '9,'), 'multipart', error='reachable scale')
+    check(outer, four.replace('2,1)', '9,1)'), 'multipart', error='reachable scale')
+    bonds = ('<div class="stem-chem" data-kind="shared-pairs" data-labels="S₂" data-atoms="S–S" data-count="pairs|electrons">'
+             '$answerbox[0] $answerbox[1]</div>')
+    check(bonds, counts.replace('2,3', '2,4'), 'multipart')
+    check(bonds.replace(' data-atoms="S–S"', ''), counts.replace('2,3', '2,4'), 'multipart')
+    check(bonds.replace('S₂', 'AsH₃|H₂Te').replace('S–S', 'As|Te').replace('pairs|electrons', 'pairs'), counts, 'multipart')
+    for old, new in [('S–S', 'S-S'), ('S–S', 'S–S|O–O'), ('pairs|electrons', 'electrons|pairs'), ('pairs|electrons', 'pairs')]:
+        check(bonds.replace(old, new), counts, 'multipart', error='invalid stem-chem shared-pairs')
+    check(bonds, counts.replace('2,3', '9,3'), 'multipart', error='reachable scale')
+    gap = ('<div class="stem-chem" data-kind="bond-gap" data-display="rank" data-bonds="Ge–Te" data-values="Ge 1.8|Te 2.1">'
+           '$answerbox[0] $answerbox[1]</div>')
+    level = '$anstypes = array("number","number")\n$answer = array(0.3,1)'
+    axis = ('<div class="stem-axis" data-min="0" data-max="4" data-step="0.1" data-precision="1">$answerbox[0]</div>')
+    alone = gap.replace(' data-display="rank"', '').replace('$answerbox[0] $answerbox[1]', axis)
+    single = '$anstypes = array("number")\n$answer = array(0.3)'
+    check(gap, level, 'multipart')
+    check(alone, single, 'multipart')
+    check(alone.replace('Ge–Te"', 'Ge–Te|Te–Te"'), single, 'multipart')
+    for old, new in [('Ge–Te', 'Ge-Te'), ('Ge–Te', 'Ge–Sb'), ('2.1', '4.1'), ('Te 2.1', 'Ge 2.1'), ('rank', 'order'),
+                     ('Ge–Te"', 'Ge–Te|Te–Te"')]:
+        check(gap.replace(old, new), level, 'multipart', error='invalid stem-chem bond-gap')
+    check(gap, level.replace('0.3', '0.25') + '\n$abstolerance = 0', 'multipart', error='reachable scale')
+    check(gap, level.replace(',1)', ',10)'), 'multipart', error='reachable scale')
+    check(alone.replace('data-max="4"', 'data-max="5"'), single, 'multipart', error='matching drawing')
+    atom_checks(check)
     swap = '<div class="stem-chem" data-kind="ion-exchange" data-ions="Cs⁺|CrO₄²⁻|Ba²⁺|F⁻">$answerbox</div>'
     solids = '$questions = array("BaCrO₄","CsF","No solid")\n$answer = 0'
     check(swap, solids, 'choices')
@@ -513,9 +641,11 @@ Synthetic fixture
     check(fit.replace('0.001', '0.1') + fields, two, 'multipart', 'cannot be dragged')
     cdf = '<div class="stem-series" data-type="steps" data-labels="a|b" data-max="1" data-step="0.01">'
     cumulative = two.replace('4+$v', '0.1+$v/10').replace('0.125', '1')
-    assert 'axis ends exactly' not in check(cdf + fields, cumulative, 'multipart')
+    assert 'axis ends exactly' not in check(cdf + fields, cumulative, 'multipart').result()
     check(cdf.replace('a|b', 'a|b|c') + fields, cumulative, 'multipart', 'graph needs')
     check(cdf.replace('a|b', 'a') + fields, cumulative, 'multipart', '2 to 12 labels')
+    for done in pending:
+        done.result()
 
 
 if __name__ == '__main__':

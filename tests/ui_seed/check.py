@@ -2673,6 +2673,8 @@ def check_add_students(browser):
         page.locator(".stem-workspace-bar").get_by_role("link", name="Assignments", exact=True).click()
         page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
+        assert page.locator(".stem-card-help > summary").is_visible()
+        assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
@@ -2688,6 +2690,14 @@ def check_add_students(browser):
         page.get_by_label("Type or paste").fill("Ana Lopez")
         page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.get_by_text("Already in this class").wait_for()
+        names = page.get_by_label("Type or paste")
+        names.fill("Ana C Lopez")
+        page.get_by_role("link", name="Cancel", exact=True).click()
+        page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+        assert names.input_value() == "Ana C Lopez"
+        names.fill("Ana Lopez")
+        page.get_by_role("link", name="Cancel", exact=True).click()
+        page.wait_for_url("**/course/listusers.php?cid=2")  # everybody already here, no warning
         go(page, "/course/listusers.php?cid=2")
         assert page.locator("#myTable tbody tr").count() == 2
         # names from a file only fill the box: the teacher reads them before anybody is added
@@ -2735,6 +2745,18 @@ def check_add_students(browser):
         assert page.locator(".stem-added tbody tr > :first-child").all_inner_texts() == ["José Núñez", "Zoë D’Arcy"]
         page.get_by_role("button", name="Copy this list").click()
         page.get_by_role("button", name="Copied").wait_for()
+        go(page, "/course/addstudents.php?cid=2")
+        group = ["Ari Reed", "Ben West", "Cora Lake", "Dale Stone", "Eli Rose", "Fran Bell", "Gia Gold"]
+        page.locator("#names").fill("\n".join(group))
+        page.get_by_role("button", name="Add 7 students").click()
+        scroll = page.get_by_role("region", name="Student sign-in cards")
+        scroll.wait_for()
+        assert scroll.evaluate("list => list.scrollHeight > list.clientHeight && list.scrollWidth <= list.clientWidth")
+        assert page.locator(".stem-cards li").count() == len(group), "print view omitted a card"
+        page.get_by_role("button", name="Copy this list").click()
+        page.get_by_role("button", name="Copied").wait_for()
+        copied = page.evaluate("navigator.clipboard.readText()")
+        assert all(n in copied for n in group), "incomplete class list"
         context.close()
 
         context = browser.new_context(viewport={"width": 390, "height": 844})
@@ -2982,6 +3004,14 @@ def check_create_assignment(browser):
             assert ("first see it" in said) == later, said
             assert "is ready" in said and "Students will see it once you add them." in said, said
             assert done.get_by_role("link", name="Add students").is_visible(), said
+            assert overflow(page) <= 0, size
+            assert "assigned to this class" in said and "No students yet" in said, said
+            change = done.get_by_role("link", name="Change due date")
+            assert change.evaluate("a => a.getClientRects().length === 1")
+            assert change.bounding_box()["height"] >= (44 if size == "phone" else 32)
+            assert done.locator("li:last-child[aria-current=step] strong").inner_text() == "Add students"
+            done.get_by_role("link", name="Class join link").click()
+            page.locator("details[open] #join .stem-join-link").wait_for()
             assert overflow(page) <= 0, size
             context.close()
     finally:
@@ -3276,6 +3306,7 @@ def check_join_class(browser):
             forgot = page.locator("a[href*='action=resetpw']")
             assert forgot.count() == 2 and forgot.first.is_visible() and forgot.last.is_visible(), "no way to a new password"
             assert page.get_by_role("alert").get_by_role("link", name="reset your password").count() == 1, "the words of the mistake hold no way out of it"
+            assert "ask your teacher" in page.get_by_role("alert").inner_text(), "students with a sign-in card may have no email"
             assert forgot.last.bounding_box()["y"] > page.locator(".stem-login-submit").bounding_box()["y"], "the way to it has moved"
             # Caps Lock is said beside the password's name, so nothing under it moves
             before = page.locator("#password").bounding_box()["y"]
@@ -3378,6 +3409,77 @@ def check_join_class(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_join_focus(browser):
+    """Focus the only task on a laptop, without bypassing class instructions, tutor links or notices."""
+    try:
+        context, page = open_page(browser, "laptop")
+        go(page, "/index.php")
+        assert page.locator("#username:focus").count() == 1
+        go(page, "/join.php?cid=2&ekey=maple57")
+        assert page.locator(".stem-login-joining a").is_visible() and not page.locator("#username:focus").count()
+        context.close()
+        context, page = open_page(browser, "laptop", "kmorgan")
+        go(page, "/index.php")
+        assert page.locator("#cid:focus").count() == 1
+        database("INSERT INTO imas_tutors (userid,courseid,section,hidefromcourselist) SELECT id,2,'',1 FROM imas_users WHERE SID='kmorgan'")
+        go(page, "/index.php")
+        assert page.locator("#unhidelinktutor a").is_visible() and not page.locator("#cid:focus").count()
+        context.close()
+        database("DELETE FROM imas_tutors WHERE courseid=2 AND userid=(SELECT id FROM imas_users WHERE SID='kmorgan')",
+                 "UPDATE imas_users SET email='BOUNCEDstudent@example.invalid' WHERE SID='kmorgan'")
+        context, page = open_page(browser, "laptop", "kmorgan")
+        go(page, "/index.php")
+        assert page.locator(".sysnotice a").is_visible() and not page.locator("#cid:focus").count()
+        context.close()
+    finally:
+        restore()
+
+
+def check_join_corrections(browser):
+    """Students can correct the original text, or paste the number and word from a teacher's message."""
+    try:
+        for size, path in (("phone", "/index.php"), ("laptop", "/forms.php?action=enroll")):
+            context, page = open_page(browser, size)
+            sign_in(page, " kmorgan ")
+            go(page, path)
+            code, key = page.locator("#cid"), page.locator("#ekey")
+            join = page.get_by_role("button", name="Join class")
+            text = '12sunny "<&> &amp;'
+            code.fill(text)
+            join.click()
+            page.locator("#join-problem").wait_for()
+            assert code.input_value() == text and code.evaluate("e => e === document.activeElement"), "lost the typo or focus"
+            assert "12sunny" not in page.url and code.get_attribute("aria-invalid") == "true"
+            assert abs(code.bounding_box()["width"] - join.bounding_box()["width"]) < 2 and overflow(page) <= 0
+            page.reload()
+            assert code.input_value() == "", "pasted text still present after the correction page"
+            code.fill("“1-river24”")
+            code.press("Enter")
+            page.get_by_role("alert").filter(has_text="That key doesn’t match class 1.").wait_for()
+            assert code.input_value() == "1" and key.input_value() == "river24" and "river24" not in page.url
+            code.fill("Class number: 1, secret word: River42")
+            code.press("Tab")
+            assert code.input_value() == "1" and key.input_value() == "River42"
+            join.click()
+            page.wait_for_url("**/course/course.php?cid=1*")
+            page.get_by_text(re.compile("You joined Algebra 1 - Period 3\\.$")).wait_for()
+            context.close()
+            if size == "phone":
+                restore()
+        # A username created by an administrator may literally start with a space.
+        # An exact match must still open that account, even with a second, trimmed name.
+        database("UPDATE imas_users SET SID=' kmorgan' WHERE SID='nalvarez'")
+        context, page = open_page(browser, "laptop")
+        sign_in(page, " kmorgan ", "not-the-password")
+        assert page.locator("#stem-login-error").is_visible(), "a username with spaces still needs its password"
+        context.close()
+        context, page = open_page(browser, "laptop", " kmorgan")
+        assert "Algebra 1 - Period 5" in page.locator(".midwrapper").inner_text()
+        context.close()
+    finally:
+        restore()
+
+
 def check_join_self_study(browser):
     """With a self-study course to choose, the button is there for it and for a class with an ID.
 
@@ -3392,6 +3494,7 @@ def check_join_self_study(browser):
             choose, join = page.get_by_label("Choose a class"), page.get_by_role("button", name="Join class")
             note = page.locator("#selfenrollwarn")
             assert join.count() == 1 and join.is_visible(), size + ": nothing to press"
+            assert not page.locator("#cid").evaluate("e => e === document.activeElement"), "focus skipped the class picker"
             assert page.get_by_label("Class code or link").is_visible() and note.inner_text() == "", size
             choose.select_option(label="Algebra 1 - Period 5")
             assert "independent practice" in note.inner_text(), size + ": nothing says what a self-study course is"
@@ -6258,9 +6361,17 @@ def check_cards_printed_said(browser):
             page.add_init_script("window.print = function () {}")
             go(page, "/course/addstudents.php?cid=2")
             page.locator("#names").fill("Ana Lopez\nCarter, Ben")
+            page.get_by_role("link", name="Cancel", exact=True).click()
+            page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+            assert page.locator("#names").input_value() == "Ana Lopez\nCarter, Ben", "lost the draft class list"
             page.get_by_role("button", name="Add 2 students").click()
             page.locator(".stem-added-count").wait_for()
-            shown = page.locator(".stem-added-actions :is(button, a)").all()
+            cards = page.locator(".stem-signins table").bounding_box()
+            controls = page.locator(".stem-added-actions").bounding_box()
+            assert 0 <= cards["y"] - controls["y"] - controls["height"] <= 18, (cards, controls)
+            assert page.locator(".stem-signins-next").bounding_box()["y"] > cards["y"] + cards["height"]
+            shown = page.locator(".stem-added-actions :is(button, a), .stem-signins-next").all()
+            assert len(shown) == 3, "check print, copy and the next step together"
             assert "primary" in page.locator(".stem-signins-print").get_attribute("class"), size
             assert len([one for one in shown if "primary" in (one.get_attribute("class") or "")]) == 1, size + ": more than one filled button"
             for button, words in ((page.locator(".stem-signins-print"), "Print again"), (page.get_by_role("button", name="Copy this list"), "Copied")):
@@ -6275,6 +6386,9 @@ def check_cards_printed_said(browser):
                 assert ("If the cards printed" in notice.inner_text()) == (words == "Print again"), notice.inner_text()
                 assert ("stem-done" in notice.get_attribute("class")) == (words == "Copied"), size + ": printing is called done"
                 assert abs(button.bounding_box()["width"] - wide) <= 1, "%s: the button changed its width" % size
+                if words == "Print again":
+                    page.locator(".stem-signins-next").click()
+                    page.get_by_role("dialog", name="Do you have the printed cards?").get_by_role("button", name="Stay on this page").click()
             assert overflow(page) <= 0, size
             context.close()
             restore()

@@ -853,16 +853,18 @@ require_once "includes/sanitize.php";
         $pagetitle = _('Join your class');
         $pagetopper = '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
         $pagetopper .= '<div class="enrollment-card">';
-        // A mistake goes back to the form, with the class ID still filled in.
-        $joinBack = function ($why) use ($gb) {
-            $_SESSION['stemjoinkey'] = substr(Sanitize::onlyString($_POST['ekey'] ?? ''), 0, 100);
+        // A pasted message can contain the key. Keep a typo for the correction form only, out of the URL.
+        $typedClass = Sanitize::onlyString($_POST['cid'] ?? '');
+        $joinBack = function ($why) use ($gb, $typedClass) {
+            $_SESSION['stemjointext'] = $why === 'nocid' ? mb_substr($typedClass, 0, 512) : '';
+            $_SESSION['stemjoinkey'] = mb_substr(Sanitize::onlyString($_POST['ekey'] ?? ''), 0, 100);
             $cid = is_numeric($_POST['cid'] ?? '') ? (int) $_POST['cid'] : 0;
             header('Location: ' . $GLOBALS['basesiteurl'] . "/forms.php?action=enroll&why=$why&joinid=$cid$gb&r=" . Sanitize::randomQueryStringParam());
             exit;
         };
 		// the box for the class also takes the ID and key in one, and the whole link
 		require_once 'includes/joinlink.php';
-		list($_POST['cid'], $_POST['ekey']) = stemJoinTyped(Sanitize::onlyString($_POST['cid'] ?? ''), Sanitize::onlyString($_POST['ekey'] ?? ''));
+		list($_POST['cid'], $_POST['ekey']) = stemJoinTyped($typedClass, Sanitize::onlyString($_POST['ekey'] ?? ''));
 		if (empty($_POST['cid']) || !is_numeric($_POST['cid'])) {
 			$joinBack('nocid');
 		}

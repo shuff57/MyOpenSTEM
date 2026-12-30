@@ -18,6 +18,16 @@ def choices(index, options, kind='radio'):
                    for j, text in enumerate(options))
 
 
+def matching(index, rows, answers):
+    options = ''.join(f'<option value="{j}">{letter}</option>' for j, letter in enumerate('ab'))
+    fields = ''.join(f'<li><select id="sel{index}-{j}" name="qn{index}-{j}"><option value="-">-</option>'
+                     f'{options}</select><label for="sel{index}-{j}">{row}</label></li>' for j, row in enumerate(rows))
+    labels = ''.join(f'<li><span class="matchletter">{letter}.</span> {answer}</li>'
+                     for letter, answer in zip('ab', answers, strict=True))
+    return (f'<div class="match"><ul>{fields}</ul></div>'
+            f'<div class="match"><ul class="matchans">{labels}</ul></div>')
+
+
 def fixture():
     bonds = ['≡ triple', '– single', '= double']
     return f"""
@@ -192,7 +202,81 @@ def fixture():
           <div class="match"><ul class="matchans"><li><span class="matchletter">a.</span> Excess</li>
             <li><span class="matchletter">b.</span> Limiting</li></ul></div>
         </div>
+        <div class="stem-chem" id="ionratio" data-kind="ion-ratio" data-display="charges" data-ions="Cs|Se">
+          {number(170)} {number(171)} {number(172)} {number(173)} {number(174)}
+        </div>
+        <div class="stem-chem" id="formulas" data-kind="ion-ratio" data-ions="Cs|Se|Ga|S">
+          {number(175)} {number(176)} {number(177)} {number(178)}
+        </div>
+        <div class="stem-chem" id="outer" data-kind="ion-charge" data-display="valence" data-labels="Ge|Te">
+          {number(179)} {number(180)} {number(181)} {number(182)}
+        </div>
+        <div class="stem-chem" id="moves" data-kind="ion-charge" data-display="transfer" data-labels="Rb|Te">
+          {number(183)} {number(184)}
+        </div>
+        <div class="stem-chem" id="shared" data-kind="shared-pairs" data-labels="S₂|H₂Te" data-atoms="S–S|Te"
+             data-count="pairs|electrons">{number(185)} {number(186)} {number(187)} {number(188)}</div>
+        <div class="stem-chem" id="sketch" data-kind="shared-pairs" data-labels="Bond" data-count="electrons">{number(189)}</div>
+        <div class="stem-chem" id="gaps" data-kind="bond-gap" data-display="rank" data-bonds="Ge–Te|Te–Te|B–As"
+             data-values="As 2.0|B 2.0|Ge 1.8|Te 2.1">
+          {number(190)} {number(191)} {number(192)} {number(193)} {number(194)} {number(195)}
+        </div>
+        <div class="stem-chem" id="gapview" data-kind="bond-gap" data-bonds="Ge–Te|B–Te" data-values="B 2.0|Ge 1.8|Te 2.1">
+          <div class="stem-axis" data-min="0" data-max="4" data-step="0.1" data-precision="1">{number(196)}</div>
+        </div>
+        <div class="stem-chem" id="counting" data-kind="particle-counts" data-labels="Zn-64|Zn-66"
+             data-count="neutrons|electrons">{number(230)} {number(231)} {number(232)} {number(233)}</div>
+        <div class="stem-chem" id="difference" data-kind="particle-counts" data-labels="Change"
+             data-count="difference">{number(234)}</div>
+        <div class="stem-chem" id="isotope" data-kind="isotope-symbol" data-labels="Sc">
+          {number(235)} {number(236)} {number(237)}
+        </div>
+        <div class="stem-chem" id="unknown" data-kind="isotope-symbol" data-labels="X|Y" data-display="match">
+          {number(238)} {number(239)} {number(240)} {number(241)} {number(242)} {number(243)}
+          {matching(244, ['Y', 'X'], ['Y', 'Sc'])}
+        </div>
+        <div class="stem-chem" id="subscript" data-kind="isotope-symbol" data-labels="X|Y" data-display="match-atomic">
+          {number(245)} {number(246)} {number(247)} {number(248)}
+          {matching(249, ['Y', 'X'], ['₂₁Sc', '₃₉Y'])}
+        </div>
+        <div class="stem-chem" id="mean" data-kind="isotope-mass" data-labels="Low|High" data-masses="61.92|63.92"
+             data-shares="25|75" data-precision="2">{number(250)}</div>
+        <div class="stem-chem" id="samples-mean" data-kind="isotope-mass" data-labels="East|West" data-display="compare"
+             data-masses="61.92|63.92" data-shares="40|80" data-precision="2">{number(251)} {number(252)}</div>
+        <div class="stem-chem" id="shares" data-kind="isotope-mass" data-display="shares" data-labels="Low|High"
+             data-masses="61.92|63.92" data-mean="63.42" data-precision="2">
+          <div class="stem-axis" data-min="0" data-max="100" data-step="0.01" data-precision="2">{number(253)}</div>
+          {number(254)}
+        </div>
+        <div class="stem-chem" id="place" data-kind="periodic-table" data-display="place" data-labels="In|Xe">
+          {number(255)} {number(256)}
+        </div>
+        <div class="stem-chem" id="groups" data-kind="periodic-table" data-labels="Xe|In" data-groups="18|13">
+          {matching(257, ['In', 'Xe'], ['Block two', 'Block one'])}
+        </div>
+        <div class="stem-chem" id="locate" data-kind="periodic-table" data-display="locate" data-groups="13|18"
+             data-periods="4|5" data-symbols="Ga|Kr|In|Xe">
+          {matching(258, ['East', 'West'], ['Indium', 'Xenon'])}
+        </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="particle-counts" data-labels="X" data-count="neutrons">{number(259)}</div>
+          <div class="stem-chem" data-kind="isotope-symbol" data-labels="Sc">{number(260)} {number(261)}</div>
+          <div class="stem-chem" data-kind="isotope-mass" data-masses="63.92|61.92" data-shares="50|50"
+               data-labels="Low|High" data-precision="1">{number(262)}</div>
+          <div class="stem-chem" data-kind="periodic-table" data-display="place" data-groups="1" data-labels="Na">
+            {number(263)}
+          </div>
+          <div class="stem-chem" data-kind="periodic-table" data-labels="Xe|In" data-groups="18|13">
+            {matching(264, ['In', 'Y'], ['Block one', 'Block two'])}
+          </div>
+          <div class="stem-chem" data-kind="periodic-table" data-display="locate" data-groups="13|18"
+               data-periods="4|5" data-symbols="Ga|Kr|In">
+            {matching(265, ['East', 'West'], ['Indium', 'Xenon'])}
+          </div>
+          <div class="stem-chem" data-kind="ion-ratio" data-ions="Cs⁺|Ga³⁺">{number(201)} {number(202)}</div>
+          <div class="stem-chem" data-kind="ion-charge" data-labels="Ge|Ge">{number(203)} {number(204)}</div>
+          <div class="stem-chem" data-kind="shared-pairs" data-labels="S₂" data-count="lines">{number(205)}</div>
+          <div class="stem-chem" data-kind="bond-gap" data-bonds="Ge–Sb" data-values="Ge 1.8">{number(206)}</div>
           <div class="stem-chem" data-kind="oxidation" data-species="NO₂" data-elements="S">{number(160)}</div>
           <div class="stem-chem" data-kind="oxidation" data-display="change" data-species="NO|O₂" data-elements="N|O">
             {number(161)} {number(162)}</div>
@@ -378,8 +462,12 @@ def gases(page):
     assert values(gauge) == ['120']
     gauge.locator('input').evaluate('el => el.disabled = true')
     expect(surface).to_have_attribute('aria-disabled', 'true')
-    surface.press('End')
     page.touchscreen.tap(x + 40, y)
+    assert values(gauge) == ['120']
+    # A locked dial leaves End to the browser, which scrolls to the bottom.
+    # Wait for that scroll, or the next tap can land on a different model.
+    surface.press('End')
+    page.wait_for_function('scrollY + innerHeight >= document.documentElement.scrollHeight - 2')
     assert values(gauge) == ['120']
     samples = page.locator('#samples')
     samples.locator('.sc-units button').last.tap()
@@ -526,6 +614,192 @@ def moles(page):
     sliders.last.press('Delete')
     sliders.first.press('Delete')
     assert values(convert) == ['32.00', '', '20.00', '0.2500']
+
+
+def atoms(page):
+    counting = page.locator('#counting')
+    scale = counting.get_by_role('slider')
+    scale.press('PageUp')
+    expect(counting.locator('.sc-counted')).to_have_count(10)
+    counting.locator('.sc-tally').last.tap()
+    scale.press('End')
+    expect(counting.locator('.sc-counted')).to_have_count(200)
+    counting.locator('.sc-samples button').last.press('Enter')
+    expect(scale).to_have_attribute('aria-valuetext', 'Unset')
+    scale.press('Home')
+    assert values(counting) == ['10', '200', '', '0']
+    counting.locator('input').nth(2).fill('117')
+    expect(counting.locator('.sc-counted')).to_have_count(117)
+    counting.locator('input').nth(2).evaluate('el => el.readOnly = true')
+    expect(scale).to_have_attribute('aria-disabled', 'true')
+    scale.press('Delete')
+    counting.locator('.sc-tally').last.tap()
+    scale.press('ArrowUp')
+    assert values(counting) == ['10', '200', '117', '1']
+    difference = page.locator('#difference')
+    difference.get_by_role('slider').press('End')
+    expect(difference.locator('.sc-counted')).to_have_count(20)
+    difference.locator('.sc-clear').tap()
+    assert values(difference) == ['']
+
+    isotope = page.locator('#isotope')
+    expect(isotope.locator('.sc-symbol')).to_have_text('Sc')
+    isotope.locator('.sc-charge').tap()
+    isotope.get_by_role('slider').press('ArrowLeft')
+    expect(isotope.locator('.sc-charge')).to_have_text('−')
+    isotope.locator('input').last.fill('3')
+    expect(isotope.locator('.sc-charge')).to_have_text('3+')
+    isotope.locator('.sc-atomic').press('Enter')
+    isotope.get_by_role('slider').press('PageUp')
+    assert values(isotope) == ['', '10', '3']
+
+    unknown = page.locator('#unknown')
+    options = unknown.locator('.sc-atom-options button')
+    expect(unknown.locator('.sc-symbol')).to_have_text('□')
+    options.last.press('Enter')
+    expect(unknown.locator('select').last).to_have_value('1')
+    expect(unknown.locator('select').first).to_have_value('-')
+    expect(unknown.locator('.sc-symbol')).to_have_text('Sc')
+    assert values(unknown) == [''] * 6
+    unknown.locator('select').last.evaluate('e => e.disabled = true')
+    expect(options.last).to_be_disabled()
+    unknown.get_by_role('slider').press('Home')
+    assert values(unknown) == ['0'] + [''] * 5
+    unknown.locator('.sc-samples button').last.tap()
+    options.first.tap()
+    expect(unknown.locator('select').first).to_have_value('0')
+    options.first.tap()
+    expect(unknown.locator('select').first).to_have_value('-')
+    partial = page.locator('#subscript')
+    partial.locator('select').first.select_option('1')
+    expect(partial.locator('.sc-symbol')).to_have_text('Y')
+    expect(partial.locator('.sc-atomic')).to_have_text('39')
+    expect(partial.locator('button.sc-atomic')).to_have_count(0)
+    partial.locator('.sc-atom-options button').last.tap()
+    expect(partial.locator('.sc-atomic')).to_have_text('□')
+
+    mean = page.locator('#mean')
+    expect(mean.locator('.sc-isotope-tick')).to_have_count(2)
+    assert mean.locator('.sc-share span').evaluate_all('els => els.map(e => e.style.width)') == ['25%', '75%']
+    mean.get_by_role('slider').press('Home')
+    mean.get_by_role('slider').press('ArrowRight')
+    assert values(mean) == ['60.01']
+    samples = page.locator('#samples-mean')
+    samples.get_by_role('slider').last.press('End')
+    assert values(samples) == ['', '65.00']
+    shares = page.locator('#shares')
+    expect(shares.locator('.sc-given-mean')).to_contain_text('63.42')
+    expect(shares.locator('.sc-share')).to_have_count(0)
+    shares.locator('.sc-atom-scale [role=slider]').first.press('PageUp')
+    assert values(shares) == ['0.10', '']
+    shares.locator('.sc-atom-scale [aria-label^="Set to zero"]').last.tap()
+    assert values(shares) == ['0.10', '0.00']
+    shares.locator('.sc-atom-scale .sc-clear').first.tap()
+    assert values(shares) == ['', '0.00']
+
+    place = page.locator('#place')
+    pick = place.locator('.sc-group-grid button').last
+    pick.tap()
+    assert values(place) == ['18', '']
+    pick.press('Enter')
+    assert values(place) == ['', '']
+    place.locator('input').last.fill('7')
+    expect(place.locator('.sc-group-grid button').nth(6)).to_have_attribute('aria-pressed', 'true')
+    groups = page.locator('#groups')
+    expect(groups.locator('.sc-element strong')).to_have_text(['In', 'Xe'])
+    groups.locator('.sc-element').first.press('Enter')
+    groups.locator('.sc-atom-options button').last.tap()
+    expect(groups.locator('select').first).to_have_value('1')
+    expect(groups.locator('select').last).to_have_value('-')
+    expect(groups.locator('.sc-category')).to_have_text(['Block one', '—'])
+    groups.locator('select').last.select_option('0')
+    expect(groups.locator('.sc-atom-options button').first).to_have_attribute('aria-pressed', 'true')
+    locate = page.locator('#locate')
+    locate.locator('select').last.select_option('1')
+    cell = locate.get_by_role('button', name='Kr · Period 4 · Group 18')
+    cell.press('Enter')
+    expect(locate.locator('button.sc-guide')).to_have_text(['Ga', 'Kr', 'Xe'])
+    expect(locate.locator('th.sc-guide')).to_have_text(['18', '4'])
+    cell.tap()
+    expect(locate.locator('.sc-guide')).to_have_count(0)
+    expect(locate.locator('select').first).to_have_value('-')
+    expect(locate.locator('select').last).to_have_value('1')
+
+
+def bonding(page):
+    ratio = page.locator('#ionratio')
+    trays = ratio.locator('.sc-charge-row')
+    trays.last.get_by_role('button', name='Increase').tap()
+    expect(ratio.locator('.sc-built')).to_have_text('Cs□Se')
+    expect(ratio.locator('.sc-ions span')).to_have_text(['Se'])
+    ratio.get_by_role('slider').last.press('ArrowLeft')
+    ratio.get_by_role('slider').last.press('ArrowLeft')
+    expect(ratio.locator('.sc-ions span')).to_have_text(['Se²⁻'])
+    ratio.locator('input').nth(3).fill('2')
+    expect(ratio.locator('.sc-built')).to_have_text('Cs₂Se')
+    assert values(ratio) == ['', '-2', '', '2', '1']
+    # A charge sum would grade the formula, so the model never mentions one.
+    assert not any(word in ratio.locator('.sc-model').inner_text() for word in ('neutral', 'total', 'Total'))
+    ratio.locator('input').nth(3).fill('13')
+    expect(trays.first.locator('.sc-note')).to_contain_text('Outside')
+    ratio.locator('input').nth(1).evaluate('e => e.disabled = true')
+    expect(ratio.get_by_role('slider').last).to_have_attribute('aria-disabled', 'true')
+    expect(trays.last.get_by_role('button', name='Increase')).to_be_enabled()
+
+    formulas = page.locator('#formulas')
+    formulas.locator('.sc-samples button').last.tap()
+    for _ in range(3):
+        formulas.locator('.sc-charge-row').last.get_by_role('button', name='Increase').tap()
+    formulas.locator('.sc-samples button').first.tap()
+    expect(formulas.locator('.sc-built')).to_have_text('Cs□Se□')
+    assert values(formulas) == ['', '', '', '3']
+
+    outer = page.locator('#outer')
+    outer.locator('.sc-samples button').last.tap()
+    outer.get_by_role('button', name='Set to zero · Te · Outer electrons').tap()
+    outer.get_by_role('slider').press('ArrowRight')
+    assert values(outer) == ['', '', '0', '1']
+    outer.locator('input').first.fill('4')
+    expect(outer.locator('.sc-electrons span')).to_have_count(4)
+    expect(outer.locator('.sc-samples button').first).to_have_attribute('aria-pressed', 'true')
+
+    moves = page.locator('#moves')
+    moves.get_by_role('button', name='Remove an electron from Rb').tap()
+    expect(moves.locator('output').first).to_contain_text('1 e⁻ removed')
+    assert values(moves) == ['', '']
+    moves.get_by_role('slider').first.press('ArrowRight')
+    assert values(moves) == ['1', '']
+
+    shared = page.locator('#shared')
+    shared.locator('.sc-counter').first.get_by_role('button', name='Increase').tap()
+    expect(shared.locator('.sc-pair-line')).to_have_count(1)
+    expect(shared.locator('.sc-bond-art .sc-warm')).to_have_count(0)
+    shared.locator('.sc-bond-tile').last.tap()
+    shared.locator('.sc-counter').last.get_by_role('button', name='Increase').tap()
+    expect(shared.locator('.sc-bond-art .sc-warm')).to_have_count(1)
+    assert values(shared) == ['1', '', '', '1']
+    sketch = page.locator('#sketch')
+    sketch.get_by_role('button', name='Set to zero').tap()
+    assert values(sketch) == ['0']
+    sketch.locator('input').fill('17')
+    expect(sketch.locator('.sc-note')).to_contain_text('Outside')
+
+    gaps = page.locator('#gaps')
+    line = gaps.get_by_role('slider')
+    line.press('ArrowRight')
+    gaps.locator('.sc-samples button').nth(1).tap()
+    gaps.get_by_role('button', name='Set to zero').tap()
+    assert values(gaps) == ['0.1', '', '0.0', '', '', '']
+    for index, rank in ((1, '2'), (3, '1'), (5, '1')):
+        gaps.locator('input').nth(index).fill(rank)
+    expect(gaps.locator('.sc-order li')).to_have_text(['1Te–TeB–As', '2Ge–Te'])
+    gaps.locator('input').nth(5).fill('3')
+    expect(gaps.locator('.sc-order li')).to_have_text(['1Te–Te', '2Ge–Te', '3B–As'])
+    view = page.locator('#gapview')
+    expect(view.locator('.sc-gap')).to_have_attribute('aria-label', 'Ge–Te · Ge 1.8 · Te 2.1')
+    view.locator('.sc-samples button').last.tap()
+    expect(view.locator('.sc-gap')).to_have_attribute('aria-label', 'B–Te · B 2.0 · Te 2.1')
+    assert values(view) == ['']
 
 
 def classification(page):
@@ -683,6 +957,9 @@ def reactions(page):
     pick.tap()
     expect(page.locator('#role-a')).to_have_value('1')
     expect(page.locator('#role-b')).to_have_value('-')
+    # Chrome resets the pressed look shortly after a tap. A Space key inside
+    # those few milliseconds is dropped, which no person could type.
+    page.wait_for_timeout(300)
     pick.press('Space')
     expect(page.locator('#role-a')).to_have_value('-')
     page.locator('#role-b').evaluate('s => {s.value = "0"; s.disabled = true}')
@@ -812,9 +1089,10 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(46)
+    expect(page.locator('.sc-model')).to_have_count(65)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(38)
+    expect(page.locator('#invalid input:visible')).to_have_count(49)
+    expect(page.locator('#invalid select:visible')).to_have_count(4)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -826,6 +1104,8 @@ def run(page, path, student):
     stoichiometry(page)
     moles(page)
     classification(page)
+    atoms(page)
+    bonding(page)
     reactions(page)
     aqueous(page)
     for width in (1280, 320):
