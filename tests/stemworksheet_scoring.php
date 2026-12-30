@@ -378,6 +378,16 @@ foreach (['<img src="/img/studio/example.png" alt="Trial setup">', $axis] as $pi
         ($picture === $axis ? count($artwork) === 1 : str_contains($unchanged['questions'][0]['html'], '<img')),
         'Keep the other picture and the request for a paper graph');
 }
+// A blank number line cannot stand in for a simulated instrument.
+$apparatus = '<div class="stem-chem" data-kind="buret" data-initial="1.34" data-final="13.88">' .
+    '<p>Delivered (mL) $answerbox[0]</p></div>';
+foreach (['<p>Explain $answerbox[1]</p>', str_replace('[0]', '[1]', $plainAxis)] as $followUp) {
+    $withInstrument = new $plotClass($apparatus, ['text' => $followUp] + $calculation);
+    $manual = [];
+    stemWorksheetForms($DBH, 1, 2, [], false, '', $withInstrument, 0, 1, blankPlots: $manual);
+    checkPaper($manual === [['slot' => 0, 'version' => 0, 'review' => true]],
+        'Identify a missing instrument without exporting its settings');
+}
 foreach (['stem-marks', 'stem-bins', 'stem-density', 'stem-venn', 'stem-curve-pair', 'stem-sampling'] as $widget) {
     $extra = '<div class="wide ' . $widget . '" data-points="77231,77232"></div>';
     foreach (['', $plainAxis] as $other) {

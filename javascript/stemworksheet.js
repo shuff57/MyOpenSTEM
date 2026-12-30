@@ -867,12 +867,12 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                     }
                     missing = result.skipped;
                 } catch {
-                    // The original fields are intact. Name the positions that need a paper graph.
+                    // The original fields are intact. Name the positions needing review.
                 }
                 if (missing.length) {
                     const labels = missing.map(({slot, version}) => (slot + 1) +
                         (count > 1 ? String.fromCharCode(65 + version) : ''));
-                    notices.push('Add or check the paper graphs for ' + labels.join(', ') + ' before printing.');
+                    notices.push('Check the graphs or activities for ' + labels.join(', ') + '. Add missing figures or readings before printing.');
                 }
             }
             requireSize(project);

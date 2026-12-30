@@ -88,11 +88,11 @@ final class StemWorksheetBlankPlot {
 
     public static function collect(DOMXPath $xp): array {
         $review = ['review' => true];
-        // Other plot widgets in stemwidgets.js can carry given data. Even
+        // Other plots and chemistry instruments can carry given data. Even
         // when a second, blank scale could be drawn, it is not the full task.
         $other = ['stem-curve-pair', 'stem-density', 'stem-tail', 'stem-marks', 'stem-coverage',
             'stem-sampling', 'stem-venn', 'stem-sortvenn', 'stem-fillvenn', 'stem-probtree',
-            'stem-events', 'stem-series', 'stem-observations', 'stem-bins'];
+            'stem-events', 'stem-series', 'stem-observations', 'stem-bins', 'stem-chem'];
         $nodes = [];
         foreach ($xp->query('//*[contains(@class,"stem-")]') as $node) {
             $classes = preg_split('/\s+/', trim($node->getAttribute('class')));
