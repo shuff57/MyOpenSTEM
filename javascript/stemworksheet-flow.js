@@ -152,6 +152,11 @@ export function splitPageSection(section, main) {
         if (!ranges.some(({start, span}) => (node !== start || offset) && span.isPointInRange(node, offset || 0))) break;
         preferred--;
     }
+    if (preferred < 0 && main.childElementCount > 1) {
+        // Only cuts inside the first group fit under the previous item.
+        body.replaceChildren(source);
+        return section;
+    }
     let cut = cuts[preferred < 0 ? low : preferred];
     showPrefix(cut);
     if (preferred >= 0 && preferred < low && (overflows(main) || (!body.textContent.trim() && !body.querySelector('img')))) {

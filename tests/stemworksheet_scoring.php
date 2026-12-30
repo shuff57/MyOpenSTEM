@@ -24,7 +24,7 @@ function checkPaper(bool $ok, string $why): void {
 // differential or primed variable has to stay together on paper.
 $rates = stemStudioWorksheetWithTex(['directionsHtml' => '<p>`ds/dR`</p>',
     'questions' => [['html' => "<p>`r'/r`</p><code>`ds/dR`</code>", 'context' => '<p>`dr/ds`</p>',
-        'key' => "`ds/dR` and `r'/r`"]]], true);
+        'key' => "`ds / dR` and `r' / r`"]]], true);
 $topRate = '\\frac{{{d}{s}}}{{{d}{R}}}';
 $primeRate = "\\frac{{{r}'}}{{r}}";
 $rate = $rates['questions'][0];

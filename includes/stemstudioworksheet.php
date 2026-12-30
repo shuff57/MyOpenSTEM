@@ -11,9 +11,9 @@ require_once __DIR__ . '/questionpartpoints.php';
 // longer expressions the author controls precedence with parentheses.
 function stemWorksheetFormula(AMtoTeX $converter, string $expression): string {
     $formula = trim($expression);
-    if (preg_match('~^(d[a-zA-Z])/(d[a-zA-Z])$~D', $formula, $parts)) {
+    if (preg_match('~^(d[a-zA-Z])\h*/\h*(d[a-zA-Z])$~uD', $formula, $parts)) {
         $expression = '(' . $parts[1] . ')/(' . $parts[2] . ')';
-    } elseif (preg_match("~^([a-zA-Z]')/([a-zA-Z])$~D", $formula, $parts)) {
+    } elseif (preg_match("~^([a-zA-Z]')\\h*/\\h*([a-zA-Z])$~uD", $formula, $parts)) {
         $expression = '(' . $parts[1] . ')/' . $parts[2];
     }
     return $converter->convert($expression);

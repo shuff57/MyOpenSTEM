@@ -2301,6 +2301,25 @@ def assert_paper_groups(page):
                 results.push([head, next.textContent, fits && !overflows(main)]);
             }
         }
+        // A break before the group's first element need not be a cut
+        // inside this question. The preceding question can occupy the page.
+        for (const block of [
+            '<table>' + '<tr><td>PROMPT</td></tr>'.repeat(7) + '</table>',
+            '<p>ASK</p><div role="radiogroup">' + hint + '<ol>' + '<li>PROMPT</li>'.repeat(5) + '</ol></div>'
+        ]) {
+            main.innerHTML = '<div style="height:110px">EARLIER</div><section>' + block +
+                '<p>REST</p>'.repeat(15) + '</section>';
+            const question = main.lastChild;
+            const items = question.textContent;
+            if (splitPageSection(question, main) !== question || question.textContent !== items) {
+                throw Error('Split the initial response group despite space on the next page');
+            }
+            main.replaceChildren(question);
+            const rest = splitPageSection(question, main);
+            if (rest === question || rest.textContent.includes('PROMPT') || overflows(main)) {
+                throw Error('Did not keep the initial group intact on a fresh page');
+            }
+        }
         // Don't strand a picture by itself under a preceding question.
         main.innerHTML = '<div style="height:100px">EARLIER</div><section>' +
             '<div class="sheet-context"><img width="100" height="110" alt="Chart" /></div>' +
@@ -2320,7 +2339,7 @@ def assert_paper_groups(page):
 def assert_rate_fractions(page):
     # The letters on both sides must be inside the editable fraction. A
     # matching plain-text reading can hide a detached d or prime.
-    text = "`ds/dR` and `r'/r`"
+    text = "`ds/dR`, `r'/r`, `ds / dR` and `r' / r`"
     converted = project(worksheet({'html': '<p>' + text + '</p>', 'key': text}))
     for form in ['docx', 'key']:
         with word_archive(page, converted[form], teacher=form == 'key') as archive:
@@ -2328,7 +2347,7 @@ def assert_rate_fractions(page):
             def side(node, name):
                 return ''.join(node.find('{*}' + name).itertext()).replace('′', "'").replace(' ', '')
             fractions = [(side(f, 'num'), side(f, 'den')) for f in xml.findall('.//{*}f')]
-            assert fractions == [('ds', 'dR'), ("r'", 'r')], fractions
+            assert fractions == [('ds', 'dR'), ("r'", 'r')] * 2, fractions
 
 
 def assert_pagination(page):
