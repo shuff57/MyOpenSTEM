@@ -1809,6 +1809,18 @@ def assert_word_flowing_body(page):
     assert tables[1].find(f'{w}tr/{w}trPr/{w}cantSplit') is not None
     assert 'Work for question 2' in ''.join(tables[1].itertext())
     assert len(tables[1].findall(f'.//{w}pBdr')) == 3
+    # Writer sends a page-length preformatted paragraph to a fresh page
+    # unless it can break inside a flowing row. Keep its heading with it.
+    code = '\n'.join(f'CODE{i:02}' for i in range(60))
+    for extra in ('', '<table><tr><td>After the listing</td></tr></table>'):
+        data['questions'][1]['html'] = '<pre>' + code + '</pre>' + extra
+        with word_archive(page, project(data)['docx']) as archive:
+            body = ElementTree.fromstring(archive.read('word/document.xml')).find(w + 'body')
+        heading = next(i for i, node in enumerate(body) if node.find(f'{w}pPr/{w}pageBreakBefore') is not None)
+        listing = body[heading + 1]
+        assert listing.tag == w + 'tbl' and listing.find(f'{w}tr/{w}trPr/{w}cantSplit') is None
+        assert re.findall(r'CODE\d\d', ''.join(listing.itertext())) == code.splitlines()
+        assert listing.find(f'{w}tr/{w}tc/{w}tbl/{w}tr/{w}trPr/{w}cantSplit') is not None
 
 
 def assert_reopened_intro_choices(page):
