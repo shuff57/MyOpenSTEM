@@ -190,6 +190,15 @@ checkPaper(stemWorksheetAnswer(['Before ' . $nestedKey . 'after'], '') === 'Part
         "Part 1. x<y and z>1\nLine two" &&
     stemWorksheetAnswer(['<p>4</p><svg><text>HIDDEN</text></svg></svg>'], '') === 'Part 1. ' . _('Teacher review'),
     'Nested SVGs and pairs of comparison signs keep the written answer separate');
+$angle = '<svg width=40><text>90&deg;HIDDEN</text></svg>';
+foreach (['', $angle, $nestedKey] as $illustration) {
+    checkPaper(stemWorksheetAnswer(['x<y and z>1' . $illustration], '') === 'Part 1. x<y and z>1' &&
+        stemWorksheetAnswer([$illustration . 'x<y'], '') === 'Part 1. x<y' &&
+        stemWorksheetAnswer(['<table><tr><td nowrap>4</td></tr></table>' . $illustration], '') === 'Part 1. 4' &&
+        stemWorksheetAnswer(['<ol reversed><li>Four</li></ol>' . $illustration], '') === 'Part 1. Four' &&
+        stemWorksheetAnswer(['<details open>Four</details>' . $illustration], '') === 'Part 1. Four',
+        'Do not mistake written comparisons for tags, or HTML flags for comparisons');
+}
 // Exercise the assignment path, including the separate response and two
 // forms, without a site or a student's data.
 require_once 'assess2/AssessInfo.php';
