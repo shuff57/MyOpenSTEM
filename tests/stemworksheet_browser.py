@@ -1806,7 +1806,7 @@ def assert_intro_answer_space(page):
     # Compare the space between baselines as well as each cell's height.
     data = worksheet({'html': 'FIRST_MARK', 'key': PRIVATE, 'lines': 1})
     data['directionsHtml'] = '<p>INTRO_MARK</p>'
-    result = page.evaluate("""async sheet => {
+    result = page.evaluate(r"""async sheet => {
         const {renderPages} = await import('/javascript/stemworksheet-pages.js');
         const item = sheet.questions[0];
         const parts = Array.from({length: 8}, (_, i) => '<strong>Part ' + (i + 1) + '</strong>' +
@@ -1817,6 +1817,11 @@ def assert_intro_answer_space(page):
             '<tr><th>Item</th><td>Value</td></tr>'.repeat(8) + '</table>';
         const mixed = '<table>' + '<tr><td>Item</td><td>Value</td></tr>'.repeat(8) +
             '<tr><td><p>Explain</p><p>&nbsp;</p></td><td>Result <u>&nbsp;&nbsp;&nbsp;&nbsp;</u></td></tr></table>';
+        // A browser editor can alternate nonbreaking and ordinary spaces
+        // within a run. Check the row with a label as well as the blank.
+        const spaces = 'Result:&nbsp; &nbsp; &nbsp; &nbsp;&nbsp;';
+        const entry = value => '<table>' + '<tr><td>Item</td><td>Value</td></tr>'.repeat(8) +
+            '<tr><td>Explain</td><td>' + value + '</td></tr></table>';
         const cases = [
             ['<div class="question">' + parts + '</div>', '.sheet-part', Array(8).fill(1)],
             ['<p>__________</p>'.repeat(8), '.sheet-prompt p', []],
@@ -1824,8 +1829,12 @@ def assert_intro_answer_space(page):
             [table + '<ol><li>__________</li><li>__________</li></ol>', 'li', []],
             [span, 'td[rowspan]', []],
             [span.replace('rowspan="9">', 'rowspan="9">Work: __________'), 'td[rowspan]', []],
-            [mixed, 'tr:last-child td', []],
+            [mixed.replace(/<u>.*?<[/]u>/, 'total'), 'tr:last-child td', []],
             [mixed.replace('<p>&nbsp;</p>', ''), 'tr:last-child td', []],
+            [entry(spaces + ' cm'), 'tr:last-child td', []],
+            [entry('Result<hr>'), 'tr:last-child td', []],
+            [entry(String.raw`Result \(\underline{\hspace{3cm}}\)`), 'tr:last-child td', []],
+            [table + '<ol><li>' + spaces + '</li><li>' + spaces + '</li></ol>', 'li', []],
         ];
         const results = [];
         for (const [body, selector, scores] of cases) {
@@ -1848,8 +1857,9 @@ def assert_intro_answer_space(page):
     }""", project(data)['print'])
     for i, (regular, near) in enumerate(result):
         assert regular['first'] and not regular['compact']
-        assert len(regular['sizes']) == [8, 8, 2, 2, 1, 1, 2, 2][i]
-        if i in (2, 3, 6, 7):
+        expected = 8 if i < 2 else 1 if i in (4, 5) else 2
+        assert len(regular['sizes']) == expected
+        if i not in (0, 1, 4, 5):
             assert near['first'] and near['compact']
         assert near['sizes'] == regular['sizes'], (i, regular, near)
 

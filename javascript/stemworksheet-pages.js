@@ -294,15 +294,16 @@ function fitIntroduction(main, section) {
     // their regular spacing. Reopened tables also contain paragraphs.
     const blocks = [...section.querySelectorAll('.sheet-prompt :is(tr, li, p)')];
     if (blocks.length >= 8 && blocks.some(el => el.matches('tr, li'))) {
-        // A spanning cell inherits the heights of rows that do not
-        // contain it. Leave the whole table alone in that case.
+        // Only tighten simple data. A label can precede a writing blank
+        // and a spanning cell can inherit height from other rows.
         const filled = node => node.textContent.trim() &&
-            !/_{3,}|\u00a0{3,}/.test(node.textContent);
+            !/_{2,}|[\u00a0\u2000-\u200b\u3000]|\\[(\[]/.test(node.textContent);
         const data = blocks.filter(el => {
             if (el.closest('.sheet-part, td, th, table:has([rowspan])') ||
                 (el.tagName === 'P' && el.closest('li')) ||
-                el.querySelector('img, table, ol, ul, br, u, .sheet-part, .afterquestion, input, textarea')) return false;
-            return [...(el.cells || [el]), ...el.querySelectorAll('p, div')].every(filled);
+                el.querySelector('.sheet-part, .afterquestion, .katex, ' +
+                    ':not(td, th, p, b, strong, i, em, small, label, span, sub, sup, mark)')) return false;
+            return [...(el.cells || [el]), ...el.querySelectorAll('p')].every(filled);
         });
         for (const el of data) el.classList.add('sheet-data-row');
         main.classList.add('sheet-intro-dense');
