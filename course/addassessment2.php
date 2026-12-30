@@ -144,7 +144,45 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       }
   } elseif (!empty($_POST['name'])) { //if the form has been submitted
 
+		$returnAfterEdit = function ($assessmentId) use ($from, $cid) {
+			$rqp = Sanitize::randomQueryStringParam();
+			if ($from=='gb') {
+				header(sprintf('Location: %s/course/gradebook.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
+			} else if ($from=='mcd') {
+				header(sprintf('Location: %s/course/masschgdates.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
+			} else if ($from=='lti') {
+                if (!empty($_SESSION['ltiver']) && $_SESSION['ltiver'] == '1.3') {
+				    header(sprintf('Location: %s/assess2/?cid=%s&aid=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId));
+                } else {
+				    header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
+                }
+			} else if ($from=='addq2') {
+				header(sprintf('Location: %s/course/addquestions2.php?cid=%s&aid=%d&r=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId, $rqp));
+			} else {
+				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
+				header(sprintf('Location: %s/course/course.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid.$btf, $rqp));
+			}
+			exit;
+		};
+
 		$DBH->beginTransaction();
+		// Hiding alone must not reapply form defaults or recalculate unfinished attempts.
+		if (isset($_GET['id']) && ($_POST['hideonly'] ?? '') === '1' && ($_POST['avail'] ?? '') === '0') {
+			$stm = $DBH->prepare("SELECT avail FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE");
+			$stm->execute([$assessmentId, $cid]);
+			$old = $stm->fetchColumn();
+			if ($old > 0) {
+				$stm = $DBH->prepare("UPDATE imas_assessments SET avail=0 WHERE id=? AND courseid=?");
+				$stm->execute([$assessmentId, $cid]);
+				if ($taken) {
+					TeacherAuditLog::addTracking($cid, "Assessment Settings Change", $assessmentId,
+						['avail' => ['old' => $old, 'new' => 0]]);
+				}
+			}
+			$DBH->commit();
+			$returnAfterEdit($assessmentId);
+		}
+
 		$toset = array();
 		// Name and dates
 		$toset['name'] = Sanitize::stripHtmlTags($_POST['name']);
@@ -634,24 +672,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             }
             
 			$DBH->commit();
-			$rqp = Sanitize::randomQueryStringParam();
-			if ($from=='gb') {
-				header(sprintf('Location: %s/course/gradebook.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
-			} else if ($from=='mcd') {
-				header(sprintf('Location: %s/course/masschgdates.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid, $rqp));
-			} else if ($from=='lti') {
-                if (!empty($_SESSION['ltiver']) && $_SESSION['ltiver'] == '1.3') {
-				    header(sprintf('Location: %s/assess2/?cid=%s&aid=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId));
-                } else {
-				    header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
-                }
-			} else if ($from=='addq2') {
-				header(sprintf('Location: %s/course/addquestions2.php?cid=%s&aid=%d&r=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId, $rqp));
-			} else {
-				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-				header(sprintf('Location: %s/course/course.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid.$btf, $rqp));
-			}
-			exit;
+			$returnAfterEdit($assessmentId);
 		} else { //add new
 			if ($dates_by_lti>0) {
 				$toset['date_by_lti'] = 1;
@@ -1075,44 +1096,79 @@ document.addEventListener("DOMContentLoaded", function () {
 	var next = null, again = false; // where to after the save on its way, and whether it was asked for once more
 	if (!bar) { return; }
 	var undo = bar.querySelector(".linkbutton");
+	// If this save will interrupt work, say so even after the teacher scrolls past the warning.
+	var save = bar.querySelector(".primary"), usual = save.textContent;
+	var hideLabel = '.json_encode(_('Save and hide')).';
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
-	var dirty = function () { return !leaving && opened !== null && (typed || held() !== opened); };
+	var uncertain = ""; // a save with no reply may have arrived
+	var dirty = function () { return !leaving && opened !== null && (typed || uncertain !== "" || held() !== opened); };
 	var waiting = function () { return sent !== null && !typed && held() === sent; }; // nothing new since the save on its way
 	var look = function (happened) {
 		setTimeout(function () {
 			if (opened === null || (happened && happened.type === "click" && bar.dataset.state === "failed")) { return; } // what went wrong stands until something is typed
 			var changed = sent !== null ? !waiting() : dirty();
+			var label = form.querySelector("#stem-hiding") ? hideLabel : usual;
+			if (save.textContent !== label) { save.textContent = label; }
 			stemSaveBar.state(bar, changed ? "changed" : sent !== null ? "saving" : "rest");
 			undo.hidden = !changed;
 		}, 0);
 	};
 	setTimeout(function () { opened = held(); }, 0); // the form has filled itself in by now
 	["input", "change", "click"].forEach(function (happens) { form.addEventListener(happens, look); });
-	// typing in the summary or intro editor happens in a frame the form never hears from
+	// TinyMCE can reformat even untouched instructions on save. Remember both representations at startup.
+	var editorStarts = new Map();
 	if (window.tinymce) {
-		var watch = function (editor) { editor.on("input change", function () { typed = true; look(); }); };
+		var watch = function (editor) {
+			function remember() {
+				var box = editor.getElement();
+				if (box && box.form === form) {
+					editorStarts.set(box.name, { original: box.value, html: editor.getContent() });
+				}
+			}
+			if (editor.initialized) { remember(); } else { editor.on("init", remember); }
+			editor.on("input change", function () { typed = true; look(); });
+		};
 		tinymce.get().forEach(watch);
 		tinymce.on("AddEditor", function (e) { watch(e.editor); });
 	}
+	// Compare the actual payload, including the editors, for both a form submit and the leave dialog.
+	function markHideOnly(data) {
+		if (typed || uncertain === "full" || opened === null || data.get("avail") !== "0" || !form.querySelector("#stem-hiding")) { return; }
+		var prior = new URLSearchParams(opened), now = new URLSearchParams(data);
+		// Legacy always-visible assignments have neither of the two radio buttons checked at first.
+		if (prior.get("avail") === "0") { return; }
+		prior.delete("avail");
+		now.delete("avail");
+		editorStarts.forEach(function (start, name) {
+			if (prior.get(name) === start.original && now.get(name) === start.html) { now.set(name, start.original); }
+		});
+		if (prior.toString() === now.toString()) { data.set("hideonly", "1"); }
+	}
 	form.addEventListener("submit", function () { leaving = true; });
+	form.addEventListener("formdata", function (e) { if (leaving) { markHideOnly(e.formData); } });
 	window.addEventListener("pageshow", function () { leaving = false; });
 	var page = {
 		dirty: dirty,
 		words: function () {
-			return { title: "'._('Save your changes?').'", save: "'._('Save').'", stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
+			var warning = form.querySelector("#stem-hiding");
+			return { title: "'._('Save your changes?').'", save: warning ? hideLabel : usual,
+				body: warning && warning.textContent, careful: !!warning,
+				stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
 		},
 		save: function (to) {
 			if (window.tinymce) { tinymce.triggerSave(); }
 			if (showinvalid({ preventDefault: function () {} }) === false || !form.checkValidity()) { return; }
 			next = to;
 			if (sent !== null) { again = true; return; }
-			var wrote = typed;
-			sent = held();
+			var wrote = typed, data = new FormData(form);
+			sent = new URLSearchParams(data).toString();
+			markHideOnly(data);
 			typed = false;
 			look();
-			fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).then(function (answer) {
+			fetch(form.action, { method: "POST", body: data, credentials: "same-origin" }).then(function (answer) {
 				if (!answer.ok || !answer.redirected) { return answer.text().then(function (page) { throw page; }); } // a save sends the browser on to another page
 				opened = sent;
+				uncertain = "";
 				sent = null;
 				look();
 				var more = again && dirty();
@@ -1125,7 +1181,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			}).catch(function (answer) {
 				sent = null;
 				again = false;
-				typed = typed || wrote || answer instanceof Error; // with no answer the save may have arrived all the same
+				typed = typed || wrote;
+				// A lost hide can safely be sent again. A lost edit still needs every field on retry.
+				if (answer instanceof Error) { uncertain = data.has("hideonly") ? "hide" : "full"; }
 				undo.hidden = false;
 				if (!stemSaveBar.signedOut(bar, String(answer))) {
 					stemSaveBar.state(bar, "failed", stemSaveBar.noAnswer(answer) ? bar.dataset.offline : "");

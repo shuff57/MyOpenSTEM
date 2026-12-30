@@ -1789,6 +1789,16 @@ table#myTable:not(.stem-roster) .stem-note { display: block; }
   .stem-dates .stem-date-time { flex: 1 1 100%; }
   .stem-paper-shell #addform .stem-types { grid-template-columns: minmax(0, 1fr); }
   .stem-paper-shell #addform .stem-date-time input { flex-grow: 1; }
+  /* Keep More settings above the sticky Next button on a phone. */
+  .stem-steps-line:has(+ #addform) { margin-block-end: .75rem; }
+  .stem-paper-shell #addform #app .stem-types > .form,
+  .stem-paper-shell #addform #app .stem-takes > .form,
+  .stem-paper-shell #addform #app > .form:has(> label[for="duedate"]) { margin-block-start: .875rem; }
+  .stem-paper-shell #addform #app .stem-types > .form { margin-block-end: -.125rem; }
+  .stem-paper-shell #addform #app .stem-types > label { padding: .5rem .625rem; gap: .5rem; }
+  .stem-types > label > span { text-wrap: balance; }
+  .stem-type-note { display: inline; }
+  .stem-paper-shell #addform details.stem-assessment-advanced { margin-block: .875rem; }
 }
 /* the class list's Practice button is the same size and line as Start */
 .stem-paper-shell .stem-practice { box-sizing: border-box; justify-content: center; padding-inline: 1rem; border: 1px solid var(--stem-control-border); border-radius: var(--stem-radius); font: 600 1rem/1.25 var(--stem-ui-font); text-decoration: none;

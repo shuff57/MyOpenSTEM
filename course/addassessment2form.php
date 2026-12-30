@@ -183,10 +183,16 @@ $vueData = array(
 	?>
 
 	<?php if ($isNewAssessment) { ?>
-	<div class="stem-types" role="radiogroup" aria-labelledby="quick-type-label">
+	<div v-if="copyfrom == 0" class="stem-types" role="radiogroup" aria-labelledby="quick-type-label">
 		<span class="form" id="quick-type-label"><?php echo _('Type'); ?></span>
 		<label v-for="type in types" :key="type.value"><input type="radio" v-model="subtype" :value="type.value">
 			<span><strong>{{ type.name }}</strong> <span class="stem-type-note">{{ type.note }}</span> <span class="stem-type-note" v-if="type.more">{{ type.more }}</span></span></label>
+	</div>
+	<div role="status">
+		<p v-if="copyfrom > 0" class="stem-field-note">
+			<?= _('Type and grading settings come from') ?> <strong><bdi>{{ assessmentName(copyfrom) }}</bdi></strong>.
+			<?= _('Change the source in More settings.') ?>
+		</p>
 	</div>
 	<div class="stem-takes" v-if="takesHere">
 		<label class="form" for="defregens"><?php echo _('Times they can take it'); ?></label>
@@ -202,7 +208,7 @@ $vueData = array(
 	<?php } ?>
     <details class="stem-assessment-advanced">
         <summary><?= _('More settings') ?></summary>
-        <ul class="stem-type-facts" aria-live="polite"><li v-for="fact in facts" :key="fact">{{ fact }}</li></ul>
+        <ul v-if="copyfrom == 0" class="stem-type-facts" aria-live="polite"><li v-for="fact in facts" :key="fact">{{ fact }}</li></ul>
         <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
 	<?php } ?>
 
@@ -215,7 +221,7 @@ $vueData = array(
 		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Students, on these dates');?></label>
 	</div>
 	<?php if (!empty($taken)) { ?>
-	<div aria-live="polite"><p v-if="avail == 0" ref="hiding"<?= $line['avail'] > 0 ? ' class="stem-why"' : '' ?>><?= $line['avail'] > 0
+	<div aria-live="polite"><p v-if="avail == 0" ref="hiding"<?= $line['avail'] > 0 ? ' id="stem-hiding" class="stem-why"' : '' ?>><?= $line['avail'] > 0
 		? stemHidingWords($cid, (int) $_GET['id']) : _('Students have started. Their work and scores are kept, but they can’t open it.') ?></p></div>
 	<?php } ?>
 	</div>
@@ -956,6 +962,12 @@ createApp({
 				: '<?php echo _('%d tries for each question.'); ?>'.replace('%d', this.defattempts);
 			var takes = this.defregens == 1 ? '<?php echo _('They can take it once.'); ?>'
 				: '<?php echo _('They can take it up to %d times.'); ?>'.replace('%d', this.defregens);
+			// The score to keep lives in More settings. Show the actual choice before the teacher picks a quiz.
+			if (this.defregens > 1) {
+				takes += ' ' + (this.keepscore === 'best' ? <?= json_encode(_('The best score counts.')) ?>
+					: this.keepscore === 'average' ? <?= json_encode(_('The average score counts.')) ?>
+					: <?= json_encode(_('The last score counts.')) ?>);
+			}
 			var types = [
 				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: checks ? '<?php echo _('Students check each answer as they go.'); ?>'
 					: '<?php echo _('Students send in each answer as they go. They see no scores.'); ?>', more: tries },
