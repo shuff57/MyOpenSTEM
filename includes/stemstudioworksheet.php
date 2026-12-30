@@ -10,10 +10,12 @@ require_once __DIR__ . '/questionpartpoints.php';
 // Group only a standalone differential ratio or primed quotient. In
 // longer expressions the author controls precedence with parentheses.
 function stemWorksheetFormula(AMtoTeX $converter, string $expression): string {
-    $formula = trim($expression);
+    // A copied prime can be a typographic apostrophe or a Unicode prime.
+    // Use its ASCII spelling only when the whole quotient matches below.
+    $formula = strtr(trim($expression), ['’' => "'", '′' => "'", '″' => "''", '‴' => "'''", '⁗' => "''''"]);
     if (preg_match('~^(d[a-zA-Z])\h*/\h*(d[a-zA-Z])$~uD', $formula, $parts) ||
         (str_contains($formula, "'") && preg_match(
-            "~^([a-zA-Z]'{0,3}|[0-9]+)\\h*/\\h*([a-zA-Z]'{0,3}|[0-9]+)$~uD", $formula, $parts
+            "~^([a-zA-Z]'{0,4}|[0-9]+)\\h*/\\h*([a-zA-Z]'{0,4}|[0-9]+)$~uD", $formula, $parts
         ))) {
         // dx, dy, dz and dt already have definitions in AMtoTeX. Keep the
         // original grouping for these and other single ASCIIMath tokens.

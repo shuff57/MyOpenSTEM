@@ -52,12 +52,21 @@ function compactGroups(body, height) {
         const range = body.ownerDocument.createRange();
         range.setStartBefore(start);
         range.setEndAfter(block);
-        if (range.getBoundingClientRect().height <= height * .65) groups.push({start, block});
-        else if (start !== instruction) {
-            // Keep the written instruction with its options when a long
-            // lead-in must split. For a table the fallback is just the table.
-            range.setStartBefore(instruction);
-            if (range.getBoundingClientRect().height <= height * .65) groups.push({start: instruction, block});
+        const full = range.getBoundingClientRect().height;
+        if (full <= height * .65) {
+            groups.push({start, block});
+            continue;
+        }
+        // A short lead-in should not be left behind just because it
+        // tips the response over the limit. A long passage can still
+        // split before a table or a written answer instruction.
+        range.setStartBefore(instruction);
+        const response = range.getBoundingClientRect().height;
+        if (full - response > height * .1) start = instruction;
+        // For a tall response, keep only its opening with the lead-in.
+        // All of the original row and option boundaries remain available.
+        if (start !== block || response <= height * .65) {
+            groups.push({start, block, openingOnly: response > height * .65});
         }
     }
     return groups;
@@ -157,10 +166,11 @@ export function splitPageSection(section, main) {
     }
     // Build ranges after moving the source into the fragment. Moving
     // their endpoints would otherwise collapse live ranges in the DOM.
-    const ranges = groups.map(({start, block}) => {
+    const ranges = groups.map(({start, block, openingOnly}) => {
         const span = doc.createRange();
         span.setStartBefore(start);
-        span.setEndAfter(block);
+        if (openingOnly) span.setEnd(block, 0);
+        else span.setEndAfter(block);
         return span;
     });
     // Test the actual cut, not position zero inside the following node.
@@ -194,18 +204,20 @@ export function splitPageSection(section, main) {
     }
     // A table and graph may each fit on a fresh page but not together.
     // In that case let the table split before detaching it from the graph.
-    const context = body.querySelector('.sheet-context');
-    function hasPrompt() {
+    function isolatedFigure() {
+        const context = body.querySelector('.sheet-context');
         const prompt = body.querySelector('.sheet-prompt');
-        return prompt && (prompt.textContent.trim() || prompt.querySelector('img, table, hr'));
+        if (context?.textContent.trim() || prompt?.textContent.trim() || prompt?.querySelector('table, hr')) return false;
+        const original = source.querySelector('.sheet-prompt');
+        if (context?.querySelector('img')) return original && !prompt?.querySelector('img');
+        return prompt?.querySelector('img') && original?.textContent.trim();
     }
-    if (context && !context.textContent.trim() && context.querySelector('img') &&
-        source.querySelector('.sheet-prompt') && !hasPrompt()) {
+    if (isolatedFigure()) {
         if (cut !== cuts[low]) {
             cut = cuts[low];
             showPrefix(cut);
         }
-        if (main.childElementCount > 1 && !hasPrompt()) {
+        if (main.childElementCount > 1 && isolatedFigure()) {
             body.replaceChildren(source);
             return section;
         }

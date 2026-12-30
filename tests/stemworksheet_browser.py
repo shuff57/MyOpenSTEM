@@ -2346,6 +2346,30 @@ def assert_paper_groups(page):
         if (long.textContent !== 'LONG' || !tail.textContent.includes('Answer') || tail.querySelectorAll('li').length !== 3) {
             throw Error('Stranded written instruction');
         }
+        // At this size the table just fits the compact limit, while
+        // adding the one-line prompt pushes it past the limit.
+        for (const content of [
+            '<table>' + '<tr><td>DATA</td></tr>'.repeat(7) + '</table>',
+            hint + '<ol>' + '<li>DATA</li>'.repeat(6) + '</ol>'
+        ]) {
+            main.innerHTML = '<section><div style="height:120px">PRIOR</div><p>LEAD</p>' + content + '</section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent !== 'PRIOR' || !next.textContent.includes('LEAD')) {
+                throw Error('Split one-line lead from medium response');
+            }
+        }
+        // Very long tables still split by row. The first row should
+        // travel with a short introduction at the end of a page.
+        for (const height of [190, 210]) {
+            main.innerHTML = '<section><div style="height:' + height + 'px">PRIOR</div><p>LEAD</p>' +
+                '<table>' + '<tr><td>DATA</td></tr>'.repeat(18) + '</table></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            const rows = first.querySelectorAll('tr').length;
+            if (first.textContent.includes('LEAD') !== (rows > 0) || rows + next.querySelectorAll('tr').length !== 18 ||
+                (height === 190) !== (rows === 1)) throw Error('Separated introduction from first data row');
+        }
         // Authored HTML can wrap the lead-in with or without a paragraph.
         for (const widget of [small, '<div role="radiogroup">' + hint + choices + '</div>']) {
             for (const lead of ['<div>LEAD</div>', '<div><p>LEAD</p></div>',
@@ -2408,11 +2432,18 @@ def assert_illustrated_breaks(page):
             const count = await renderPages(document, [sheet], location.origin);
             const first = document.querySelector('main');
             const numbers = [...document.querySelectorAll('tr')].map(row => Number(row.cells[0].textContent));
-            if (count !== 2 || !first.querySelector('img') || !first.textContent.includes('LEAD') ||
+            if (count !== 2 || !first.querySelector('img') || !first.textContent.includes('LEAD') || !first.querySelector('tr') ||
                 numbers.length !== rows || numbers.some((n, i) => n !== i) ||
                 document.querySelectorAll('.sheet-space').length !== 6) {
                 throw Error('Detached figure or split table incorrectly at ' + rows + ' rows');
             }
+        }
+        question.context = '';
+        question.html = chart + '<p>LEAD</p><table>' + '<tr><td>row</td></tr>'.repeat(15) + '</table>';
+        await renderPages(document, [sheet], location.origin);
+        const inline = document.querySelector('main');
+        if (!inline.querySelector('img') || !inline.textContent.includes('LEAD') || !inline.querySelector('tr')) {
+            throw Error('Stranded a graph at the beginning of a prompt');
         }
         question.context = chart + ('<p>' + 'Passage '.repeat(80) + '</p>').repeat(6);
         question.html = '<p>ASK</p>';
@@ -2428,17 +2459,18 @@ def assert_illustrated_breaks(page):
 def assert_rate_fractions(page):
     # The letters on both sides must be inside the editable fraction. A
     # matching plain-text reading can hide a detached d or prime.
-    text = "`ds/dR`, `r'/r`, `ds / dR`, `r' / r`, `f'/g'`, `r''/r`, `1/r'` and `du/dx`"
+    text = "`ds/dR`, `r'/r`, `ds / dR`, `r' / r`, `f'/g'`, `r''/r`, `1/r'`, `du/dx`, `r''''/r`, `r’/r`, `1/r′`, `r″/r`, `r‴/r` and `r⁗/r`"
     converted = project(worksheet({'html': '<p>' + text + '</p>', 'key': text}))
     for form in ['docx', 'key']:
         with word_archive(page, converted[form], teacher=form == 'key') as archive:
             xml = ElementTree.fromstring(archive.read('word/document.xml'))
             def side(node, name):
                 text = ''.join(node.find('{*}' + name).itertext())
-                return text.replace('′', "'").replace('″', "''").replace(' ', '')
+                return text.translate(str.maketrans({'′': "'", '″': "''", '‴': "'''", '⁗': "''''", ' ': None}))
             fractions = [(side(f, 'num'), side(f, 'den')) for f in xml.findall('.//{*}f')]
             assert fractions == [('ds', 'dR'), ("r'", 'r')] * 2 + [
-                ("f'", "g'"), ("r''", 'r'), ('1', "r'"), ('du', 'dx')
+                ("f'", "g'"), ("r''", 'r'), ('1', "r'"), ('du', 'dx'),
+                ("r''''", 'r'), ("r'", 'r'), ('1', "r'"), ("r''", 'r'), ("r'''", 'r'), ("r''''", 'r')
             ], fractions
 
 
