@@ -1744,9 +1744,13 @@ def assert_intro_data_rows(page):
     data['directionsHtml'] = '<p>INTRO_MARK</p>'
     result = page.evaluate("""async sheet => {
         const {renderPages} = await import('/javascript/stemworksheet-pages.js');
-        const rows = Array.from({length:10}, (_, i) => '<tr><th>Row ' + i + '</th><td>V' + i + '</td></tr>');
-        const base = '<p>FIRST_MARK</p><table>' + rows.join('') + '</table>' +
-            '<ul><li>Apples</li><li>Pears</li></ul>';
+        function prompt(count, wrap) {
+            const rows = Array.from({length: count}, (_, i) =>
+                '<tr><th>' + wrap('Row ' + i) + '</th><td>' + wrap('V' + i) + '</td></tr>');
+            return '<p>FIRST_MARK</p><table>' + rows.join('') + '</table>' +
+                '<ul><li>Apples</li><li>Pears</li></ul>';
+        }
+        let base = prompt(10, text => text);
         async function measure(extra, popup = false) {
             sheet.questions[0].html = base + (extra ? '<div style="height:' + extra + 'px">END_MARK</div>' : '');
             const count = await renderPages(document, [sheet], location.origin, {popup});
@@ -1765,15 +1769,25 @@ def assert_intro_data_rows(page):
                 compact:first.classList.contains('sheet-intro-dense')};
         }
         const regular = await measure(0);
-        return [regular, await measure(regular.room+210), await measure(regular.room+66),
-            await measure(regular.room+66, true)];
+        const tall = await measure(regular.room+210);
+        const dense = await measure(regular.room+66);
+        const popup = await measure(regular.room+66, true);
+        // Reopened worksheets also put paragraphs in the cells of short
+        // tables. This prompt has five rows/list entries, with 7 paragraphs.
+        base = prompt(3, text => '<p>' + text + '</p>');
+        const short = await measure(0);
+        return [regular, tall, dense, popup, short, await measure(short.room+36)];
     }""", project(data)['print'])
-    regular, tall, dense, popup = result
+    regular, tall, dense, popup, short, reopened = result
+    assert short['first'] and not short['compact']
+    assert reopened['compact'] and reopened['first'] and reopened['count'] == 2
+    assert reopened['work'] == short['work']
     assert regular['first'] and not regular['compact'] and not tall['compact']
     assert dense == popup and dense['compact'] and dense['first'] and dense['count'] == 2
     assert len(regular['work']) == 3
     for item in result:
-        assert item['valid'] and item['last'] and item['rows'] == [f'V{i}' for i in range(10)]
+        length = 3 if item is short or item is reopened else 10
+        assert item['valid'] and item['last'] and item['rows'] == [f'V{i}' for i in range(length)]
         assert item['fields'] == regular['fields'] and item['type'] == regular['type']
         assert len(item['work']) == 3
         # A continuation without the points label can have wider rules.

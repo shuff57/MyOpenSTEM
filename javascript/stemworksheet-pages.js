@@ -290,10 +290,10 @@ function fitIntroduction(main, section) {
         });
     for (const list of lists) list.classList.add('sheet-short-choices');
     if (lists.length && !overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
-    // A table or a long list can spend more than a line on row padding
-    // alone. Try smaller gaps on this page only. Keep type, images,
+    // Reopened questions can also have many paragraphs inside short
+    // tables. Try narrower gaps on this page only. Keep type, images,
     // column widths, the name line and every response row at full size.
-    if (section.querySelectorAll('.sheet-prompt tr, .sheet-prompt li').length >= 8) {
+    if (section.querySelectorAll('.sheet-prompt :is(tr, li, p)').length >= 8) {
         main.classList.add('sheet-intro-dense');
         if (!overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
         main.classList.remove('sheet-intro-dense');
