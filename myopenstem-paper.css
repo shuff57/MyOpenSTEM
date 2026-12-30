@@ -259,8 +259,10 @@ body.stem-workspace {
 }
 
 @media (max-width: 349px) {
-    .stem-workspace #navlist {
-        margin-inline: -.4rem;
+    .stem-workspace .stem-workspace-bar > #navlistcont {
+        margin-inline: -.5rem;
+        flex-basis: calc(100% + 1rem);
+        max-inline-size: none;
     }
 }
 
