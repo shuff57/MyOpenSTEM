@@ -209,7 +209,7 @@ def tab_through(page, where, wanted):
 
 def tab_through_scores(browser, theme):
     """The same on a score review with a change in it, which is where the save bar is."""
-    for width, height, size in ((1280, 600, "laptop"), (390, 664, "phone")):
+    for width, height, size in ((1280, 600, "laptop"), (390, 664, "phone"), (320, 568, "phone")):
         context, page = open_page(browser, size, "rrivera")
         page.set_viewport_size({"width": width, "height": height})
         go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
@@ -2430,6 +2430,17 @@ def check_save_without_every_score(browser):
             box.wait_for()
             assert main.is_disabled() and bar.locator(".gb-skip").count() == 0, "the last one waiting has something after it"
             comment(page, 0, "See me about this.")
+            note = page.locator("#fbnote0")
+            assert "graded at 0" in plain(note) and page.locator("#fb0").get_attribute("aria-describedby") == "fbnote0"
+            assert note.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return r.top >= 0 && r.bottom <= document.querySelector(".gb-savebar").getBoundingClientRect().top;
+            }"""), (editor, note.bounding_box())
+            if how == "button":
+                box.fill("8")
+                assert not note.count() and not page.locator("#fb0").get_attribute("aria-describedby")
+                box.fill("")
+                assert "graded at 0" in plain(note)
             assert main.inner_text() == "Save" and main.is_enabled(), "the last answer's comment cannot be saved"
             if how == "Enter":
                 box.press("Enter")
@@ -2450,6 +2461,11 @@ def check_save_without_every_score(browser):
             page.locator(".gb-saved", has_text=SAVED).wait_for()
             assert len(sent) == 1 and re.search(r'name="scores"\s+\{\}', sent[0]), "an empty score box was sent as a score"
             assert "See me about this." in json.dumps(record(2, 7)[2])
+            assert not note.count() and box.input_value() == "0" and record(2, 7)[0] == 0
+            if how == "button":
+                page.reload()
+                box.wait_for()
+                assert box.input_value() == "0" and not note.count(), "the saved points differ from the warning"
             if how.endswith("+Enter"):
                 assert "Second line." in json.dumps(record(2, 7)[2]) and "uid=7" in page.url
             context.close()
@@ -4512,6 +4528,14 @@ def check_rounded_score_warning(browser):
             box, hint = page.locator("#scorebox0-0"), page.locator("#scorehelp0")
             box.wait_for()
             assert "6.667" in box.locator("..").inner_text()
+            if size == "phone":
+                page.evaluate("document.fonts.ready")
+                for width in (320, 360, 390):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    heading = question_heading(page.locator(".bigquestionwrap").first, width)
+                    for scorebox in (box, page.locator("#scorebox0-1")):
+                        assert scorebox.bounding_box()["y"] >= heading["y"] + heading["height"]
+                        assert scorebox.bounding_box()["height"] >= 44 and overflow(page) <= 0
             for score in ("6.667", "6,667", "N/A"):
                 box.fill(score)
                 assert box.evaluate("e => e.scrollWidth <= e.clientWidth"), (size, "the first digit is clipped", score)
@@ -7691,15 +7715,31 @@ def check_phone_tables_have_an_edge(browser):
         context.close()
 
 
+def question_heading(card, width):
+    """Keep the question number and the word before it on one line at phone widths."""
+    heading = card.locator(".headerpane > strong:first-child").first
+    assert heading.evaluate("""el => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        return new Set(Array.from(r.getClientRects(), rect => Math.round(rect.y))).size === 1;
+    }"""), (width, "the question number wrapped", heading.bounding_box())
+    return heading.bounding_box()
+
+
 def check_score_label_whole(browser):
     """On a phone the score box has its name before it, in the same size as the other words and clear of the box."""
     context, page = open_page(browser, "phone", "rrivera")
-    for width in (360, 390):
+    for width in (320, 360, 390):
         page.set_viewport_size({"width": width, "height": 844})
         go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
         page.locator(".gb-scorename").first.wait_for()
+        page.evaluate("document.fonts.ready")
+        assert overflow(page) <= 0
         for card in page.locator(".bigquestionwrap").all():
+            heading = question_heading(card, width)
             label, box = card.locator(".gb-scorename"), card.locator(".gb-headbox input").bounding_box()
+            if width == 320:
+                assert box["y"] >= heading["y"] + heading["height"]
             at = label.bounding_box()
             assert at["x"] + at["width"] <= box["x"] and label.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 15, (width, at, box)
     context.close()

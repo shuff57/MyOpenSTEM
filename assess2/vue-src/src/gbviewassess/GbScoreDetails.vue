@@ -106,6 +106,7 @@
         :canedit = "canedit"
         :useeditor = "useEditor"
         :label = "ownWork ? $t('gradebook-teacher_said') : null"
+        :score-note="feedbackScoreNote"
         ref = "fbbox"
         :qn = "qn"
         :value = "qdata.feedback"
@@ -221,7 +222,7 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter'],
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter', 'scoreBlank'],
   components: {
     GbAllTries,
     GbPenalties,
@@ -286,6 +287,17 @@ export default {
     },
     ungraded () {
       return !store.assessInfo.hasOwnProperty('scoreoverride') && needsGrade(this.qdata);
+    },
+    // Feedback takes the question out of the grading queue even without a score override.
+    feedbackScoreNote () {
+      if (!this.showfeedback || !this.scoreBlank || this.isPractice || this.hasBadScore) {
+        return '';
+      }
+      const score = this.qdata.score;
+      if (this.partPoss.length === 1 && score != null && score !== '' && Number.isFinite(Number(score))) {
+        return this.$t('gradebook-feedback_score', { n: Number(score) });
+      }
+      return this.$t('gradebook-feedback_parts');
     },
     aiGradebook () {
       return this.canedit && !this.isPractice && store.curAver === store.assessInfo.scored_version ?

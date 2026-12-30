@@ -627,6 +627,7 @@
                 :qdata = "qdata[curQver[qn]]"
                 :qn = "qn"
                 :says-enter = "saysEnter"
+                :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />
               <!-- GbQuestion moves "Show answer" here when the teacher wrote something: that is read first -->
@@ -2333,7 +2334,8 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview .gb-scorerow button {
   margin: 0;
 }
-.gbmainview .gb-high-score {
+.gbmainview .gb-high-score,
+.gbmainview .gb-feedback-note {
   box-sizing: border-box;
   border-inline-start: 3px solid var(--stem-care-edge, #dcbd77);
   background: var(--stem-care-fill, #fcf4e2);
@@ -2445,7 +2447,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     display: grid;
     grid-template: auto auto / minmax(min-content, 1fr) auto auto;
     column-gap: .5rem;
-    padding-inline-end: 0;
+    padding-inline-end: .5rem;
   }
   .gb-teacher .headerpane:has(> .gb-verdict) > :not(strong:first-child, .gb-verdict, .gb-headbox, .gb-headmenu, .gb-unfold) {
     grid-column: 1 / -1;
@@ -2463,6 +2465,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox {
     grid-area: 1 / 2 / 3 / auto;
+  }
+  /* Give scores for several parts a row of their own, keeping the question number with its heading. */
+  .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox:has(.gb-boxes > span + span) {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-block-start: .5rem;
+  }
+  .gb-headbox .gb-boxes:has(> span + span) {
+    flex: 1 1 10rem;
+    column-gap: .75rem;
+  }
+  .gb-headbox .gb-boxes:has(> span + span) ~ :is(.gb-high-score, [role="alert"]) {
+    flex-basis: 100%;
   }
   .gb-teacher .headerpane:has(> .gb-verdict) > :is(.gb-headmenu, .gb-unfold) {
     grid-area: 1 / 3 / 3 / auto;
@@ -2580,6 +2594,12 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gbmainview .gb-comment-field textarea.fbbox {
   inline-size: 100%;
+}
+.gbmainview .gb-feedback-note {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-block: .25rem;
 }
 .gbmainview .scoredetails .fbbox {
   margin-inline: 0;
@@ -2785,6 +2805,10 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
 }
 @media (max-width: 359px) {
+  .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox:has(.gb-boxes) {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-block-start: .5rem;
+  }
   .gb-teacher .scrollpane .questionwrap {
     margin: .5rem;
   }

@@ -596,6 +596,8 @@ gradebook-above_maximum = Über der vollen Punktzahl.
 gradebook-give_score = Vergib zuerst Punkte
 gradebook-enter_saves = Mit Eingabetaste speichern
 gradebook-save_comment = Strg oder ⌘ + Eingabetaste speichert ohne Wechsel
+gradebook-feedback_score = Wer die Rückmeldung ohne Punktzahl speichert, bewertet diese Antwort mit { $n } Punkten.
+gradebook-feedback_parts = Mit der Rückmeldung gilt die ganze Antwort als bewertet. Leere Felder behalten die bisherigen Punkte.
 gradebook-retry_in = In { $n } s erneut möglich
 #checkme
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln

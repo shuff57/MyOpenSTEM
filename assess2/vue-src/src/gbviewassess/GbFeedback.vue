@@ -5,12 +5,14 @@
       $t('gradebook-feedback_for', {name: username}))
     }}</span><span v-if="!canedit">:</span>
     <span v-else class="gb-comment-key">{{ $t('gradebook-save_comment') }}</span><br/>
+    <span v-if="scoreNote" :id="'fbnote' + qn" class="gb-feedback-note">{{ scoreNote }}</span>
     <textarea
       v-if="canedit && !useeditor"
       class="fbbox"
       aria-keyshortcuts="Control+Enter Meta+Enter"
       :id="'fb' + qn"
       :aria-labelledby="'fblbl'+qn"
+      :aria-describedby="scoreNote ? 'fbnote' + qn : null"
       ref = "fbbox"
       rows="2"
       cols="60"
@@ -27,6 +29,7 @@
       :value = "value"
       @input = "updateFeedback"
       :aria-labelledby="'fblbl'+qn"
+      :aria-describedby="scoreNote ? 'fbnote' + qn : null"
     ></tinymce-input>
     <div
       v-else
@@ -43,7 +46,7 @@ import TinymceInput from '@/components/TinymceInput.vue';
 
 export default {
   name: 'GbFeedback',
-  props: ['show', 'canedit', 'useeditor', 'value', 'qn', 'username', 'label'],
+  props: ['show', 'canedit', 'useeditor', 'value', 'qn', 'username', 'label', 'scoreNote'],
   components: {
     TinymceInput
   },
