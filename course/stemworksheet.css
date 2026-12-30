@@ -61,6 +61,11 @@
 #studio-sheet-bar .ws-switch { display: none; }
 #studio-sheet-bar .ws-history { display: flex; gap: .35rem; }
 #studio-sheet-bar #studio-sheet-status { margin-left: auto; }
+#studio-sheet-feedback:empty { display: none; }
+#studio-sheet-feedback {
+    flex-basis: 100%; grid-column: 1 / -1;
+    font-size: .92rem; max-height: min(5rem, 22dvh); overflow: auto; overflow-wrap: anywhere;
+}
 #studio-sheet-bar #studio-save-sheet { color: var(--ws-paper); background: var(--ws-action); border-color: var(--ws-action); }
 #studio-worksheet .ws-sr-only {
     position: absolute;
@@ -216,7 +221,12 @@
     #studio-sheet-bar #studio-sheet-status:empty { display: none; }
     #studio-worksheet .ws-item-head { gap: .25rem; }
 }
-@media (max-height: 530px) {
+@media (max-height: 530px) and (max-width: 639px) {
     #studio-sheet-bar, #studio-sheet-preview { position: static; }
     #studio-worksheet { --ws-bar: 0px !important; }
+}
+@media (max-height: 530px) and (min-width: 640px) and (max-width: 810px) {
+    #studio-sheet-bar { display: flex; }
+    #studio-sheet-bar .ws-switch { flex: 1; }
+    #studio-sheet-bar button { padding-inline: .35rem; }
 }

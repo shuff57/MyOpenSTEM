@@ -207,24 +207,30 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         selector.focus();
     });
     pictureNotice.hidden = true;
+    const inspect = button('Open preview to check pictures', pictureNotice, () => navigation.previewQuestion());
+    inspect.hidden = true;
     const navigation = worksheetNavigation({
         byId, node, button, edit: editQuestion,
-        visibility(visible) { if (visible && ready) picturesChecked.disabled = false; }
+        visibility(visible) {
+            inspect.hidden = visible || !shown.length;
+            if (visible && ready) picturesChecked.disabled = false;
+        }
     });
     const matchingNotice = node('p', 'Older verSHion releases can omit matching directions and put choices in answer order. Print from Studio unless verSHion supports MyOpenSTEM worksheet layout.');
     matchingNotice.className = 'ws-warning';
     matchingNotice.id = 'studio-matching-notice';
     byId('vershion').parentElement.before(matchingNotice);
-    const action = (label, fn) => run(label, fn);
+    const action = (label, fn) => run(label, fn, sheet ? 'sheet-feedback' : 'message');
     const dirty = () => sheet && last !== saved;
     panel.addEventListener('focusout', () => { typing = null; });
-    const record = (stack, snapshot, which = version) => {
-        stack.push({snapshot, version: which});
+    const record = (stack, snapshot, which = version, reverse = version) => {
+        stack.push({snapshot, version: which, reverse});
         while (stack.length > 25 || stack.reduce((n, s) => n + s.snapshot.length, 0) > 10000000) stack.shift();
     };
     const remember = (previousVersion = version) => {
         const snapshot = JSON.stringify(sheet);
         if (last && snapshot !== last) {
+            byId('sheet-feedback').textContent = '';
             const active = document.activeElement;
             const editing = active?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]');
             redo.length = 0;
@@ -287,7 +293,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         ready = false;
         if (!sheet || panel.hidden) return;
         const selected = sheet.questions.filter(q => q.include);
-        updateOutline(selected);
+        updateOutline();
         matchingNotice.hidden = !selected.some(item => /\bmatchans\b/.test(formOf(item, version).html));
         if (matchingNotice.hidden) byId('vershion').removeAttribute('aria-describedby');
         else byId('vershion').setAttribute('aria-describedby', matchingNotice.id);
@@ -323,6 +329,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         // A check covers only the visible version and shared directions.
         // Never let someone confirm unseen versions from the first preview.
         shown = unknown.filter(picture => picture.version === null || picture.version === version);
+        inspect.hidden = !shown.length || navigation.visible();
         const other = byId('sheet-all-versions').checked && unknown.find(picture =>
             picture.version !== null && picture.version !== version && !reviewed.has(picture.version));
         pictureNotice.hidden = !shown.length && !other;
@@ -377,10 +384,10 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         render();
     }
 
-    function updateOutline(selected) {
+    function updateOutline() {
         // Printed ordinals skip excluded rows. Row controls continue to use
         // the editor order so an excluded item can still be moved or restored.
-        let printed = 0;
+        let printed = 0, first;
         sheet.questions.forEach((item, index) => {
             const row = list.children[index];
             const number = row.querySelector('.ws-number');
@@ -389,16 +396,31 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 number.textContent = value;
                 row.querySelector('.ws-location').textContent = '';
             }
-            row.querySelector('.ws-key-flag').hidden = !formOf(item, version).pictureKeyReview;
+            const forms = [item, ...(item.versions || [])];
+            const pending = forms.flatMap((form, i) => form.pictureKeyReview ? [i] : []);
+            const flag = row.querySelector('.ws-key-flag');
+            const letters = pending.map(i => String.fromCharCode(65 + i)).join(', ');
+            flag.hidden = !pending.length;
+            flag.textContent = 'Review picture answer' + (sheet.versionCount > 1 ? ' · ' + letters : '');
+            if (item.include && pending.length && (!first || (first.which !== version && pending.includes(version)))) {
+                first = {id: item.id, number: printed, which: pending.includes(version) ? version : pending[0]};
+            }
             const preview = row.querySelector('.ws-see');
             if (preview) preview.hidden = !item.include;
         });
         const check = byId('review-key');
-        const first = selected.findIndex(item => formOf(item, version).pictureKeyReview);
-        check.hidden = first < 0;
-        if (first >= 0) {
-            check.textContent = 'Review the picture answer for question ' + (first + 1);
-            check.onclick = () => editQuestion(selected[first].id, true);
+        check.hidden = !first;
+        if (first) {
+            const letter = sheet.versionCount > 1 ? ', version ' + String.fromCharCode(65 + first.which) : '';
+            check.textContent = 'Review the picture answer for question ' + first.number + letter;
+            check.onclick = () => {
+                if (first.which !== version) {
+                    const selector = byId('sheet-version');
+                    selector.value = first.which;
+                    selector.onchange();
+                }
+                editQuestion(first.id, true);
+            };
         } else check.onclick = null;
         const suffix = sheet.versionCount > 1 ? ' · ' + String.fromCharCode(65 + version) : '';
         byId('vershion').textContent = 'verSHion package' + suffix;
@@ -407,16 +429,17 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
 
     function editQuestion(id, review = false) {
         const row = list.children[sheet.questions.findIndex(q => q.id === id)];
-        if (!row) return;
+        if (!row) return false;
         navigation.editView();
         const title = row.querySelector('.ws-item-name');
         if (title.getAttribute('aria-expanded') !== 'true') title.click();
-        navigation.focusQuestion(id, true);
+        navigation.focusQuestion(id);
         const answer = row.querySelector('.ws-answer');
         if (answer && review) answer.open = true;
         const target = review && answer ? answer.querySelector('textarea') : title;
         target.focus({preventScroll: true});
         target.scrollIntoView({block: review ? 'center' : 'start'});
+        return true;
     }
 
     function focusRow(index, delta) {
@@ -715,7 +738,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             node('span', '', place).className = 'ws-location';
             const title = button(shortText(data), info, () => {
                 expand(details.hidden);
-                if (!details.hidden) navigation.focusQuestion(item.id, true);
+                if (!details.hidden) navigation.focusQuestion(item.id);
             });
             title.className = 'ws-item-name';
             title.setAttribute('aria-describedby', place.id);
@@ -725,7 +748,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const subtitle = unresolved >= 0 ? 'Needs paper version' + (sheet.versionCount > 1 ? ' · ' + String.fromCharCode(65 + unresolved) : '') :
                 data.points + (data.points === 1 ? ' pt' : ' pts');
             node('small', subtitle, info).className = unresolved >= 0 ? 'ws-warning' : '';
-            node('small', 'Review picture answer', info).className = 'ws-key-flag ws-warning';
+            node('small', '', info).className = 'ws-key-flag ws-warning';
             reorder(row, index, title);
             for (const [direction, delta] of [['up', -1], ['down', 1]]) {
                 const arrow = button(delta < 0 ? '↑' : '↓', head, () => move(index, index + delta, delta));
@@ -805,15 +828,18 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     };
     function restoreHistory(from, to) {
         if (!from.length) return;
+        const button = document.activeElement;
         const previous = from.pop();
-        record(to, last);
+        record(to, last, previous.reverse, previous.version);
         reviewed.clear();
         sheet = JSON.parse(previous.snapshot);
         version = Math.min(previous.version, sheet.versionCount - 1);
         last = previous.snapshot;
+        byId('sheet-feedback').textContent = '';
         typing = null;
         remember();
         render();
+        if (button.disabled) byId(to === redo ? 'redo' : 'undo').focus({preventScroll: true});
     }
     byId('undo').onclick = () => restoreHistory(undo, redo);
     byId('redo').onclick = () => restoreHistory(redo, undo);
@@ -858,7 +884,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         byId(format).onclick = () => {
             if (busy()) return;
             const popup = window.open('', '_blank');
-            if (!popup) return message('Allow popups to open the print view.', true);
+            if (!popup) return message('Allow popups to open the print view.', true, 'sheet-feedback');
             popup.opener = null;
             popup.document.body.textContent = 'Preparing pages…';
             action('Preparing the print view…', async () => {

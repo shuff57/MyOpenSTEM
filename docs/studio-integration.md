@@ -45,7 +45,7 @@ Open **Worksheet** and choose **Load questions or open a file** to start or repl
 
 On a phone or tablet, switch between **Edit** and **Preview**. **Show on page** opens the selected question. Choose a page above the preview or a question number below it to return to editing. Use **Fit page** for pagination, **Fit width** for reading, or **Actual size** to inspect details.
 
-Open **Print & export** for student copies. **Teacher files** contains the key and editable files. Check any flagged picture answers against the current version before exporting. In a multi-version worksheet, the letter on the Word and verSHion buttons identifies the single version they export.
+Open **Print & export** for student copies. **Teacher files** contains the key and editable files. If a picture answer needs review, choose the review button to open the flagged question and version. Check each flagged version before printing all keys. The letter on the Word and verSHion buttons identifies the single version they export.
 
 ## Inspect the result
 

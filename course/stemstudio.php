@@ -438,6 +438,7 @@ require_once '../header.php';
             <button type="button" id="studio-save-sheet">Save worksheet</button>
             <button type="button" id="studio-sheet-files" aria-expanded="false" aria-controls="studio-sheet-exports">Print &amp; export</button>
             <span id="studio-sheet-update" role="status" class="ws-sr-only"></span>
+            <div id="studio-sheet-feedback" role="status"></div>
         </div>
         <div id="studio-worksheet-tools" hidden>
             <div id="studio-sheet-exports" class="ws-actions" role="group" aria-label="Print and export" hidden>

@@ -5,19 +5,29 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     const editor = byId('sheet-editor'), panel = byId('sheet-preview'), viewport = byId('sheet-viewport');
     const position = byId('page-position'), links = byId('edit-on-page'), zoom = byId('zoom-sheet');
     const compact = matchMedia('(max-width: 810px)');
-    let frame, pages = [], page = 0, scale = 1, follow = null;
+    let frame, pages = [], page = 0, follow = null, reveal = false;
     let lastField, returnTo, selected = [];
     const locations = new Map();
     const visible = () => !compact.matches || desk.dataset.view === 'preview';
+    const onPage = id => locations.get(id)?.find(loc => loc.page === page);
+    const destination = id => onPage(id) || locations.get(id)?.[0];
 
     function fit() {
         if (!frame || !viewport.clientWidth || !visible()) return;
         const height = parseFloat(getComputedStyle(viewport).maxHeight) || 1056;
-        scale = zoom.value === 'actual' ? 1 : Math.min(1, viewport.clientWidth / 816);
+        let scale = zoom.value === 'actual' ? 1 : Math.min(1, viewport.clientWidth / 816);
         if (zoom.value === 'page') scale = Math.min(scale, (height - 2) / 1056);
         frame.style.transform = 'scale(' + scale + ')';
         frame.parentElement.style.width = 816 * scale + 'px';
         frame.parentElement.style.height = 1056 * scale + 'px';
+        // Keep a requested jump until pagination and sizing have both
+        // finished. An ordinary refresh preserves the teacher's scroll.
+        if (reveal && !viewport.hasAttribute('aria-busy')) {
+            const active = onPage(follow)?.section;
+            const top = active ? active.getBoundingClientRect().top * scale - 10 : 0;
+            viewport.scrollTo(0, Math.max(0, top));
+            reveal = false;
+        }
     }
 
     function showPage(index, reset = false) {
@@ -26,17 +36,14 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
         const turn = next !== page;
         page = next;
         pages.forEach((paper, i) => { paper.hidden = i !== page; });
+        if (turn || reset) reveal = true;
         fit();
         position.value = String(page);
         byId('prev-page').disabled = page === 0;
         byId('next-page').disabled = page === pages.length - 1;
-        const active = locations.get(follow)?.find(item => item.page === page)?.section;
+        const active = onPage(follow)?.section;
         for (const el of frame.contentDocument.querySelectorAll('.sheet-question[data-current]')) el.removeAttribute('data-current');
         if (active) active.setAttribute('data-current', '');
-        if (reset || turn) {
-            const top = active ? active.getBoundingClientRect().top * scale - 10 : 0;
-            viewport.scrollTo(0, Math.max(0, top));
-        }
         links.replaceChildren();
         for (const [i, item] of selected.entries()) {
             if (!locations.get(item.id)?.some(loc => loc.page === page)) continue;
@@ -48,11 +55,12 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
         links.hidden = !links.childElementCount || viewport.hasAttribute('aria-busy');
     }
 
-    function focusQuestion(id, reveal = false) {
+    function focusQuestion(id, start = false) {
         const changed = id !== follow;
         follow = id;
-        if (!changed && !reveal) return;
-        const here = locations.get(id)?.[0];
+        if (!changed && !start) return;
+        reveal = true;
+        const here = start ? locations.get(id)?.[0] : destination(id);
         showPage(here?.page ?? page, !!here);
     }
 
@@ -67,7 +75,7 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     function previewQuestion(id) {
         if (compact.matches && !visible()) {
             returnTo = {field: lastField, top: lastField?.getBoundingClientRect().top,
-                scroll: window.scrollY, question: follow};
+                scroll: window.scrollY, question: id || lastField?.closest('.ws-item')?.querySelector('.ws-item-name')?.dataset.id || follow};
             switchView(true);
         }
         if (id) focusQuestion(id, true);
@@ -82,10 +90,9 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
         if (target?.isConnected && target.getClientRects().length && returnTo.top >= bar.offsetHeight && returnTo.top < innerHeight) {
             target.focus({preventScroll: true});
             window.scrollBy(0, target.getBoundingClientRect().top - returnTo.top);
-        } else if (returnTo?.question && !target?.isConnected && locations.has(returnTo.question)) {
-            edit(returnTo.question);
-        } else {
-            window.scrollTo(0, returnTo?.scroll ?? 0);
+        } else if (!returnTo?.question || !edit(returnTo.question)) {
+            if (returnTo) window.scrollTo(0, returnTo.scroll);
+            else editor.scrollIntoView({block: 'start'});
         }
     }
 
@@ -98,6 +105,11 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     byId('show-editor').onclick = returnToEditor;
     const files = byId('sheet-files'), exports = byId('sheet-exports');
     files.onclick = () => {
+        const rect = exports.getBoundingClientRect();
+        if (!exports.hidden && (rect.bottom <= bar.getBoundingClientRect().bottom || rect.top >= innerHeight)) {
+            exports.scrollIntoView({block: 'start'});
+            return;
+        }
         exports.hidden = !exports.hidden;
         files.setAttribute('aria-expanded', String(!exports.hidden));
         if (exports.hidden) byId('sheet-private').open = false;
@@ -119,9 +131,17 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
     byId('next-page').onclick = () => turn(page + 1);
     position.onchange = () => turn(Number(position.value));
     zoom.onchange = () => showPage(page, true);
+    // On resize the compact CSS can hide a focused control before the
+    // media-query event fires. Keep the active pane visible through reflow.
+    desk.addEventListener('focusin', event => {
+        if (!compact.matches) desk.dataset.view = panel.contains(event.target) ? 'preview' : 'edit';
+    });
     compact.addEventListener('change', () => {
-        if (compact.matches) switchView(panel.contains(document.activeElement));
-        else visibility(true);
+        if (compact.matches) {
+            const preview = panel.contains(document.activeElement);
+            returnTo = preview && follow ? {question: follow} : null;
+            switchView(preview);
+        } else visibility(true);
         fit();
     });
     new ResizeObserver(fit).observe(viewport);
@@ -170,10 +190,10 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
         });
         byId('sheet-pages').hidden = false;
         viewport.removeAttribute('aria-busy');
-        const at = locations.get(follow)?.[0]?.page ?? page;
-        const previous = page;
+        const at = destination(follow)?.page ?? page;
+        const restore = !reveal && at === page;
         showPage(at);
-        if (previous === page) viewport.scrollTo(left, top);
+        if (restore) viewport.scrollTo(left, top);
     }
 
     return {
@@ -181,9 +201,14 @@ export function worksheetNavigation({byId, node, button, edit, visibility}) {
         editView() { switchView(false); },
         reset(keepView = false) {
             clear();
+            if (keepView) {
+                reveal = !!follow;
+                return;
+            }
             follow = lastField = returnTo = null;
+            reveal = false;
             page = 0;
-            if (!keepView) switchView(false);
+            switchView(false);
         }
     };
 }

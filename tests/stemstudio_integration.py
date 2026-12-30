@@ -5,6 +5,7 @@ starter fixtures are used. The draft and worksheet stay in the disposable DB.
 See docs/studio-integration.md for setup and cleanup.
 """
 import argparse
+from contextlib import contextmanager
 from copy import deepcopy
 from hashlib import sha256
 import json
@@ -315,8 +316,16 @@ def check_pictures(page, out, saved):
     page.get_by_role('button', name='Review version B', exact=True).press('Enter')
     expect(page.locator('#studio-sheet-version')).to_have_value('1')
     expect(page.locator('#studio-docx')).to_be_disabled()
+    size = page.viewport_size
+    page.set_viewport_size({'width': 390, 'height': 844})
+    expect(page.locator('#studio-sheet-preview')).to_be_hidden()
+    inspect = page.get_by_role('button', name='Open preview to check pictures')
+    inspect.click()
+    expect(page.locator('#studio-sheet-preview')).to_be_visible()
+    expect(inspect).to_be_hidden()
     review.check()
     expect(page.locator('#studio-print')).to_be_enabled()
+    page.set_viewport_size(size)
     page.locator('#studio-sheet-version').select_option('0')
     expect(page.locator('#studio-print')).to_be_enabled()
 
@@ -501,7 +510,7 @@ def check_picture_key(page, out):
     page.on('dialog', decide)
     page.on('download', downloads.append)
     export.press('Enter')
-    expect(page.locator('#studio-message')).to_contain_text('Export canceled. Check Question 1, pictured choice B')
+    expect(page.locator('#studio-sheet-feedback')).to_contain_text('Export canceled. Check Question 1, pictured choice B')
     expect(export).to_be_enabled()
     assert len(prompts) == 1 and not downloads
     assert 'pictured choice B' in prompts[0] and 'Must students select A, B, C together?' in prompts[0]
@@ -511,7 +520,7 @@ def check_picture_key(page, out):
     # A decision on the same worksheet must never carry into another file.
     expect(export).to_be_enabled()
     export.press('Enter')
-    expect(page.locator('#studio-message')).to_contain_text('Export canceled. Check Question 1, pictured choice B')
+    expect(page.locator('#studio-sheet-feedback')).to_contain_text('Export canceled. Check Question 1, pictured choice B')
     page.remove_listener('dialog', decide)
     page.remove_listener('download', downloads.append)
     assert len(downloads) == 1 and prompts == [prompts[0]] * 3
@@ -538,6 +547,142 @@ def navigation_sheet():
                  pageBreak=i in (4, 7, 10), space='grid' if i == 5 else 'lines')
             for i in range(1, 13)]
     return {'title': 'Navigation check', 'questions': rows, 'versionCount': 2}
+
+
+def open_navigation(page, sheet):
+    page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    document = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': sheet}
+    request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files({
+        'name': 'navigation.json', 'mimeType': 'application/json', 'buffer': json.dumps(document).encode()}))
+    expect(page.locator('#studio-preview-state')).to_have_text('')
+    expect(page.locator('#studio-sheet-viewport .ws-paper')).to_have_count(1)
+
+
+@contextmanager
+def pending_preview(page):
+    """Allow an editor action before the real worksheet response is consumed."""
+    page.evaluate("""() => {
+        const fetch = window.fetch;
+        const wait = new Promise(resolve => { window.finishPreview = resolve; });
+        window.fetch = async (...args) => {
+            const result = fetch(...args);
+            if (String(args[0]).endsWith('action=checkWorksheet')) {
+                window.fetch = fetch;
+                await wait;
+            }
+            return result;
+        };
+    }""")
+    with page.expect_request('**/stemstudio-api.php?*action=checkWorksheet'):
+        yield
+    page.evaluate('() => { window.finishPreview(); delete window.finishPreview; }')
+    expect(page.locator('#studio-preview-state')).to_have_text('')
+    expect(page.locator('#studio-sheet-viewport .ws-paper')).to_have_count(1)
+
+
+def check_navigation_requests(page):
+    p = page.locator
+    rows = p('#studio-sheet-items > li')
+    frame = page.frame_locator('#studio-sheet-viewport .ws-paper iframe')
+    paper = frame.locator('.sheet-page:visible')
+    viewport = p('#studio-sheet-viewport')
+    version = p('#studio-sheet-version')
+    position = p('#studio-page-position')
+    open_navigation(page, navigation_sheet())
+    p('#studio-zoom-sheet').select_option('actual')
+    fourth, fifth, ninth = rows.nth(3), rows.nth(4), rows.nth(8)
+
+    def expand(row):
+        title = row.locator('.ws-item-name')
+        if title.get_attribute('aria-expanded') != 'true':
+            title.click()
+
+    for row in (fifth, fourth):
+        expand(row)
+    # Moving the question within the current page must use its new position.
+    for lines in ('7', '14'):
+        with pending_preview(page):
+            fourth.get_by_label('Lines', exact=True).fill(lines)
+            fifth.locator('.ws-see').click()
+        target = paper.locator('[data-current]')
+        expect(target).to_contain_text('Prompt A5')
+        top = target.evaluate('e => e.getBoundingClientRect().top') - 10
+        scroll, limit = viewport.evaluate('e => [e.scrollTop, e.scrollHeight - e.clientHeight]')
+        assert abs(scroll - min(limit, top)) < 2
+    p('#studio-zoom-sheet').select_option('page')
+    p('#studio-zoom-sheet').focus()
+    expect(p('#studio-zoom-sheet')).to_be_focused()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    # Narrowing the screen with focus on Zoom keeps the preview open.
+    expect(p('#studio-sheet-editor')).to_be_hidden()
+    expect(p('#studio-zoom-sheet')).to_be_focused()
+    p('#studio-show-editor').click()
+    expand(ninth)
+    field = ninth.get_by_label('Printed heading')
+    with pending_preview(page):
+        ninth.get_by_label('Start on a new page').check()
+        ninth.locator('.ws-see').click()
+    expect(paper.locator('[data-current]')).to_contain_text('Prompt A9')
+    expect(position).to_have_value('3')
+    assert viewport.evaluate('e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1')
+    # Return to Edit before the replacement frame exists.
+    with pending_preview(page):
+        version.select_option('1')
+        p('#studio-show-editor').click()
+        expect(ninth.locator('.ws-item-name')).to_be_focused()
+        expect(ninth.locator('.ws-item-name')).to_be_in_viewport()
+    field.fill('Check the units')
+    expect(p('#studio-preview-state')).to_have_text('')
+    p('#studio-show-preview').click()
+    version.select_option('0')
+    expect(p('#studio-preview-state')).to_have_text('')
+    with pending_preview(page):
+        p('#studio-undo').press('Enter')
+        p('#studio-show-editor').click()
+        expect(ninth.locator('.ws-item-name')).to_be_focused()
+    expect(version).to_have_value('1')
+    expect(field).not_to_have_value('Check the units')
+    p('#studio-redo').press('Enter')
+    expect(version).to_have_value('1')
+    expect(field).to_have_value('Check the units')
+    expect(p('#studio-undo')).to_be_focused()
+    # Fail the save without touching even the disposable class's stored copy.
+    page.set_viewport_size({'width': 760, 'height': 390})
+    files = p('#studio-sheet-files')
+    if files.get_attribute('aria-expanded') != 'true':
+        files.click()
+    field.evaluate('e => e.scrollIntoView({block:"center"})')
+    expect(files).to_be_in_viewport()
+    expect(p('#studio-sheet-exports')).not_to_be_in_viewport()
+    page.route('**/stemstudio-api.php?*action=saveWorksheet', lambda route: route.fulfill(
+        status=409, json={'error': 'A newer revision is available.'}), times=1)
+    p('#studio-save-sheet').click()
+    feedback = p('#studio-sheet-feedback')
+    expect(feedback).to_have_text('A newer revision is available.')
+    expect(feedback).to_be_in_viewport()
+    expect(field).to_have_value('Check the units')
+    files.click()
+    expect(p('#studio-sheet-exports')).to_be_in_viewport()
+    page.set_viewport_size({'width': 1280, 'height': 850})
+    title = p('#studio-sheet-title')
+    title.focus()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    expect(p('#studio-sheet-preview')).to_be_hidden()
+    expect(title).to_be_focused()
+    page.set_viewport_size({'width': 1280, 'height': 850})
+    sheet = navigation_sheet()
+    sheet['questions'][4].update(lines=14, pageBreak=True, html='<p>Prompt A5</p>' + '<p>Extended line</p>' * 32)
+    open_navigation(page, sheet)
+    expand(fifth)
+    fifth.locator('.ws-see').click()
+    start = int(position.input_value())
+    p('#studio-next-page').click()
+    expect(paper.locator('.sheet-number').first).to_have_text('5.')
+    p('#studio-edit-on-page button').first.click()
+    fifth.get_by_label('Lines', exact=True).fill('15')
+    expect(p('#studio-preview-state')).to_have_text('')
+    expect(position).to_have_value(str(start + 1))
+    expect(paper.locator('[data-current] .sheet-number')).to_have_text('5.')
 
 
 def check_navigation(page):
@@ -654,9 +799,13 @@ def check_navigation(page):
     p('#studio-sheet-version').select_option('0')
     ready()
     expect(p('#studio-sheet-editor')).to_be_hidden()
-    expect(p('#studio-review-key')).to_be_hidden()
-    expect(paper).to_contain_text('Prompt A2')
+    expect(paper.locator('[data-current]')).to_contain_text('Prompt A5')
     expect(paper).not_to_contain_text('Prompt B')
+    expect(p('#studio-review-key')).to_contain_text('question 4, version B')
+    p('#studio-review-key').click()
+    expect(p('#studio-sheet-version')).to_have_value('1')
+    expect(fifth.get_by_label('Answer for this version')).to_be_focused()
+    ready()
     page.set_viewport_size({'width': 1280, 'height': 850})
     expect(p('#studio-sheet-editor')).to_be_visible()
     expect(p('#studio-sheet-preview')).to_be_visible()
@@ -742,12 +891,11 @@ def exercise(page, origin, out):
     unchanged = request(other, 'load', lambda: other.goto(page.url))
     assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))
     other.locator('[data-tab=worksheet]').click()
-    other.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
-    document = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': navigation_sheet()}
-    request(other, 'openWorksheet', lambda: other.locator('#studio-import').set_input_files({
-        'name': 'navigation.json', 'mimeType': 'application/json', 'buffer': json.dumps(document).encode()}))
+    open_navigation(other, navigation_sheet())
     check_navigation(other)
     print('Question links, page changes, compact editing, keyboard moves, undo, redo and private key review passed')
+    check_navigation_requests(other)
+    print('Delayed jumps, history across versions, save conflict, export panel and continuation pages passed')
     other.close()
     print('Worksheet-only preview, cancel, apply, description, undo and saved version isolation passed')
 
