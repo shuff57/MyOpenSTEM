@@ -415,7 +415,8 @@ function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $can
     }
     try {
         $snapshot = $source === 'assessment' ? stemWorksheetAssessment($db, $cid, $aid) : null;
-        $sheet = stemWorksheetForms($db, $cid, $aid, $body['draft'] ?? [], $canGradeAxes, $name, $snapshot, $version, $count, $drawings);
+        $sheet = stemWorksheetForms($db, $cid, $aid, $body['draft'] ?? [], $canGradeAxes, $name, $snapshot, $version, $count, $drawings,
+            ($body['checkPlotLabels'] ?? false) === true);
         if ($ownTransaction) $db->commit();
     } catch (Throwable $e) {
         if ($ownTransaction && $db->inTransaction()) $db->rollBack();
@@ -425,7 +426,7 @@ function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $can
 }
 
 function stemWorksheetForms(PDO $db, int $cid, int $aid, array $draft, bool $canGradeAxes, string $name,
-    ?AssessInfo $snapshot, int $version, int $count, ?array &$drawings = null): array {
+    ?AssessInfo $snapshot, int $version, int $count, ?array &$drawings = null, bool $checkPlotLabels = false): array {
     $remaining = 2000000;
     for ($i = 0; $i < $count; $i++) {
         $collect = $drawings !== null && count($drawings) < 150 && $remaining > 0;
@@ -436,6 +437,7 @@ function stemWorksheetForms(PDO $db, int $cid, int $aid, array $draft, bool $can
         if ($collect) foreach ($form['questions'] as $slot => $item) {
             if (!isset($item['pendingDrawing'])) continue;
             unset($form['questions'][$slot]['pendingDrawing']);
+            if (isset($item['pendingDrawing']['pointPlot']) && !$checkPlotLabels) continue;
             $entry = ['slot' => $slot, 'version' => $i] + $item['pendingDrawing'];
             $size = strlen(json_encode($entry, JSON_THROW_ON_ERROR));
             if (count($drawings) >= 150 || $size > $remaining) continue;

@@ -79,6 +79,73 @@ export async function mediaId(figure) {
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// The server has already rebuilt the plot from a restricted set of shapes.
+// Paint separate alpha masks in the same viewport as the eventual PNG.
+// Even white paint or a mark matching the label's color must count.
+async function clearPlotLabels(source) {
+    const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+    const width = Number(svg.getAttribute('width')) * 2, height = Number(svg.getAttribute('height')) * 2;
+    const shapes = [...svg.querySelectorAll('*')].filter(el => el.localName !== 'g');
+    const labels = shapes.filter(el => el.localName === 'text');
+    if (svg.localName !== 'svg' || !Number.isInteger(width) || !Number.isInteger(height) ||
+        width < 64 || height < 64 || width > 2048 || height > 2048 || width * height > 640000 ||
+        !labels.length || labels.length > 12 || !svg.querySelector('circle')) return false;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    const later = new Uint8Array(width * height);
+    async function layer(from, to) {
+        shapes.forEach((el, i) => {
+            if (i < from || i >= to) el.setAttribute('display', 'none');
+            else el.removeAttribute('display');
+        });
+        const xml = new XMLSerializer().serializeToString(svg);
+        const url = URL.createObjectURL(new Blob([xml], {type: 'image/svg+xml'}));
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            if (image.naturalWidth * 2 !== width || image.naturalHeight * 2 !== height) throw new Error('Plot dimensions');
+            ctx.clearRect(0, 0, width, height);
+            ctx.drawImage(image, 0, 0, width, height);
+            return ctx.getImageData(0, 0, width, height).data;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+    // Walk back through paint order. Grid lines underneath text do not
+    // obscure it. Check later shapes and labels with a one-pixel margin.
+    let end = shapes.length;
+    for (let i = end - 1; i >= 0; i--) {
+        if (shapes[i].localName !== 'text') continue;
+        if (end > i + 1) {
+            const paint = await layer(i + 1, end);
+            let painted = false;
+            for (let p = 0; p < later.length; p++) {
+                if (!paint[4 * p + 3]) continue;
+                later[p] = 1;
+                painted = true;
+            }
+            if (!painted) return false;
+        }
+        const label = await layer(i, i + 1);
+        const ink = [];
+        for (let p = 0; p < later.length; p++) {
+            if (!label[4 * p + 3]) continue;
+            if (p < width || p >= later.length - width || p % width === 0 || p % width === width - 1) return false;
+            for (let k = p - width; k <= p + width; k += width) {
+                if (later[k - 1] || later[k] || later[k + 1]) return false;
+            }
+            ink.push(p);
+        }
+        if (!ink.length) return false;
+        for (const p of ink) later[p] = 1;
+        end = i;
+    }
+    return true;
+}
+
 // Only the authenticated worksheetSource response supplies drawings. Paint
 // the server's rebuilt geometry once, before validation and before undo
 // history. A failed or oversized drawing leaves the original warning intact.
@@ -88,7 +155,7 @@ export async function paintWorksheetDrawings(worksheet, drawings) {
     const painted = new Map();
     let bytes = Object.values(figures).reduce((sum, f) => sum + f.data.length, 0);
     let changed = false;
-    for (const {slot, version, token, svg, html, key, choiceSets} of drawings.slice(0, 150)) {
+    for (const {slot, version, token, svg, pointPlot, html, key, choiceSets} of drawings.slice(0, 150)) {
         const question = next.questions[slot];
         const item = version ? question?.versions?.[version - 1] : question;
         if (!item || item.issue !== 'interactive' || !assetId(token) || !html.includes(token)) continue;
@@ -96,7 +163,8 @@ export async function paintWorksheetDrawings(worksheet, drawings) {
         if (!id) {
             let png;
             try {
-                png = await picture(new Blob([svg], {type: 'image/svg+xml'}), {requireMarks: true});
+                if (pointPlot !== undefined && !await clearPlotLabels(pointPlot)) continue;
+                png = await picture(new Blob([pointPlot ?? svg], {type: 'image/svg+xml'}), {requireMarks: true});
                 id = await mediaId(png);
             } catch {
                 continue;

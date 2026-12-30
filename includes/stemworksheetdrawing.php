@@ -14,6 +14,7 @@ final class StemWorksheetDrawing {
     private int $count = 0;
     private array $labelBands = [];
     private bool $ink = false;
+    private bool $checkLabels = false;
 
     private function __construct(private int $width, private int $height) {
         $this->output = new DOMDocument('1.0', 'UTF-8');
@@ -75,6 +76,12 @@ final class StemWorksheetDrawing {
         $image = $root->ownerDocument->createElement('img');
         $image->setAttribute('src', $token);
         $root->parentNode->replaceChild($image, $root);
+        // Older clients may paint an ordinary SVG without a label check.
+        // Use a distinct field which only the new checker can consume.
+        if ($builder->checkLabels) {
+            if (count($builder->labelBands) > 12 || $w * $h > 160000) return null;
+            return ['pointPlot' => $svg, 'token' => $token];
+        }
         return ['svg' => $svg, 'token' => $token];
     }
 
@@ -107,7 +114,7 @@ final class StemWorksheetDrawing {
     }
 
     private function copy(DOMElement $node, int $depth, string $fill, float $fontSize = 0,
-        float $strokeWidth = 1, string $stroke = 'none'): ?DOMElement {
+        float $strokeWidth = 1, string $stroke = 'none', string $anchor = 'start'): ?DOMElement {
         $tag = $node->tagName;
         if ($depth > 8 || ++$this->count > 256 || !isset(self::GEOMETRY[$tag]) ||
             ($depth > 0 && $tag === 'svg')) return null;
@@ -151,6 +158,7 @@ final class StemWorksheetDrawing {
             $out->setAttribute($k, $v);
             if ($k === 'fill') $fill = $v;
             if ($k === 'stroke') $stroke = $v;
+            if ($k === 'text-anchor') $anchor = $v;
             if ($k === 'font-size') $fontSize = (float)$v;
             if ($k === 'stroke-width') $strokeWidth = (float)$v;
         }
@@ -176,13 +184,18 @@ final class StemWorksheetDrawing {
         }
         if ($this->labelBands && !in_array($tag, ['g', 'text'], true)) {
             // No opaque paint over earlier labels. Allow thin grid lines,
-            // unfilled outlines and point markers clear of every text row.
+            // unfilled outlines and point markers clear of the text.
             if ($strokeWidth > 4) return null;
             if ($tag === 'circle') {
+                $cx = (float)$out->getAttribute('cx');
                 $cy = (float)$out->getAttribute('cy');
                 $extent = (float)$out->getAttribute('r') + $strokeWidth;
-                foreach ($this->labelBands as [$start, $end]) {
-                    if ($cy + $extent >= $start && $cy - $extent <= $end) return null;
+                foreach ($this->labelBands as [$top, $bottom, $right, $baseline, $size]) {
+                    if ($cy + $extent < $top || $cy - $extent > $bottom) continue;
+                    // Only small points past a numeric tick or well below
+                    // a plain label can proceed to the browser's ink check.
+                    if ($extent > $size / 2 || ($cx - $extent <= $right && $cy - $extent <= $baseline)) return null;
+                    $this->checkLabels = true;
                 }
             } elseif ($fill !== 'none' && $tag !== 'line') {
                 // A single horizontal or vertical segment encloses no area.
@@ -194,17 +207,23 @@ final class StemWorksheetDrawing {
             // contrasts, concealed labels and nested text as unsupported.
             $y = (float)$out->getAttribute('y');
             if (!$fontSize || $y == 0) return null;
-            $this->labelBands[] = [$y - 2 * $fontSize, $y + $fontSize];
             if (!in_array($fill, ['currentColor', 'black'], true) &&
                 !preg_match('/^#(?:[0-9a-b][0-9a-f]){3}$|^#[0-9a-b]{3}$/iD', $fill)) return null;
             if ($node->childNodes->length !== 1 || $node->firstChild->nodeType !== XML_TEXT_NODE ||
                 !preg_match('/^[\pL\pN .,\'?!()+−×÷=\/%°:-]{1,120}$/uD', $node->textContent) || trim($node->textContent) === '') return null;
+            // An end-anchored number extends left, independently of its
+            // width. Keep the full band for strokes and other scripts.
+            $plain = $stroke === 'none' && preg_match('/^[a-zA-Z0-9 .,()°%+−\/-]+$/uD', $node->textContent);
+            $tick = $plain && $anchor === 'end' && preg_match('/^[−-]?[0-9]+(?:\.[0-9]+)?$/uD', $node->textContent);
+            $right = $tick ? (float)$out->getAttribute('x') + 0.2 * $fontSize : INF;
+            $low = $plain ? $y + 0.65 * $fontSize : INF;
+            $this->labelBands[] = [$y - 2 * $fontSize, $y + $fontSize, $right, $low, $fontSize];
             $out->appendChild($this->output->createTextNode($node->textContent));
         } else {
             foreach ($node->childNodes as $child) {
                 if ($child->nodeType === XML_TEXT_NODE && trim($child->nodeValue) === '') continue;
                 if (!in_array($tag, ['g', 'svg'], true) || !($child instanceof DOMElement)) return null;
-                $element = $this->copy($child, $depth + 1, $fill, $fontSize, $strokeWidth, $stroke);
+                $element = $this->copy($child, $depth + 1, $fill, $fontSize, $strokeWidth, $stroke, $anchor);
                 if (!$element) return null;
                 $out->appendChild($element);
             }

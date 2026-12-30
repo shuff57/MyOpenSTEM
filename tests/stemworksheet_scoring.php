@@ -275,6 +275,48 @@ if (in_array('--drawing', $argv, true)) {
     exit;
 }
 
+// A dark point just past an end-aligned tick is in its row but does not
+// cover it. An axis name can also be above the point in the same column.
+$plot = '<svg role="img" viewBox="0 0 310 194" font-size="14" aria-label="PRIVATE_FIXTURE_MARKER">' .
+    '<rect width="310" height="194" fill="#fff"/><path d="M52 28V160H290" fill="none" stroke="#346"/>' .
+    '<text x="52" y="17">Reading (°C)</text><g text-anchor="end"><text x="44" y="36">50</text></g>' .
+    '<polyline points="52,32 180,70 290,85" stroke="#135" fill="none"/>' .
+    '<circle cx="52" cy="32" r="4" fill="#135"/></svg>';
+$checkedPlot = $probe($plot)['pendingDrawing'] ?? null;
+checkPaper($checkedPlot && isset($checkedPlot['pointPlot']) && !isset($checkedPlot['svg']) &&
+    !str_contains(json_encode($checkedPlot), 'PRIVATE_FIXTURE_MARKER'), 'A point near a tick requires an ink check');
+foreach ([
+    str_replace('cx="52"', 'cx="51"', $plot),
+    str_replace('cy="32"', 'cy="31"', $plot),
+    str_replace('r="4"', 'r="12"', $plot),
+    str_replace('text-anchor="end"', 'text-anchor="middle"', $plot),
+    str_replace('x="44"', 'x="44" text-anchor="start"', $plot),
+    str_replace('text-anchor="end"', 'text-anchor="end" stroke="black"', $plot),
+    str_replace('>50<', '>Other<', $plot),
+    str_replace('>50<', '>५०<', $plot),
+    str_replace('>50<', '>5</text><text x="44" y="36" opacity="0">0<', $plot),
+    str_replace('viewBox="0 0 310 194"', 'viewBox="0 0 500 500"', $plot),
+    str_replace('</svg>', str_repeat('<text x="44" y="170">0</text>', 11) . '</svg>', $plot),
+    str_replace('</svg>', '<rect x="30" y="23" width="15" height="18" fill="white"/></svg>', $plot),
+] as $unsupported) {
+    checkPaper(!isset($probe($unsupported)['pendingDrawing']), 'Hold covered or ambiguous plot labels');
+}
+$plotClass = get_class($snapshot);
+$plotSource = new $plotClass($plot, $calculation);
+$oldPlots = $plots = [];
+$oldHeld = stemWorksheetForms($DBH, 1, 2, [], false, '', $plotSource, 0, 2, $oldPlots);
+$plotHeld = stemWorksheetForms($DBH, 1, 2, [], false, '', $plotSource, 0, 2, $plots, true);
+// Each rendered version gets a new local question ID.
+$oldHeld['questions'][0]['id'] = $plotHeld['questions'][0]['id'];
+$oldHeld['questions'][0]['versions'][0]['id'] = $plotHeld['questions'][0]['versions'][0]['id'];
+checkPaper(!$oldPlots && count($plots) === 2 && $oldHeld === $plotHeld &&
+    $oldHeld['questions'][0]['issue'] === 'interactive' && !str_contains(json_encode($plotHeld), 'pointPlot'),
+    'Old clients keep the original hold and no temporary plot');
+if (in_array('--point-plot', $argv, true)) {
+    echo json_encode(['worksheet' => stemStudioValidateWorksheet($plotHeld), 'drawings' => $plots], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 // A graph can be visible on screen but use a separate text alternative.
 // Removing both the graph and its collapsed alternative would lose the task.
 $graph = ['type' => 'calculated', 'description' => 'Fixture', 'control' => '$answer = 77231',
