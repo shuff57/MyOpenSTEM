@@ -67,9 +67,9 @@ function stemWorksheetTextEntry(DOMElement $node): bool {
 
 // Only discard inline formatting we understand. Unknown visibility effects,
 // including custom properties and escaped declarations, require a paper copy.
-function stemWorksheetSafeFormatting(DOMElement $node, bool $native): bool {
+function stemWorksheetSafeFormatting(DOMElement $node, bool $entryWrapper = false): bool {
     $style = stemWorksheetStyleRules($node);
-    $entry = $native && stemWorksheetTextEntry($node);
+    $entry = $entryWrapper && stemWorksheetTextEntry($node);
     $pin = preg_match('/\bstudio-answer-pin\b/', $node->getAttribute('class'));
     $canvas = preg_match('/\b(?:canvasbg|drawcanvasholder)\b/', $node->getAttribute('class'));
     foreach (explode(';', $style) as $rule) {
@@ -191,6 +191,14 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     // A question stylesheet can hide arbitrary answer-bearing nodes. Removing
     // the stylesheet alone would reveal them. Require a paper replacement.
     if ($xp->query('//style | //link[@rel]')->length) return stemWorksheetUnavailable();
+    // Removing hidden fields or captions must never turn a mixed wrapper
+    // into a single response. Check its original shape and the cleaned one.
+    $entryWrappers = [];
+    if ($native) {
+        foreach ($xp->query('//body//span[@style and input[@type="text"]]') as $node) {
+            if (stemWorksheetTextEntry($node)) $entryWrappers[] = $node;
+        }
+    }
     // Inspect the complete drawing before removing any hidden subtree.
     // A partially cleaned picture could silently change a graph or a label.
     if ($native && $staticDrawing !== null) {
@@ -253,7 +261,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         }
     }
     foreach ($xp->query('//body//*[@style]') as $node) {
-        if (!stemWorksheetSafeFormatting($node, $native)) return stemWorksheetUnavailable();
+        if (!stemWorksheetSafeFormatting($node, in_array($node, $entryWrappers, true))) return stemWorksheetUnavailable();
     }
     if ($origin !== 'preview') {
         $pies = $xp->query('//*[@data-pie]');

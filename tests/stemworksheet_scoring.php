@@ -65,6 +65,11 @@ foreach (['file', 'directions', 'preview'] as $origin) {
 foreach ([str_replace('gap:6px', 'gap:var(--spacing)', $plainEntry),
     str_replace('gap:6px', 'gap:6px;opacity:0.01', $plainEntry),
     str_replace('<input', 'Other <input', $plainEntry),
+    str_replace('</span></span>', '<input type="hidden" value="PRIVATE_FIXTURE_MARKER"></span></span>', $plainEntry),
+    str_replace('</span></span>', '<input type="text" id="qn2"></span></span>', $plainEntry),
+    str_replace('<input', '<template>PRIVATE_FIXTURE_MARKER</template><input', $plainEntry),
+    str_replace('<input', '<!-- hidden --><input', $plainEntry),
+    str_replace(['<span style', '</span></span>'], ['<p style', '</p></span>'], $plainEntry),
     str_replace('</span></span>', '<span id="p2"></span></span></span>', $plainEntry),
     str_replace('</span></span>', '<span id="p1">PRIVATE_FIXTURE_MARKER</span></span></span>', $plainEntry),
     str_replace('type="text"', 'type="range"', $plainEntry)] as $other) {
