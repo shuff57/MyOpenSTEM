@@ -737,7 +737,8 @@ gradebook-n_right = {$n} of {$total} right
 gradebook-see_question = See question {$n}
 gradebook-see_questions = See questions
 gradebook-see_all = See all {$n}
-gradebook-place_of = {$n} of {$total}
+gradebook-place_of = Student {$n} of {$total}
+gradebook-with_work = with work
 gradebook-previous = Previous
 gradebook-next_short = Next
 gradebook-student = student
@@ -768,7 +769,8 @@ gradebook-look_again = To look at again ({$n})
 gradebook-right_group = Right ({$n})
 gradebook-teacher_said = From your teacher
 gradebook-details = Dates and time spent
-gradebook-enter_number = Enter a number
+gradebook-enter_number = Enter a number. For 8 out of 10, type 8.
+gradebook-above_maximum = Above full credit. Check the score before saving.
 gradebook-not_graded = Not graded yet
 gradebook-to_grade = To grade
 gradebook-more_for = More for question { $n }
@@ -789,7 +791,7 @@ gradebook-n_blank = { $n ->
    *[other] { $n } answers still need a score
     }
 gradebook-skip = Skip
-gradebook-enter_saves = Enter in the score box saves
+gradebook-enter_saves = Press Enter to save
 gradebook-or_type = or type a score
 gradebook-score_for = Score for question { $n }
 gradebook-n_not_saved = { $n ->
@@ -803,6 +805,7 @@ gradebook-undo_ask = { $n ->
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
 gradebook-waited = { $n } seconds so far.
+gradebook-retry_in = Retry in { $n } s
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->
    [one] Saving { $name }’s score

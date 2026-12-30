@@ -43,6 +43,8 @@
             inputmode="decimal"
             autocomplete="off"
             v-model="curScores[i]"
+            :aria-invalid="badPart(i) || null"
+            :aria-describedby="badPart(i) || aboveMaximum(i) ? 'scorehelp' + qn : null"
             :aria-label="$t('gradebook-score_for', { n: qn + 1 }) + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
             @input="updateScore(i, $event)"
             @blur="refill(i)"
@@ -68,7 +70,8 @@
         <span v-if="!canedit">)</span>
       </span>
       <span v-if="canedit && !isPractice && waited" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
-      <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
+      <strong v-if="hasBadScore" :id="'scorehelp' + qn" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
+      <span v-else-if="canedit && partPoss.some((_, i) => aboveMaximum(i))" :id="'scorehelp' + qn" role="status">{{ $t('gradebook-above_maximum') }}</span>
     </div>
     </Teleport>
     <Teleport v-if="canedit" defer :to="'#qmenu' + qn">
@@ -95,18 +98,20 @@
     >
       {{ $t('gradebook-add_feedback') }}
     </button>
-    <gb-feedback
-      :class="{ 'gb-teachersaid': ownWork }"
-      :inert="saving || null"
-      :show="showfeedback"
-      :canedit = "canedit"
-      :useeditor = "useEditor"
-      :label = "ownWork ? $t('gradebook-teacher_said') : null"
-      ref = "fbbox"
-      :qn = "qn"
-      :value = "qdata.feedback"
-      @update = "updateFeedback"
-    />
+    <Teleport v-if="!ownWork || (showfeedback && qdata.feedback)" :disabled="!ownWork" :to="'#qnote' + qn">
+      <gb-feedback
+        :class="{ 'gb-teachersaid': ownWork }"
+        :inert="saving || null"
+        :show="showfeedback"
+        :canedit = "canedit"
+        :useeditor = "useEditor"
+        :label = "ownWork ? $t('gradebook-teacher_said') : null"
+        ref = "fbbox"
+        :qn = "qn"
+        :value = "qdata.feedback"
+        @update = "updateFeedback"
+      />
+    </Teleport>
     <p v-if="aiGradeStatus" ref="aiGradeStatus" role="status" tabindex="-1">{{ aiGradeStatus }}</p>
     <stem-grade-preview
       v-if="aiGradebook && qdata.stem_grade_parts?.length"
@@ -243,7 +248,7 @@ export default {
     },
     emptyForStudent () {
       // a student's view of an unremarked question has nothing under it: draw no empty strip
-      if (this.canedit || this.showfeedback || this.aiGradeStatus || this.showMessage ||
+      if (this.canedit || (!this.ownWork && this.showfeedback) || this.aiGradeStatus || this.showMessage ||
         this.postToForum > 0 || this.qdata.category
       ) {
         return false;
@@ -518,6 +523,14 @@ export default {
       if (!this.unsavedGrades) {
         actions.loadGbAssessData(!!store.assessInfo.interquestion_text);
       }
+    },
+    badPart (pn) {
+      return !!store.badScores[this.qn + '-' + pn];
+    },
+    // Extra credit is allowed. Flag an unusually high edit without changing what the teacher entered.
+    aboveMaximum (pn) {
+      const key = [store.curAver, this.qn, store.curQver[this.qn], pn].join('-');
+      return !this.hasBadScore && this.partPoss[pn] > 0 && store.scoreOverrides[key] > 1;
     },
     updateScore (pn, evt) {
       const typed = this.curScores[pn].trim();

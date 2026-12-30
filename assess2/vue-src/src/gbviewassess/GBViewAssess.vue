@@ -16,7 +16,10 @@
               <component :is="aData.prevstu ? 'a' : 'button'" class="abutton secondary" v-bind="stepTo(aData.prevstu)">
                 <span aria-hidden="true">‹</span> {{ $t('gradebook-previous') }}<span class="sr-only">{{ ' ' + $t('gradebook-student') }}</span>
               </component>
-              <span v-if="aData.stuplace" class="gb-stuplace">{{ $t('gradebook-place_of', { n: aData.stuplace, total: aData.stucount }) }}</span>
+              <span v-if="aData.stuplace" class="gb-stuplace">
+                {{ $t('gradebook-place_of', { n: aData.stuplace, total: aData.stucount }) }}
+                <small>{{ $t('gradebook-with_work') }}</small>
+              </span>
               <component :is="aData.nextstu ? 'a' : 'button'" class="abutton secondary" v-bind="stepTo(aData.nextstu)">
                 {{ $t('gradebook-next_short') }} <span aria-hidden="true">›</span><span class="sr-only">{{ ' ' + $t('gradebook-student') }}</span>
               </component>
@@ -581,6 +584,8 @@
                   </li>
                 </ul>
               </div>
+              <!-- Let a student read a note on this question before scrolling through the answer choices. -->
+              <div v-if="ownWork" :id="'qnote' + qn" class="scoredetails gb-note-top"></div>
               <div class="sidebyside" :class="{sidebysideon:sidebysideon}">
                 <div class="scrollpane">
                   <gb-question
@@ -702,7 +707,7 @@
             :disabled="mainDo.busy || mainDo.off || null"
             :aria-label="mainDo.name ? mainDo.words + ': ' + mainDo.name : null"
             @click="mainDo.act"
-          >{{ mainDo.words }}</button>
+          ><span>{{ mainDo.words }}<small v-if="mainDo.hint">{{ mainDo.hint }}</small></span></button>
           <a
             v-if="hasSkip"
             :href="canSkip ? nextUrl : null"
@@ -777,6 +782,8 @@ import InterQuestionText from '@/components/InterQuestionText.vue';
 import { drillGoalMixin } from '@/mixins/drillGoalMixin';
 
 import '../assess2.css';
+
+const RETRY_AFTER_S = 10;
 
 export default {
   components: {
@@ -962,14 +969,22 @@ export default {
       const rest = { words: this.$t('gradebook-save'), off: true }; // nothing to save
       const saveNext = this.nextWaiting ? 'gradebook-save_next' : 'gradebook-savenext';
       if (this.isSaving) {
-        return this.savingFor >= 10 && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
-          { words: this.$t('gradebook-saving'), busy: true };
+        return this.savingFor >= RETRY_AFTER_S && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
+          {
+            words: this.$t('gradebook-saving'),
+            busy: true,
+            hint: this.savingFor >= 5 && !store.leaving ? this.$t('gradebook-retry_in', { n: RETRY_AFTER_S - this.savingFor }) : ''
+          };
       } else if (this.isFailed) {
         return { words: this.$t('gradebook-try_again'), act: () => this.submitChanges(false, this.wentTo), off: !this.canSave };
       } else if (!this.grading) {
         return this.dirty ? { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave } : rest;
       } else if (this.needsScore) {
-        return { words: this.$t(this.nextUrl ? saveNext : 'gradebook-save'), off: true };
+        return {
+          words: this.$t(this.nextUrl ? saveNext : 'gradebook-save'),
+          off: true,
+          hint: this.saysGraded ? this.$t('gradebook-give_score') : ''
+        };
       } else if (this.blanks.length > 0) {
         return { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave };
       } else if (this.dirty) {
@@ -1900,10 +1915,19 @@ export default {
   display: inline-block;
   padding: 1px 8px;
   margin-left: 8px;
-  border: 1px solid var(--stem-action, #234a72);
-  border-radius: 10px;
+  background: var(--stem-tint, #e6edf4);
+  border-radius: var(--stem-radius, 6px);
   color: var(--stem-action, #234a72);
   font-size: .9em;
+}
+.gb-stuplace {
+  text-align: center;
+  line-height: 1.25;
+}
+.gb-stuplace > small {
+  display: block;
+  color: var(--stem-quiet, #3d3d3a);
+  font-size: .875rem;
 }
 .gb-summary .gb-todo {
   margin-left: 0;
@@ -1952,7 +1976,7 @@ export default {
   font-size: 1.3em;
 }
 .gb-yourscore > .gb-rightcount {
-  flex: 1 1 100%;
+  flex: 1 1 auto;
 }
 .gb-rightcount a {
   display: inline-flex;
@@ -1961,7 +1985,7 @@ export default {
   min-block-size: 2.75rem;
 }
 .gb-rightcount a[aria-label] {
-  min-inline-size: 2rem;
+  min-inline-size: 2.75rem;
 }
 .gb-teachersaid > span {
   font-weight: bold;
@@ -2164,7 +2188,29 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   margin-block-start: .25rem;
   background: var(--stem-tint, #e6edf4);
 }
-/* what was picked has a mark as dark as when it was picked */
+/* The choice and its label go together on a review page. */
+/* Saved choices use the existing labels, math and verdicts as a static list. */
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips):has(> li > input:disabled) {
+  gap: .125rem;
+}
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:is([type=radio], [type=checkbox]):disabled + label) {
+  min-block-size: 2.25rem;
+  padding: .375rem .75rem;
+  border: 0;
+  border-radius: var(--stem-radius, 6px);
+  box-shadow: none;
+  background: transparent;
+  cursor: default;
+}
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:disabled:checked) {
+  background: var(--stem-tint, #e6edf4);
+}
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li > input:is([type=radio], [type=checkbox]):disabled:has(+ label) {
+  display: none;
+}
+#app .gb-questions .question ul.nomark > li > input:disabled + label {
+  cursor: default;
+}
 .gb-questions :is(.gb-picked, .gb-keymark) {
   flex: none;
   margin-inline-start: .75rem;
@@ -2331,6 +2377,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-block-size: 2.75rem;
   margin: 0;
 }
+.gbmainview .gb-headmenu .menubutton > button {
+  border: 1px solid var(--stem-control-border, #8a857a);
+  border-radius: var(--stem-radius, 6px);
+  background: var(--stem-surface, #fffcf7);
+}
 .gb-headmenu {
   position: relative;
   z-index: 2;
@@ -2492,7 +2543,10 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   background: var(--stem-info-fill, #edf2f7);
   padding: 1rem;
 }
-/* under a question it has the same room over it as under it */
+.gbmainview .gb-note-top:not(:has(> .gb-teachersaid)) {
+  display: none;
+}
+/* A question note has the same room over it as under it. */
 .gb-questions:not(.gb-teacher) .scoredetails:has(> .gb-teachersaid) {
   padding-block: 1rem;
 }
@@ -2553,6 +2607,15 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-savebar > .primary {
   min-inline-size: 9rem;
+}
+#app .gb-savebar > .primary:has(small) {
+  padding: .125rem .5rem;
+  line-height: 1.25;
+}
+.gb-savebar > .primary small {
+  display: block;
+  font-size: .875rem;
+  font-weight: 400;
 }
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {

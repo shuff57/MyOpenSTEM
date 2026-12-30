@@ -1090,6 +1090,11 @@ def check_grading_screen(browser):
             box.fill(typo)
             page.get_by_text("Enter a number").wait_for()
             assert page.get_by_role("button", name=re.compile("^Save and next")).is_disabled(), "a typo can be saved as 0"
+            assert box.input_value() == typo and box.get_attribute("aria-invalid") == "true"
+            assert "For 8 out of 10, type 8" in page.locator("#scorehelp0").inner_text()
+        box.fill("10,5")
+        page.get_by_text("Above full credit.", exact=False).wait_for()
+        assert box.input_value() == "10,5" and page.locator(".gb-savebar button.primary").is_enabled()
         box.fill("0")
         page.get_by_role("button", name="Save and next").click()
         page.wait_for_url("**uid=7&from=waiting&of=*")
@@ -1376,6 +1381,10 @@ def check_own_feedback(browser):
         assert [plain(head).strip() for head in page.locator(".gb-group").all()] == ["To look at again (1)", "Right (4)"], size
         note, key = page.locator("#qwrap4 .gb-teachersaid"), page.locator("#qwrap4 .keybtn")
         assert note.bounding_box()["y"] < key.bounding_box()["y"], size + ": the answer is offered before the hint"
+        assert note.bounding_box()["y"] < page.locator("#questionwrap3").bounding_box()["y"], size + ": the note is below all the choices"
+        if size == "phone":
+            assert note.bounding_box()["y"] + note.bounding_box()["height"] < SIZES[size][1], "the question note starts off screen"
+        assert not page.locator("#questionwrap3 input[type=radio]:visible").count(), "a saved answer looks editable"
         assert [plain(button) for button in page.locator(".gbmainview .primary").all()] == ["Practice question 4"], size
         assert page.locator("#qwrap4 .gb-picked").count() == 1, size + ": nothing says which choice was picked"
         key.click()
@@ -1702,6 +1711,7 @@ def check_grading_stands_still(browser):
                 page.get_by_role("link", name="Change this score").wait_for()
                 page.wait_for_timeout(300)
                 assert places(page) == plainly, "%s %d: the note moves the buttons: %s %s" % (size, width, plainly, places(page))
+                assert "Give a score first" in plain(page.locator(".gb-savebar")), "a save hid what the next score needs"
                 assert page.locator(".gb-saved").evaluate("e => e.getAttribute('role') === 'status' && e.scrollWidth <= e.clientWidth + 1"), size
                 tick, change = page.locator(".gb-saved .stem-done-mark").bounding_box(), page.locator(".gb-change")
                 assert abs(tick["width"] - tick["height"]) < 1, (size, width, "the tick is squeezed", tick)
@@ -1736,6 +1746,7 @@ def check_grading_stands_still(browser):
                 assert (skip(page), places(page)) == (at, stood), "%s %d: the save moves the buttons" % (size, width)
                 page.clock.run_for(5000)
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
+                assert "Retry in" in plain(bar)
                 assert page.get_by_role("button", name="Try again").count() == 0
                 page.clock.run_for(5000)
                 assert page.get_by_role("button", name="Try again").is_enabled() and places(page) == stood, (size, width)
@@ -2563,6 +2574,7 @@ def check_review_bar(browser):
             before = record(1, 6)
             rest = lambda: "No changes yet" in plain(bar) and bar.locator("button.primary").is_disabled()
             assert rest(), "nothing says that every change is saved: " + plain(bar)
+            assert "Student 2 of 7" in plain(page.locator(".gb-stuplace")) and "with work" in plain(page.locator(".gb-stuplace"))
             chips = page.locator(".gb-sorts a")
             assert chips.all_inner_texts() == ["2", "3", "4", "5"] and "Wrong:" in page.locator(".gb-sorts").inner_text()
             assert all(min(chip.bounding_box()["width"], chip.bounding_box()["height"]) >= 44 for chip in chips.all()), size
