@@ -1,17 +1,17 @@
 <template>
-  <div class="scoredetails" v-show="!emptyForStudent">
+  <div class="scoredetails" v-show="!emptyForStudent" :class="{ 'gb-inline-feedback': showQuickScores && showfeedback === false }">
     <!-- a teacher reviewing scored work has the score in the question's heading; one grading an answer, right under it -->
     <Teleport defer :disabled="!inHeading" :to="'#qscore' + qn">
     <!-- the question's heading already gives a student this score -->
     <div
-      v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))"
+      v-if="showScoreRow"
       :class="{ 'gb-scorerow': canedit }"
       :inert="saving || null"
     >
       <template v-if="!canedit">{{ $t('gradebook-score') }}:</template>
       <strong v-else :class="{ 'gb-scorename': inHeading }">{{ $t('gradebook-score') }}</strong>
       <!-- an answer that waited for a grade keeps its quick scores; for one already scored they are in the menu -->
-      <span v-if="canedit && !isPractice && waited" class="gb-quick" role="group" :aria-label="$t('gradebook-score')">
+      <span v-if="showQuickScores" class="gb-quick" role="group" :aria-label="$t('gradebook-score')">
         <button
           v-for="pick in quickScores"
           :key="pick.share"
@@ -21,7 +21,7 @@
           @keydown.enter="pickAgain(pick.share, $event)"
         >{{ $t(pick.words) }}</button>
       </span>
-      <span v-if="canedit && !isPractice && waited">{{ $t('gradebook-or_type') }}</span>
+      <span v-if="showQuickScores" class="gb-or-type">{{ $t('gradebook-or_type') }}</span>
       <span v-if="!canedit && ungraded">
         {{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}
       </span>
@@ -39,15 +39,17 @@
             type="text"
             size="4"
             :id="'scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
-            pattern="N\/A|\d*\.?\d*"
+            pattern="N\/A|\d*[.,]?\d*"
             inputmode="decimal"
             autocomplete="off"
             v-model="curScores[i]"
+            :aria-invalid="badPart(i) || null"
+            :aria-describedby="badPart(i) || aboveMaximum(i) ? 'scorehelp' + qn : null"
             :aria-label="$t('gradebook-score_for', { n: qn + 1 }) + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
             @input="updateScore(i, $event)"
             @blur="refill(i)"
             @keyup.enter="$emit('submitform')"
-          /><span v-else>{{ curScores[i] }}</span> {{ $t('gradebook-out_of', { n: poss }) }}
+          /><span v-else>{{ curScores[i] }}&nbsp;</span> {{ $t('gradebook-out_of', { n: poss }) }}
           <button
             v-if="canedit && !isPractice && qdata.rubric > 0"
             class="plain nopad"
@@ -67,8 +69,9 @@
         </span>
         <span v-if="!canedit">)</span>
       </span>
-      <span v-if="canedit && !isPractice && waited" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
-      <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
+      <span v-if="showQuickScores" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
+      <strong v-if="hasBadScore" :id="'scorehelp' + qn" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
+      <span v-else-if="canedit && partPoss.some((_, i) => aboveMaximum(i))" :id="'scorehelp' + qn" class="gb-high-score" role="status">{{ $t('gradebook-above_maximum') }}</span>
     </div>
     </Teleport>
     <Teleport v-if="canedit" defer :to="'#qmenu' + qn">
@@ -95,18 +98,21 @@
     >
       {{ $t('gradebook-add_feedback') }}
     </button>
-    <gb-feedback
-      :class="{ 'gb-teachersaid': ownWork }"
-      :inert="saving || null"
-      :show="showfeedback"
-      :canedit = "canedit"
-      :useeditor = "useEditor"
-      :label = "ownWork ? $t('gradebook-teacher_said') : null"
-      ref = "fbbox"
-      :qn = "qn"
-      :value = "qdata.feedback"
-      @update = "updateFeedback"
-    />
+    <Teleport v-if="!ownWork || (showfeedback && qdata.feedback)" :disabled="!ownWork" :to="'#qnote' + qn">
+      <gb-feedback
+        :class="{ 'gb-teachersaid': ownWork }"
+        :inert="saving || null"
+        :show="showfeedback"
+        :canedit = "canedit && !isPractice"
+        :useeditor = "useEditor"
+        :label = "ownWork ? $t('gradebook-teacher_said') : null"
+        :score-note="feedbackScoreNote"
+        ref = "fbbox"
+        :qn = "qn"
+        :value = "qdata.feedback"
+        @update = "updateFeedback"
+      />
+    </Teleport>
     <p v-if="aiGradeStatus" ref="aiGradeStatus" role="status" tabindex="-1">{{ aiGradeStatus }}</p>
     <stem-grade-preview
       v-if="aiGradebook && qdata.stem_grade_parts?.length"
@@ -205,7 +211,7 @@
 </template>
 
 <script>
-import { store, actions } from './gbstore';
+import { store, actions, lastAttemptIndex } from './gbstore';
 import { needsGrade } from './needsGrade';
 import GbAllTries from '@/gbviewassess/GbAllTries.vue';
 import GbPenalties from '@/gbviewassess/GbPenalties.vue';
@@ -216,7 +222,7 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter'],
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter', 'scoreBlank'],
   components: {
     GbAllTries,
     GbPenalties,
@@ -243,7 +249,7 @@ export default {
     },
     emptyForStudent () {
       // a student's view of an unremarked question has nothing under it: draw no empty strip
-      if (this.canedit || this.showfeedback || this.aiGradeStatus || this.showMessage ||
+      if (this.canedit || (!this.ownWork && this.showfeedback) || this.aiGradeStatus || this.showMessage ||
         this.postToForum > 0 || this.qdata.category
       ) {
         return false;
@@ -265,6 +271,9 @@ export default {
     inHeading () {
       return Boolean(this.canedit) && !this.waited && !this.floating;
     },
+    showQuickScores () {
+      return this.canedit && !this.isPractice && this.waited;
+    },
     quickScores () {
       return [
         { share: 0, words: 'gradebook-no_credit', give: () => this.giveCredit(0) },
@@ -278,6 +287,24 @@ export default {
     },
     ungraded () {
       return !store.assessInfo.hasOwnProperty('scoreoverride') && needsGrade(this.qdata);
+    },
+    showScoreRow () {
+      // A single practice score is already in the heading. Keep the breakdown of multi-part answers.
+      if (this.isPractice && (this.ungraded || (this.partPoss.length === 1 && this.qdata.hasOwnProperty('gbscore') && this.qdata.gbscore !== 'N/A'))) {
+        return false;
+      }
+      return this.canedit || (this.qdata.hasOwnProperty('score') && this.qdata.score !== 'N/A' && (!this.ownWork || this.partPoss.length > 1));
+    },
+    // Feedback takes the question out of the grading queue even without a score override.
+    feedbackScoreNote () {
+      if (!this.showfeedback || !this.scoreBlank || this.isPractice || this.hasBadScore) {
+        return '';
+      }
+      const score = this.qdata.score;
+      if (this.partPoss.length === 1 && score != null && score !== '' && Number.isFinite(Number(score))) {
+        return this.$t('gradebook-feedback_score', { n: Number(score) });
+      }
+      return this.$t('gradebook-feedback_parts');
     },
     aiGradebook () {
       return this.canedit && !this.isPractice && store.curAver === store.assessInfo.scored_version ?
@@ -330,11 +357,7 @@ export default {
       return store.ispractice;
     },
     isLastVersion () {
-      let avercnt = store.assessInfo.assess_versions.length - 1;
-      if (store.assessInfo.has_practice) {
-        avercnt--;
-      }
-      return (store.curAver === avercnt);
+      return store.curAver === lastAttemptIndex();
     },
     maxTry () {
       let maxtry = 0;
@@ -519,6 +542,16 @@ export default {
         actions.loadGbAssessData(!!store.assessInfo.interquestion_text);
       }
     },
+    badPart (pn) {
+      return !!store.badScores[this.qn + '-' + pn];
+    },
+    // Extra credit is allowed. Flag an unusually high edit without changing what the teacher entered.
+    aboveMaximum (pn) {
+      // Compare with the displayed maximum. The saved fraction uses different rounding.
+      const entered = Number(String(this.curScores[pn]).replace(',', '.'));
+      return !this.hasBadScore && this.partPoss[pn] > 0 && entered > this.partPoss[pn] &&
+        entered !== Number(this.savedScore(pn));
+    },
     updateScore (pn, evt) {
       const typed = this.curScores[pn].trim();
       const number = typed.replace(',', '.');
@@ -632,7 +665,7 @@ export default {
       const version = store.curAver + '-' + store.curQver[this.qn] + '-' + store.ispractice;
       const same = version === this.version;
       this.version = version;
-      this.waited = this.canedit && (this.ungraded || (same && this.waited));
+      this.waited = this.canedit && !this.isPractice && (this.ungraded || (same && this.waited));
       // once open the box stays open after a save, so nothing on the page moves
       this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
         (this.waited && store.wantsFeedback) || (same && this.showfeedback);

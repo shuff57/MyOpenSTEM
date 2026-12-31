@@ -12,7 +12,8 @@
       aria-describedby="clearoptions"
       tabindex="-1"
     >
-      <div v-if="showType === 'all'" class="clearoptions">
+      <p v-if="mustSave" id="clearoptions">{{ $t('gradebook-save_before_clear') }}</p>
+      <div v-else-if="showType === 'all'" class="clearoptions">
         <p>
           <label>
             <input type="radio" value="0" v-model="type">
@@ -60,15 +61,15 @@
           </label>
         </p>
       </div>
-      <p class="noticetext">
+      <p v-if="!mustSave" id="clearoptions" class="noticetext">
         {{ $t('gradebook-clear_warning') }}
       </p>
       <div class="flexrow" style="justify-content: space-between;">
         <button class="primary" @click="close">
-          Cancel
+          {{ $t('confirm-cancel') }}
         </button>
-        <button class="secondary" @click="doAction">
-          Continue
+        <button v-if="!mustSave" :disabled="busy" class="secondary" @click="doAction">
+          {{ $t('gradebook-confirm_delete') }}
         </button>
       </div>
     </div>
@@ -76,11 +77,12 @@
 </template>
 
 <script>
-import { store, actions } from './gbstore';
+import { store, actions, lastAttemptIndex } from './gbstore';
 import A11yDialog from '../components/a11y-dialog';
 
 export default {
   name: 'GbClearAttempts',
+  props: ['mustSave', 'busy'],
   data: function () {
     return {
       type: 0,
@@ -98,11 +100,7 @@ export default {
       return (store.assessInfo.submitby === 'by_question');
     },
     isLastAttempt () {
-      let avercnt = store.assessInfo.assess_versions.length - 1;
-      if (store.assessInfo.has_practice) {
-        avercnt--;
-      }
-      return (store.curAver === avercnt);
+      return store.curAver === lastAttemptIndex();
     },
     isLastQAttempt () {
       const qvercnt = store.assessInfo.assess_versions[store.curAver].questions[store.clearAttempts.qn].length - 1;
@@ -114,13 +112,20 @@ export default {
       store.clearAttempts.show = false;
       window.$(document).off('keyup.dialog');
       this.dialog.destroy();
+      this.dialog = null;
+      this.type = 0;
     },
     doAction () {
-      actions.clearAttempt(this.type);
+      if (!this.showModal || this.mustSave || this.busy) {
+        return;
+      }
+      const keep = Number(this.type);
+      this.close();
+      actions.clearAttempt(keep);
     }
   },
   updated () {
-    if (store.clearAttempts.show) {
+    if (store.clearAttempts.show && !this.dialog) {
       window.$(document).on('keyup.dialog', (event) => {
         if (event.key === 'Escape') {
           this.close();

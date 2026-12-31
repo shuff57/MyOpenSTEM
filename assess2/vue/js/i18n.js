@@ -739,7 +739,8 @@ gradebook-n_right = {$n} of {$total} right
 gradebook-see_question = See question {$n}
 gradebook-see_questions = See questions
 gradebook-see_all = See all {$n}
-gradebook-place_of = {$n} of {$total}
+gradebook-place_of = Student {$n} of {$total}
+gradebook-with_work = with work
 gradebook-previous = Previous
 gradebook-next_short = Next
 gradebook-student = student
@@ -752,6 +753,7 @@ gradebook-no_answer = no answer
 gradebook-not_in_yet = not turned in yet
 gradebook-practice_again = Practice the whole assignment
 gradebook-practice_note = Practice doesn’t change your grade.
+gradebook-practice_review = Practice doesn’t change the student’s grade.
 gradebook-try_again = Try again
 gradebook-scores_changed = { $n ->
     [one] 1 score changed
@@ -770,7 +772,8 @@ gradebook-look_again = To look at again ({$n})
 gradebook-right_group = Right ({$n})
 gradebook-teacher_said = From your teacher
 gradebook-details = Dates and time spent
-gradebook-enter_number = Enter a number
+gradebook-enter_number = Enter a number. For 8 out of 10, type 8.
+gradebook-above_maximum = Above full credit.
 gradebook-not_graded = Not graded yet
 gradebook-to_grade = To grade
 gradebook-more_for = More for question { $n }
@@ -791,7 +794,10 @@ gradebook-n_blank = { $n ->
    *[other] { $n } answers still need a score
     }
 gradebook-skip = Skip
-gradebook-enter_saves = Enter in the score box saves
+gradebook-enter_saves = Press Enter to save
+gradebook-save_comment = Ctrl or ⌘ + Enter saves without moving on
+gradebook-feedback_score = If you save feedback with no score, this answer will be graded at { $n }.
+gradebook-feedback_parts = Saving feedback marks the whole answer graded. Blank scores keep their current points.
 gradebook-or_type = or type a score
 gradebook-score_for = Score for question { $n }
 gradebook-n_not_saved = { $n ->
@@ -805,6 +811,7 @@ gradebook-undo_ask = { $n ->
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
 gradebook-waited = { $n } seconds so far.
+gradebook-retry_in = Retry in { $n } s if needed
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->
    [one] Saving { $name }’s score
@@ -864,7 +871,11 @@ gradebook-clear_qver_regen_msg = Delete this version of the question.
 gradebook-clear_qver_regen_msg2 = Delete the student’s work on this version, and make a new version of the question.
 gradebook-clear_qver_msg = Delete the student’s work on this version of the question, but keep the version.
 gradebook-clear_warning = This deletes the student’s work for good. You can’t undo it.
-gradebook-unsaved_warn = Some scores or feedback are not saved. If you open another version now, they will be gone.
+gradebook-unsaved_warn = Switching attempts will discard all unsaved changes for this student.
+gradebook-unsaved_question = Switching versions will discard unsaved changes to this question. Your other edits will stay.
+gradebook-discard_switch = Discard and switch
+gradebook-switch_retry = Your last save may have reached the gradebook. Save again to confirm your changes before switching.
+gradebook-switch_fix = Your last save may have reached the gradebook. Correct the invalid score and save again before switching.
 gradebook-unsubmitted = This attempt has not been turned in.
 gradebook-show_tries = Show all tries
 gradebook-show_penalties = Show penalties
@@ -918,6 +929,11 @@ gradebook-prevq = Previous question
 gradebook-oneatatime = One question at a time
 gradebook-a11yalt = Accessible alternative
 gradebook-set_as_last = Make this the last attempt
+gradebook-save_before_clear = Save your changes before deleting work.
+gradebook-confirm_delete = Delete work
+gradebook-save_before_move = Save your changes before moving this attempt.
+gradebook-order_unknown = The connection was interrupted. Reload the attempts to see which one counts before grading.
+gradebook-refresh_attempts = Reload attempts
 gradebook-setaslast_warn = This makes it the last attempt, so it is the one that counts.
 gradebook-manualstatus0 = The student can’t see this grade yet
 gradebook-manualbutton0 = Release grade
@@ -962,4 +978,4 @@ latepass-reason7 = LatePasses cannot be used because you opened this assignment 
 latepass-reason8 = LatePasses cannot be used because you opened this assignment from your grades.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
 latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.
-`;window.stemWords=(function(){function e(e){return typeof window._==`function`?window._(e):e}function t(e,t,n){var r=t>0?Math.round(1e8*e/t)/1e6:0,i=Math.round(r);return[5*Math.ceil(r/5)].concat(n||[]).forEach(function(e){r<e&&e<=i&&(i=Math.floor(r))}),i+`%`}function n(e){return isNaN(e)||e===``||e===null?e:Math.round(e*1e3)/1e3}function r(t,r){return isNaN(t)?String(t):e(`%1 of %2`).replace(`%1`,n(t)).replace(`%2`,n(r))}function i(e,n,i){return r(e,n)+(n>0&&!isNaN(e)?` (`+t(e,n,i)+`)`:``)}return{percent:t,points:r,score:i}})();var ud={install(e){let{score:t,points:n,percent:r}=window.stemWords;Object.assign(e.config.globalProperties,{$score:t,$points:n,$percent:r})}},dd=new uu(`en`);dd.addResource(new Fu(ld));var fd=sd({bundles:[dd]});async function pd(e){let t=await Rl(Object.assign({"./locales/de.ftl":()=>vl(()=>import(`./de.js?v=U6Raap7y`),[],import.meta.url),"./locales/en.ftl":()=>vl(()=>Promise.resolve().then(()=>cd),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new uu(e);n.addResource(new Fu(t.default)),fd.bundles=[n,dd]}var md=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);md!==`en`&&pd(md);export{$t as $,sr as A,Hn as B,Cs as C,Ns as D,Bo as E,q as F,ei as G,Tn as H,ja as I,Zr as J,ti as K,Y as L,J as M,Ca as N,js as O,X as P,Wt as Q,wr as R,xs as S,bs as T,K as U,Ia as V,Vn as W,Rn as X,Kn as Y,zn as Z,cc as _,bl as a,A as at,So as b,dl as c,Kc as d,Gt as et,Bc as f,fc as g,_c as h,Ol as i,me as it,ao as j,U as k,el as l,Fc as m,ud as n,rn as nt,yl as o,Ic as p,Yr as q,Ll as r,k as rt,vl as s,fd as t,en as tt,Xc as u,sc as v,ws as w,Ls as x,Bs as y,oo as z};
+`;window.stemWords=(function(){function e(e){return typeof window._==`function`?window._(e):e}function t(e,t,n){var r=t>0?Math.round(1e8*e/t)/1e6:0,i=Math.round(r);return[5*Math.ceil(r/5)].concat(n||[]).forEach(function(e){r<e&&e<=i&&(i=Math.floor(r))}),i+`%`}function n(e){return isNaN(e)||e===``||e===null?e:Math.round(e*1e3)/1e3}function r(t,r){return isNaN(t)?String(t):e(`%1 of %2`).replace(`%1`,n(t)).replace(`%2`,n(r))}function i(e,n,i){return r(e,n)+(n>0&&!isNaN(e)?` (`+t(e,n,i)+`)`:``)}return{percent:t,points:r,score:i}})();var ud={install(e){let{score:t,points:n,percent:r}=window.stemWords;Object.assign(e.config.globalProperties,{$score:t,$points:n,$percent:r})}},dd=new uu(`en`);dd.addResource(new Fu(ld));var fd=sd({bundles:[dd]});async function pd(e){let t=await Rl(Object.assign({"./locales/de.ftl":()=>vl(()=>import(`./de.js?v=JLgBLGE3`),[],import.meta.url),"./locales/en.ftl":()=>vl(()=>Promise.resolve().then(()=>cd),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new uu(e);n.addResource(new Fu(t.default)),fd.bundles=[n,dd]}var md=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);md!==`en`&&pd(md);export{$t as $,sr as A,Hn as B,Cs as C,Ns as D,Bo as E,q as F,ei as G,Tn as H,ja as I,Zr as J,ti as K,Y as L,J as M,Ca as N,js as O,X as P,Wt as Q,wr as R,xs as S,bs as T,K as U,Ia as V,Vn as W,Rn as X,Kn as Y,zn as Z,cc as _,bl as a,A as at,So as b,dl as c,Kc as d,Gt as et,Bc as f,fc as g,_c as h,Ol as i,me as it,ao as j,U as k,el as l,Fc as m,ud as n,rn as nt,yl as o,Ic as p,Yr as q,Ll as r,k as rt,vl as s,fd as t,en as tt,Xc as u,sc as v,ws as w,Ls as x,Bs as y,oo as z};

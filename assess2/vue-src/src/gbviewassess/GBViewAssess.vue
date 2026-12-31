@@ -3,7 +3,11 @@
     <div v-if="!assessInfoLoaded">
       {{ $t('loading') }}
     </div>
-    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]">
+    <div v-else-if="orderUnknown" role="alert">
+      <p>{{ $t('gradebook-order_unknown') }}</p>
+      <a ref="refreshAttempts" class="abutton primary" :href="attemptsUrl">{{ $t('gradebook-refresh_attempts') }}</a>
+    </div>
+    <div v-else :class="['gbmainview', { 'gb-top': !ownWork }]" :inert="openingVersion || null" @keydown.enter.capture="saveFromFeedback">
       <template v-if="!ownWork">
         <div class="pagetitle stem-title-row gb-head">
           <h1 tabindex="-1"><span class="pii-full-name">{{ aData.userfullname }}</span></h1>
@@ -16,7 +20,10 @@
               <component :is="aData.prevstu ? 'a' : 'button'" class="abutton secondary" v-bind="stepTo(aData.prevstu)">
                 <span aria-hidden="true">‹</span> {{ $t('gradebook-previous') }}<span class="sr-only">{{ ' ' + $t('gradebook-student') }}</span>
               </component>
-              <span v-if="aData.stuplace" class="gb-stuplace">{{ $t('gradebook-place_of', { n: aData.stuplace, total: aData.stucount }) }}</span>
+              <span v-if="aData.stuplace" class="gb-stuplace">
+                {{ $t('gradebook-place_of', { n: aData.stuplace, total: aData.stucount }) }}
+                <small>{{ $t('gradebook-with_work') }}</small>
+              </span>
               <component :is="aData.nextstu ? 'a' : 'button'" class="abutton secondary" v-bind="stepTo(aData.nextstu)">
                 {{ $t('gradebook-next_short') }} <span aria-hidden="true">›</span><span class="sr-only">{{ ' ' + $t('gradebook-student') }}</span>
               </component>
@@ -28,12 +35,13 @@
         <!-- a student reading their own work: what it was, how they did, what the teacher said -->
         <h1>{{ aData.name }}</h1>
         <p class="gb-summary gb-yourscore">
+          <span v-if="isPractice">{{ $t('gradebook-gb_score') }}: </span>
           <strong v-if="aData.gbscore === 'N/A'">{{ $t('gradebook-avail_' + aData.scoresingb) }}</strong>
-          <strong v-else-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
-            {{ ungradedCount > 0 ? $t('gradebook-score_so_far', { score: $score(aData.gbscore, aData.points_possible) })
+          <strong v-else-if="!gradePending || Number(aData.gbscore) > 0">
+            {{ gradePending ? $t('gradebook-score_so_far', { score: $score(aData.gbscore, aData.points_possible) })
               : $score(aData.gbscore, aData.points_possible) }}
           </strong>
-          <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+          <strong v-if="gradePending" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
           <span v-if="rightCount !== null" class="gb-rightcount">
             {{ $t('gradebook-n_right', { n: rightCount, total: curQuestions.length }) }}.
             <a v-if="notRight.length === 1" :href="'#qwrap' + notRight[0]">{{ $t('gradebook-see_question', { n: notRight[0] }) }}</a>
@@ -60,13 +68,13 @@
       <template v-if="!ownWork">
         <p class="gb-summary gb-facts">
           <strong>{{ aData.name }}</strong>
-          <span v-if="!oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)">
+          <span v-if="!isPractice && !oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)" class="gb-total">
             <strong>{{ $score(aData.gbscore, aData.points_possible) }}</strong>
           </span>
-          <span>{{ turnedIn }}</span>
+          <span v-if="!isPractice">{{ turnedIn }}</span>
           <span v-if="aData.assess_excused">{{ $t('gradebook-assess_excused') }}</span>
           <!-- with one question, its own heading already says so -->
-          <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-to_grade') }}</strong>
+          <strong v-if="!isPractice && ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-to_grade') }}</strong>
         </p>
         <!-- which questions to look at, and why -->
         <p v-if="rightCount !== null && rightCount === curQuestions.length" class="gb-sorts">{{ $t('gradebook-all_right', { n: rightCount }) }}</p>
@@ -177,7 +185,7 @@
               @keyup.enter="submitForm"
             /> {{ $t('gradebook-out_of', { n: aData.points_possible }) }}
           </span>
-          <span v-else-if="canEdit && ungradedCount > 0 && !(Number(aData.gbscore) > 0)">
+          <span v-else-if="canEdit && gradePending && !(Number(aData.gbscore) > 0)">
             {{ $t('gradebook-to_grade') }}
           </span>
           <span v-else>
@@ -189,7 +197,7 @@
             </span>
           </span>
         </strong>
-        <strong v-if="!canEdit && ungradedCount > 0" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
+        <strong v-if="!canEdit && gradePending" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
         <span v-if="aData.hasOwnProperty('scoreoverride')">
           ({{ $t('gradebook-overridden') }})
         </span>
@@ -287,13 +295,15 @@
       </div>
       <div v-else class="gbmainview" @focusin="fitReview" @input="fitReview">
         <div>
-          <span v-if="aData.assess_versions.length > 1">{{ scoreCalc }}</span>
+          <span v-if="isPractice">{{ $t(ownWork ? 'gradebook-practice_note' : 'gradebook-practice_review') }}</span>
+          <span v-else-if="aData.assess_versions.length > 1">{{ scoreCalc }}</span>
           <div>
             <gb-assess-select
               style = "display: inline-block"
+              :inert="isSaving || null"
               v-if = "(viewFull || aData.submitby === 'by_assessment') && aData.assess_versions.length > 1"
               :versions = "aData.assess_versions"
-              :submitby = "aData.submitby"
+              :submitby = "submissionMode"
               :haspractice = "aData.has_practice"
               :selected = "curAver"
               @setversion = "changeAssessVersion"
@@ -305,13 +315,17 @@
             >
               {{ $t('gradebook-clear_attempt') }}
             </button>
-            <button
-              v-if = "!isByQuestion && canEdit && aData.keepscore === 'last' && curAver < aData.assess_versions.length - 1"
-              type="button"
-              @click="setVerAsLast"
-            >
-              {{ $t('gradebook-set_as_last') }}
-            </button>
+            <template v-if="!isByQuestion && canEdit && aData.keepscore === 'last' && curAver < lastAttempt">
+              <button
+                type="button"
+                :disabled="mustSaveBeforeMove || !canSubmit || isSaving"
+                :aria-describedby="mustSaveBeforeMove ? 'gb-before-move' : null"
+                @click="setVerAsLast"
+              >
+                {{ $t('gradebook-set_as_last') }}
+              </button>
+              <span v-if="mustSaveBeforeMove" id="gb-before-move">{{ $t('gradebook-save_before_move') }}</span>
+            </template>
           </div>
           <div v-if="canEdit && hasUnscoredAutosaves">
             {{ $t('gradebook-has_autosaves') }}
@@ -555,7 +569,7 @@
                     {{ $points(qdata[curQver[qn]].gbscore, qdata[curQver[qn]].points_possible) }}
                   </strong>
                 </span>
-                <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
+                <strong v-if="!isPractice && isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
                 <button
                   v-if="canFold(qn)"
@@ -581,6 +595,8 @@
                   </li>
                 </ul>
               </div>
+              <!-- Let a student read a note on this question before scrolling through the answer choices. -->
+              <div v-if="ownWork" :id="'qnote' + qn" class="scoredetails gb-note-top"></div>
               <div class="sidebyside" :class="{sidebysideon:sidebysideon}">
                 <div class="scrollpane">
                   <gb-question
@@ -622,6 +638,7 @@
                 :qdata = "qdata[curQver[qn]]"
                 :qn = "qn"
                 :says-enter = "saysEnter"
+                :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />
               <!-- GbQuestion moves "Show answer" here when the teacher wrote something: that is read first -->
@@ -642,7 +659,7 @@
             :textlist = "textList"
           />
         </div>
-        <div v-if="canEdit && (attemptScoreDiffers || (ungradedCount > 0 && curQuestions.length > 1))">
+        <div v-if="canEdit && !isPractice && (attemptScoreDiffers || (ungradedCount > 0 && curQuestions.length > 1))">
           <strong v-if="attemptScoreDiffers">
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
@@ -688,7 +705,7 @@
         <!-- the shared save bar: the button, then what it saves. It is there from the start and keeps the same room whatever
              it says, so nothing under a finger moves. -->
         <div
-          v-if="canEdit"
+          v-if="canEdit && !(openingVersion && isSaving)"
           ref="saveBar"
           class="stem-bottom-bar stem-save-bar gb-savebar"
           :class="{ 'gb-review-bar': !grading, 'gb-save-failed': isFailed }"
@@ -702,7 +719,7 @@
             :disabled="mainDo.busy || mainDo.off || null"
             :aria-label="mainDo.name ? mainDo.words + ': ' + mainDo.name : null"
             @click="mainDo.act"
-          >{{ mainDo.words }}</button>
+          ><span>{{ mainDo.words }}<small v-if="mainDo.hint">{{ mainDo.hint }}</small></span></button>
           <a
             v-if="hasSkip"
             :href="canSkip ? nextUrl : null"
@@ -743,9 +760,10 @@
           v-if = "showCategories"
           :data = "curQuestionVers"
         />
-        <gb-clear-attempts />
+        <gb-clear-attempts :must-save="mustSaveBeforeMove" :busy="!canSubmit || isSaving" />
       </div>
     </div>
+    <p v-if="openingVersion" role="status" class="gb-loading-version">{{ $t('loading') }}</p>
     <error-dialog
       v-if="hasError"
       :errormsg="errorMsg"
@@ -760,7 +778,7 @@
 </template>
 
 <script>
-import { store, actions } from './gbstore';
+import { store, actions, lastAttemptIndex, freshAttemptsUrl } from './gbstore';
 import { needsGrade } from './needsGrade';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
@@ -777,6 +795,8 @@ import InterQuestionText from '@/components/InterQuestionText.vue';
 import { drillGoalMixin } from '@/mixins/drillGoalMixin';
 
 import '../assess2.css';
+
+const RETRY_AFTER_S = 10;
 
 export default {
   components: {
@@ -825,7 +845,8 @@ export default {
       savingFor: 0,
       wentTo: false, // where the last save was to go on to
       mainWidth: null, // the main button keeps its width while it says "Saving"
-      grading: false, // answers wait for a score here, or this is one page of a round of them; otherwise it is a review
+      gradingRun: false, // keep the teacher's place when they open practice in the middle of grading
+      pendingBeforePractice: false,
       sayGraded: false,
       shown: {}, // which version of each question is on screen
       rightAtFirst: {}, // questions that were right when they came on screen: these fold for a teacher
@@ -850,8 +871,37 @@ export default {
     canEdit () {
       return store.assessInfo.can_edit_scores && this.viewFull;
     },
+    isPractice () {
+      return store.ispractice;
+    },
+    submissionMode () {
+      // Practice works one question at a time. Keep the quiz attempts numbered in the menu.
+      return store.orig_submitby || this.aData.submitby;
+    },
+    gradePending () {
+      // The queue and the gradebook refer to submitted work, even while looking at practice.
+      return this.isPractice ? this.pendingBeforePractice && !this.aData.hasOwnProperty('scoreoverride') : this.ungradedCount > 0;
+    },
+    grading () {
+      return this.gradingRun && !this.isPractice;
+    },
     canSubmit () {
       return (!store.inTransit);
+    },
+    openingVersion () {
+      return store.openingVersion;
+    },
+    lastAttempt () {
+      return lastAttemptIndex();
+    },
+    mustSaveBeforeMove () {
+      return this.dirty || this.isFailed || store.unsure;
+    },
+    orderUnknown () {
+      return store.orderUnknown;
+    },
+    attemptsUrl () {
+      return freshAttemptsUrl().href;
     },
     canSave () {
       return this.canSubmit && Object.keys(store.badScores).length === 0;
@@ -930,7 +980,7 @@ export default {
     },
     // questions on screen that wait for a grade and have no score typed in yet
     blanks () {
-      if (this.ungradedCount === 0 || String(store.scoreOverrides.gen || this.assessOverride || '') !== '') {
+      if (this.isPractice || this.ungradedCount === 0 || String(store.scoreOverrides.gen || this.assessOverride || '') !== '') {
         return [];
       }
       return this.curQuestions.map((q, qn) => qn).filter(qn => {
@@ -962,14 +1012,22 @@ export default {
       const rest = { words: this.$t('gradebook-save'), off: true }; // nothing to save
       const saveNext = this.nextWaiting ? 'gradebook-save_next' : 'gradebook-savenext';
       if (this.isSaving) {
-        return this.savingFor >= 10 && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
-          { words: this.$t('gradebook-saving'), busy: true };
+        return this.savingFor >= RETRY_AFTER_S && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
+          {
+            words: this.$t('gradebook-saving'),
+            busy: true,
+            hint: this.savingFor >= 5 && !store.leaving ? this.$t('gradebook-retry_in', { n: RETRY_AFTER_S - this.savingFor }) : ''
+          };
       } else if (this.isFailed) {
         return { words: this.$t('gradebook-try_again'), act: () => this.submitChanges(false, this.wentTo), off: !this.canSave };
       } else if (!this.grading) {
         return this.dirty ? { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave } : rest;
       } else if (this.needsScore) {
-        return { words: this.$t(this.nextUrl ? saveNext : 'gradebook-save'), off: true };
+        return {
+          words: this.$t(this.nextUrl ? saveNext : 'gradebook-save'),
+          off: true,
+          hint: this.saysGraded ? this.$t('gradebook-give_score') : ''
+        };
       } else if (this.blanks.length > 0) {
         return { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave };
       } else if (this.dirty) {
@@ -1020,6 +1078,8 @@ export default {
         return this.grading ? '' : this.$t('gradebook-n_not_saved', { n: this.changeCount });
       } else if (!this.justSaved) {
         return this.grading ? '' : this.$t('gradebook-no_changes');
+      } else if (this.isPractice) {
+        return this.$t('gradebook-saved');
       } else if (this.fromWaiting && !window.stemNextWaiting) {
         return this.$t('gradebook-saved') + '. ' + this.$t('gradebook-all_graded');
       } else if (!this.nextWaiting && this.aData.gbscore !== 'N/A' && (this.ungradedCount === 0 || Number(this.aData.gbscore) > 0)) {
@@ -1047,7 +1107,7 @@ export default {
       return store.assessInfo === null || !this.viewFull || !this.aData.assess_versions.length ? '' : store.curAver + ':' + store.curQver.join('-');
     },
     waitsHere () {
-      return store.assessInfo !== null && Boolean(this.canEdit) && this.ungradedCount > 0;
+      return store.assessInfo !== null && Boolean(this.canEdit) && !this.isPractice && this.ungradedCount > 0;
     },
     undone () {
       return store.undone;
@@ -1056,7 +1116,7 @@ export default {
       return !this.nextWaiting && !this.fromWaiting && Boolean(this.aData.nextstu);
     },
     stillWaiting () {
-      return this.nextWaiting.waiting.filter(work => !work.here || this.ungradedCount > 0);
+      return this.nextWaiting.waiting.filter(work => !work.here || this.gradePending);
     },
     turnedIn () {
       if (!(this.aData.lastchange > 0)) {
@@ -1275,7 +1335,7 @@ export default {
     waitingDone () {
       // skipped work stays in the list, so the count only moves when something was graded
       const left = this.nextWaiting ? this.nextWaiting.left : 0;
-      return this.waitingTotal - left - (this.ungradedCount > 0 ? 1 : 0);
+      return this.waitingTotal - left - (this.gradePending ? 1 : 0);
     },
     isSaving () {
       return store.saving === 'saving' || store.leaving;
@@ -1399,27 +1459,58 @@ export default {
         window.scrollBy(0, edge - room);
       }
     },
+    confirmSwitch (body, action) {
+      if (store.unsure) {
+        // The server may already have this edit. Discarding it locally could misstate the grade.
+        store.confirmObj = {
+          body: this.badScore ? 'gradebook-switch_fix' : 'gradebook-switch_retry',
+          ok: this.badScore ? 'gradebook-leave_fix' : 'gradebook-save_stay',
+          action: () => {
+            if (this.badScore) {
+              // Let the dialog restore its opener first.
+              window.requestAnimationFrame(() => document.querySelector('.gbmainview input[aria-invalid="true"]')?.focus());
+            } else {
+              this.submitChanges(false);
+            }
+          }
+        };
+        return;
+      }
+      store.confirmObj = { body, ok: 'gradebook-discard_switch', action };
+    },
+    // Put focus back on the button before its menu closes. If the new version
+    // has to load, that button becomes inert until the response arrives.
+    switchFrom (id, warning, load) {
+      const button = document.getElementById(id);
+      button?.focus({ preventScroll: true });
+      const open = () => {
+        load();
+        if (store.openingVersion) {
+          this.versionButton = button;
+        }
+      };
+      if (warning) {
+        this.confirmSwitch(warning, open);
+      } else {
+        open();
+      }
+    },
     changeAssessVersion (val) {
       if (val === store.curAver) {
         return; // not a change - abort
       }
-      if (this.dirty) {
-        store.confirmObj = {
-          body: 'gradebook-unsaved_warn',
-          action: () => this.doChangeAssessVersion(val)
-        };
-      } else {
-        this.doChangeAssessVersion(val);
-      }
+      const discard = this.dirty;
+      this.switchFrom('assess_select', discard && 'gradebook-unsaved_warn',
+        () => this.doChangeAssessVersion(val, discard ? this.discardAll : null));
     },
-    doChangeAssessVersion (val) {
+    doChangeAssessVersion (val, beforeSet) {
       if (val !== store.curAver) {
         this.hidetexts = true;
         if (this.aData.assess_versions[val].status === 3) {
-          // requesting the practice version
-          actions.loadGbAssessVersion(0, true);
+          this.pendingBeforePractice = this.ungradedCount > 0;
+          actions.loadGbAssessVersion(0, true, beforeSet);
         } else {
-          actions.loadGbAssessVersion(val, false);
+          actions.loadGbAssessVersion(val, false, beforeSet);
         }
       }
     },
@@ -1445,14 +1536,8 @@ export default {
       if (Object.keys(store.badScores).some(key => key.startsWith(qn + '-'))) {
         hasUnsaved = true;
       }
-      if (hasUnsaved) {
-        store.confirmObj = {
-          body: 'gradebook-unsaved_warn',
-          action: () => actions.loadGbQuestionVersion(qn, val)
-        };
-      } else {
-        actions.loadGbQuestionVersion(qn, val);
-      }
+      this.switchFrom('qselect' + qn, hasUnsaved && 'gradebook-unsaved_question',
+        () => actions.loadGbQuestionVersion(qn, val, false, hasUnsaved ? () => actions.discardQuestion(qn) : null));
     },
     updateFeedback (val) {
       actions.setFeedback(null, val);
@@ -1484,12 +1569,28 @@ export default {
       this.$refs.more.open = false;
       this.submitChanges(false);
     },
+    // A line break belongs in the comment. The explicit shortcut saves on this same student.
+    saveFromFeedback (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing ||
+          event.defaultPrevented || !event.target.matches('.gb-comment-field textarea.fbbox, .gb-comment-field .fbbox[contenteditable="true"]')) {
+        return;
+      }
+      // Handle just the shortcut before the rich editor can turn it into a paragraph.
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && this.canEdit && this.dirty && this.canSave && !this.isSaving && !this.isFailed) {
+        this.submitChanges(false);
+      }
+    },
+    discardAll () {
+      this.showOverride = false;
+      this.assessOverride = '';
+      this.releaseOnSave = false;
+      actions.undoChanges();
+    },
     undo () {
       const back = () => {
-        this.showOverride = false;
-        this.assessOverride = '';
-        this.releaseOnSave = false;
-        actions.undoChanges();
+        this.discardAll();
         this.$nextTick(() => document.querySelector('.gb-head h1')?.focus({ preventScroll: true }));
       };
       // one score is typed again in a moment; more than that, or a comment, is not
@@ -1617,7 +1718,11 @@ export default {
     setVerAsLast () {
       store.confirmObj = {
         body: 'gradebook-setaslast_warn',
-        action: () => actions.setVerAsLast()
+        action: () => {
+          if (!this.mustSaveBeforeMove && this.canSubmit && !this.isSaving) {
+            actions.setVerAsLast();
+          }
+        }
       };
     },
     setManualRelease () {
@@ -1656,6 +1761,16 @@ export default {
     },
     clearError () {
       store.errorMsg = null;
+      this.restoreVersionFocus();
+    },
+    restoreVersionFocus () {
+      const button = this.versionButton;
+      this.versionButton = null;
+      this.$nextTick(() => {
+        if (document.activeElement === document.body && button?.isConnected) {
+          button.focus();
+        }
+      });
     },
     closeConfirm () {
       store.confirmObj = null;
@@ -1804,9 +1919,29 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    orderUnknown (unknown) {
+      if (unknown) {
+        this.$nextTick(() => this.$refs.refreshAttempts?.focus());
+      }
+    },
+    openingVersion (loading) {
+      if (!loading && this.versionButton && !this.hasError) {
+        this.restoreVersionFocus();
+        return;
+      }
+      // An automatic question load on the next student's page can temporarily
+      // make the first empty score inert. Keep the keyboard there after it loads.
+      if (!loading && this.saysGraded && !this.hasError && window.matchMedia('(hover: hover)').matches) {
+        this.$nextTick(() => {
+          if (document.activeElement === document.body) {
+            this.focusBlank(false);
+          }
+        });
+      }
+    },
     // another version of a question, or a score taken away again, can be the first thing here that waits
     waitsHere (waits) {
-      this.grading = this.grading || waits;
+      this.gradingRun = this.gradingRun || waits;
     },
     onScreen (now) {
       if (now === '' || this.ownWork || !this.canEdit) {
@@ -1848,7 +1983,7 @@ export default {
         crumb.textContent = name;
       }
       if (loaded && this.canEdit) {
-        this.grading = this.waitsHere || Boolean(this.nextWaiting);
+        this.gradingRun = this.waitsHere || Boolean(this.nextWaiting);
         if (this.justGraded) {
           this.$nextTick(() => {
             this.sayGraded = true; // after the box it stands in, so it is read out
@@ -1902,10 +2037,19 @@ export default {
   display: inline-block;
   padding: 1px 8px;
   margin-left: 8px;
-  border: 1px solid var(--stem-action, #234a72);
-  border-radius: 10px;
+  background: var(--stem-tint, #e6edf4);
+  border-radius: var(--stem-radius, 6px);
   color: var(--stem-action, #234a72);
   font-size: .9em;
+}
+.gb-stuplace {
+  text-align: center;
+  line-height: 1.25;
+}
+.gb-stuplace > small {
+  display: block;
+  color: var(--stem-quiet, #3d3d3a);
+  font-size: .875rem;
 }
 .gb-summary .gb-todo {
   margin-left: 0;
@@ -1924,6 +2068,15 @@ export default {
 }
 .gb-facts > strong:first-child {
   white-space: normal;
+}
+@media (max-width: 480px) {
+  /* Keep the title together above the score and submission time. */
+  .gb-facts > strong:first-child:has(+ .gb-total) {
+    display: block;
+  }
+  .gb-facts > .gb-total::before {
+    content: none;
+  }
 }
 /* the numbers go to their questions, a finger wide each */
 .gb-sorts, .gb-sorts > span {
@@ -1954,7 +2107,7 @@ export default {
   font-size: 1.3em;
 }
 .gb-yourscore > .gb-rightcount {
-  flex: 1 1 100%;
+  flex: 1 1 auto;
 }
 .gb-rightcount a {
   display: inline-flex;
@@ -1963,7 +2116,7 @@ export default {
   min-block-size: 2.75rem;
 }
 .gb-rightcount a[aria-label] {
-  min-inline-size: 2rem;
+  min-inline-size: 2.75rem;
 }
 .gb-teachersaid > span {
   font-weight: bold;
@@ -2156,6 +2309,22 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 #app .gb-questions .question li:has(> :is(.gb-picked, .gb-keymark)) > label {
   flex: 0 1 auto;
 }
+#gb-before-move {
+  display: block;
+  margin-block: .375rem;
+  color: var(--stem-quiet, #3d3d3a);
+}
+.gb-loading-version {
+  position: fixed;
+  inset: auto 0 1rem;
+  margin: 0 auto;
+  inline-size: fit-content;
+  padding: .625rem 1rem;
+  background: var(--stem-ink, #16243b);
+  color: white;
+  border-radius: var(--stem-radius, 6px);
+  z-index: 1001;
+}
 .gb-answername {
   font-weight: 400;
 }
@@ -2166,7 +2335,29 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   margin-block-start: .25rem;
   background: var(--stem-tint, #e6edf4);
 }
-/* what was picked has a mark as dark as when it was picked */
+/* The choice and its label go together on a review page. */
+/* Saved choices use the existing labels, math and verdicts as a static list. */
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips):has(> li > input:disabled) {
+  gap: .125rem;
+}
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:is([type=radio], [type=checkbox]):disabled + label) {
+  min-block-size: 2.25rem;
+  padding: .375rem .75rem;
+  border: 0;
+  border-radius: var(--stem-radius, 6px);
+  box-shadow: none;
+  background: transparent;
+  cursor: default;
+}
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:is([type=radio], [type=checkbox]):disabled:checked + label) {
+  background: var(--stem-tint, #e6edf4);
+}
+#app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li > input:is([type=radio], [type=checkbox]):disabled:has(+ label) {
+  display: none;
+}
+#app .gb-questions .question ul.nomark > li > input:disabled + label {
+  cursor: default;
+}
 .gb-questions :is(.gb-picked, .gb-keymark) {
   flex: none;
   margin-inline-start: .75rem;
@@ -2276,6 +2467,16 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview .gb-scorerow button {
   margin: 0;
 }
+.gbmainview .gb-high-score,
+.gbmainview .gb-feedback-note {
+  box-sizing: border-box;
+  border-inline-start: 3px solid var(--stem-care-edge, #dcbd77);
+  background: var(--stem-care-fill, #fcf4e2);
+  padding: .125rem .375rem;
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
 /* three scores, joined, of which one is picked */
 .gbmainview .gb-quick {
   display: inline-flex;
@@ -2333,6 +2534,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-block-size: 2.75rem;
   margin: 0;
 }
+#app .gb-headmenu .menubutton button[aria-haspopup] {
+  border: 1px solid var(--stem-control-border, #8a857a);
+  border-radius: var(--stem-radius, 6px);
+  background: var(--stem-surface, #fffcf7);
+}
 .gb-headmenu {
   position: relative;
   z-index: 2;
@@ -2364,14 +2570,17 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gbmainview .gb-scorerow input[type=text] {
     inline-size: 3.75rem;
     margin-inline-end: .3rem;
-    padding-inline: .5rem;
+  }
+  /* Keep all three decimal places in view on a weighted part. */
+  #app .gb-scorerow input[type=text] {
+    padding-inline: .25rem;
   }
   /* how it went stands under the question's name, so the score keeps its whole label beside them */
   .gb-teacher .bigquestionwrap > .headerpane:first-child:has(> .gb-verdict) {
     display: grid;
     grid-template: auto auto / minmax(min-content, 1fr) auto auto;
     column-gap: .5rem;
-    padding-inline-end: 0;
+    padding-inline-end: .5rem;
   }
   .gb-teacher .headerpane:has(> .gb-verdict) > :not(strong:first-child, .gb-verdict, .gb-headbox, .gb-headmenu, .gb-unfold) {
     grid-column: 1 / -1;
@@ -2390,6 +2599,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox {
     grid-area: 1 / 2 / 3 / auto;
   }
+  /* Give scores for several parts a row of their own, keeping the question number with its heading. */
+  .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox:has(.gb-boxes > span + span) {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-block-start: .5rem;
+  }
+  .gb-headbox .gb-boxes:has(> span + span) {
+    flex: 1 1 10rem;
+    column-gap: .75rem;
+  }
+  .gb-headbox .gb-boxes:has(> span + span) ~ :is(.gb-high-score, [role="alert"]) {
+    flex-basis: 100%;
+  }
   .gb-teacher .headerpane:has(> .gb-verdict) > :is(.gb-headmenu, .gb-unfold) {
     grid-area: 1 / 3 / 3 / auto;
   }
@@ -2405,11 +2626,55 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gbmainview .gb-headbox .gb-scorerow {
     gap: .3rem;
   }
+  /* Size a single score by its label and box. A warning wraps underneath
+     without moving the box or splitting the question heading. */
+  .gbmainview .gb-headbox .gb-scorerow:has(> .gb-boxes > span:only-child) {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .gbmainview .gb-headbox .gb-scorerow:has(> .gb-boxes > span:only-child) > :is(.gb-high-score, [role="alert"]) {
+    grid-column: 1 / -1;
+    contain: inline-size;
+    font-size: .9375rem;
+    line-height: 1.2;
+  }
   .gbmainview .gb-headbox .gb-scorerow input[type=text] {
-    inline-size: 3.25rem;
+    inline-size: 3.5rem;
   }
   .gbmainview .gb-quick {
     flex: 1 1 100%;
+    order: -1;
+  }
+  /* Label the number box with Score. Keep Add feedback beside it where both fit. */
+  .gbmainview .gb-or-type {
+    display: none;
+  }
+  /* Keep a warning beside the number, clear of the sticky Save bar. */
+  .gbmainview .gb-quick ~ :is(.gb-high-score, [role="alert"]) {
+    flex: 1 1 6rem;
+    max-inline-size: max-content;
+    font-size: .9375rem;
+    line-height: 1.2;
+  }
+  .gbmainview .gb-inline-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+  }
+  .gbmainview .gb-inline-feedback > .gb-scorerow {
+    display: contents;
+  }
+  .gbmainview .gb-inline-feedback > .gb-fbadd {
+    margin-inline-start: auto;
+  }
+  .gbmainview .gb-inline-feedback > :not(.gb-scorerow, .gb-fbadd) {
+    flex-basis: 100%;
+  }
+  .gbmainview .gb-inline-feedback > .gb-scorerow[inert] > *,
+  .gbmainview .gb-inline-feedback > .gb-fbadd[inert] {
+    opacity: .6;
+    transition: opacity .2s .4s;
   }
   #app .gbmainview .gb-quick button {
     flex: 1;
@@ -2472,6 +2737,15 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview :is(textarea.fbbox, .gb-fbedit) {
   min-height: 5.5rem;
 }
+.gbmainview .gb-comment-field textarea.fbbox {
+  inline-size: 100%;
+}
+.gbmainview .gb-feedback-note {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-block: .25rem;
+}
 .gbmainview .scoredetails .fbbox {
   margin-inline: 0;
   border-color: #767b85;
@@ -2494,7 +2768,13 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   background: var(--stem-info-fill, #edf2f7);
   padding: 1rem;
 }
-/* under a question it has the same room over it as under it */
+.gbmainview .gb-note-top:empty {
+  display: none;
+}
+.gbmainview .gb-note-top:not(:has(> .gb-teachersaid)) {
+  display: none;
+}
+/* A question note has the same room over it as under it. */
 .gb-questions:not(.gb-teacher) .scoredetails:has(> .gb-teachersaid) {
   padding-block: 1rem;
 }
@@ -2514,12 +2794,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   color: var(--stem-quiet, inherit);
 }
 /* beside the box it is about, with its room kept while it does not hold */
-.gb-enter {
+.gb-enter, .gb-comment-key {
   color: var(--stem-quiet, inherit);
   font-size: .9375rem;
 }
-.gb-enter.gb-not-now {
+.gb-enter.gb-not-now,
+.gb-comment-key.gb-not-now,
+.gb-comment-field:not(:focus-within) > .gb-comment-key,
+.gbmainview:has(.gb-comment-field .fbbox:focus) .gb-enter {
   visibility: hidden;
+}
+.gb-comment-key {
+  margin-inline-start: .75rem;
 }
 .gb-headbox + .gb-enter {
   display: none;
@@ -2530,7 +2816,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
 }
 @media (max-width: 640px), (hover: none) {
-  .gb-enter {
+  .gb-enter, .gb-comment-key {
     display: none;
   }
 }
@@ -2556,8 +2842,21 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-savebar > .primary {
   min-inline-size: 9rem;
 }
+#app .gb-savebar > .primary:has(small) {
+  padding: 0 .5rem;
+  line-height: 1.25;
+}
+.gb-savebar > .primary small {
+  display: block;
+  font-size: .875rem;
+  font-weight: 400;
+}
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
+  /* Reserve enough width for both the save action and its optional retry hint. */
+  .gb-savebar > .primary {
+    min-inline-size: 10rem;
+  }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(> .gb-change) {
     flex: 1 1 0;
     min-inline-size: 0;
@@ -2584,13 +2883,17 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     min-block-size: 2.75rem;
     line-height: 1.35;
   }
-  .gb-savebar .gb-change {
+  /* This link already has a full touch target. Extra padding on phone links would move both buttons. */
+  #app .gb-savebar .gb-change {
     display: inline-flex;
     flex: none;
     align-items: center;
     min-block-size: 2.75rem;
+    max-inline-size: max(5rem, 100% - 13.5rem);
     margin-inline-start: auto;
-    padding-inline-start: .75rem;
+    padding: 0;
+    padding-inline-start: .5rem;
+    text-align: center;
   }
   .gb-savebar .gb-saved:has(> .gb-change) {
     font-size: .9375rem;
@@ -2623,6 +2926,96 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   gap: 8px 12px;
   margin-top: 8px;
 }
+.gb-after > a:not(.abutton) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+}
+@media (max-width: 640px) {
+  .gb-after > a:not(.abutton) {
+    min-block-size: 2.75rem;
+  }
+  .stem-paper-shell .midwrapper .gb-head > .stem-title-actions {
+    margin-block: 0;
+  }
+  .gbmainview .gb-left {
+    min-block-size: 0;
+  }
+  .gb-top > .gb-facts {
+    padding-block-end: 0;
+  }
+  .gb-teacher .scrollpane .questionwrap {
+    margin: .75rem;
+  }
+  .gb-teacher .question .toppad > div.gb-answername {
+    margin-block-start: .5rem;
+  }
+  .gb-teacher .question .toppad > .introtext {
+    padding: .5rem .75rem;
+  }
+}
+.gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {
+  padding-inline: 1rem;
+}
+@media (max-width: 359px) {
+  .gb-top > .gb-facts {
+    line-height: 1.375;
+    padding-block-start: .25rem;
+  }
+  .gb-top > .gbmainview > div:first-child {
+    margin-block-end: .5rem;
+  }
+  /* Reserve three lines for the slow save message, even when the page is
+     short enough for the bar to sit directly beneath the response. */
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved,
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
+    min-block-size: 3.375rem;
+    font-size: .9375rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  /* Keep room for the score's focus ring and the full input example. */
+  .gbmainview .gb-inline-feedback {
+    gap: .375rem;
+  }
+  .gbmainview .gb-quick ~ [role="alert"] {
+    font-weight: 600;
+  }
+  .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox:has(.gb-boxes) {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-block-start: .5rem;
+  }
+  .gb-teacher .scrollpane .questionwrap {
+    margin: .5rem;
+  }
+  .gb-teacher .question .toppad > div.gb-answername {
+    margin-block-start: .25rem;
+  }
+  .gb-teacher .question .toppad > .introtext {
+    padding: .375rem .5rem;
+  }
+  .stem-paper-shell .midwrapper .gb-head .stem-stu-switch {
+    padding-block-start: .375rem;
+  }
+  .stem-paper-shell .midwrapper .gb-head .stem-stu-switch > .abutton {
+    padding-inline: .375rem;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap > .headerpane:first-child {
+    padding-block: .25rem;
+    padding-inline-start: .625rem;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap .questionpane > .question {
+    margin-block: .5rem;
+    padding-inline: .625rem;
+  }
+  .gb-questions.gb-teacher .questionpane > .question > .question {
+    line-height: 1.375;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap .scoredetails {
+    padding-block-start: .25rem;
+    padding-inline: .625rem;
+  }
+}
 .gb-tick::before {
   content: "\2713";
 }
@@ -2644,9 +3037,6 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-questions .bigquestionwrap > .headerpane:first-child:has(> .gb-unfold[aria-expanded="false"]) {
   border-radius: inherit;
-}
-.gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {
-  padding-inline: 1rem;
 }
 .gb-questions .bigquestionwrap .questionpane {
   margin-inline: 0;

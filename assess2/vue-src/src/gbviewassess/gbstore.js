@@ -18,6 +18,8 @@ export const store = reactive({
   wantsFeedback: false, // the last answer of this round got a comment, so the next one opens with the box out
   usedFeedback: false,
   scoreDirty: false,
+  openingVersion: false,
+  orderUnknown: false,
   unsure: false, // a save got no answer, so what it held may be on the server
   undone: 0, // counts up when every change is taken back, for the boxes to show what is saved
   errorMsg: null,
@@ -40,6 +42,21 @@ const page = Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 let lastSave = null; // the last one sent: { number, body, release, go }
 let request = null; // the one now on its way
 let unsure = {}; // keys sent in a save that got no answer: they may be on the server, so later saves repeat them
+
+// Practice is listed after the submissions but has a separate record.
+export function lastAttemptIndex () {
+  return store.assessInfo.assess_versions.length - (store.assessInfo.has_practice ? 2 : 1);
+}
+
+// A previous position might now point to another answer. An anchor alone can also
+// turn a reload into a jump within the same page.
+export function freshAttemptsUrl () {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('av');
+  url.searchParams.delete('qv');
+  url.hash = '';
+  return url;
+}
 
 export const actions = {
   loadGbAssessData (loadtexts, callback, keepversion) {
@@ -98,16 +115,18 @@ export const actions = {
         });
     }
   },
-  loadGbAssessVersion (ver, practice) {
+  loadGbAssessVersion (ver, practice, beforeSet) {
     if (store.inTransit) {
-      window.setTimeout(() => this.loadGbAssessVersion(ver, practice), 20);
+      window.setTimeout(() => this.loadGbAssessVersion(ver, practice, beforeSet), 20);
       return;
     }
     const qs = store.queryString + '&ver=' + ver + '&practice=' + (practice ? 1 : 0);
     store.inTransit = true;
+    store.openingVersion = true;
     store.errorMsg = null;
     window.$.ajax({
       url: store.APIbase + 'gbloadassessver.php' + qs,
+      timeout: 30000,
       dataType: 'json',
       xhrFields: {
         withCredentials: true
@@ -120,6 +139,10 @@ export const actions = {
           return;
         }
 
+        // A failed load must leave the current attempt and its edits intact.
+        if (beforeSet) {
+          beforeSet();
+        }
         if (practice) {
           // practice gets scored as last ver
           ver = store.assessInfo.assess_versions.length - 1;
@@ -152,6 +175,7 @@ export const actions = {
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {
+        store.openingVersion = false;
         store.inTransit = false;
       });
   },
@@ -213,13 +237,18 @@ export const actions = {
       forceload !== true
     ) {
       // already have html loaded - just switch displayed version
+      if (beforeSet) {
+        beforeSet();
+      }
       store.curQver[qn] = ver;
       return;
     }
     store.inTransit = true;
+    store.openingVersion = true;
     store.errorMsg = null;
     window.$.ajax({
       url: store.APIbase + 'gbloadquestionver.php' + qs,
+      timeout: 30000,
       dataType: 'json',
       xhrFields: {
         withCredentials: true
@@ -248,6 +277,7 @@ export const actions = {
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {
+        store.openingVersion = false;
         store.inTransit = false;
       });
   },
@@ -550,12 +580,17 @@ export const actions = {
       });
   },
   setVerAsLast () {
-    if (store.inTransit) {
-      window.setTimeout(() => this.setVerAsLast(), 20);
+    // Saves address attempts by position. Don't queue a move behind a save or
+    // let the teacher edit an attempt while its position is changing.
+    const last = lastAttemptIndex();
+    if (store.inTransit || store.orderUnknown || store.unsure || store.curAver >= last) {
       return;
     }
+    store.inTransit = true;
+    store.openingVersion = true;
     window.$.ajax({
       url: store.APIbase + 'gbsetlast.php' + store.queryString,
+      timeout: 30000,
       type: 'POST',
       dataType: 'json',
       data: { aver: store.curAver },
@@ -565,27 +600,44 @@ export const actions = {
       crossDomain: true
     })
       .done(response => {
-        if (response.hasOwnProperty('error')) {
+        if (response?.error) {
           this.handleError(response.error);
           return;
         }
-        // move attempt in local store
-        const vertomove = store.assessInfo.assess_versions[store.curAver];
-        store.assessInfo.assess_versions.splice(store.curAver, 1);
-        store.assessInfo.assess_versions.push(vertomove);
-        store.curAver = store.assessInfo.assess_versions.length - 1;
+        if (!response || !response.hasOwnProperty('scored_version') || !response.hasOwnProperty('gbscore')) {
+          store.orderUnknown = true;
+          return;
+        }
+        const versions = store.assessInfo.assess_versions;
+        const [moved] = versions.splice(store.curAver, 1);
+        versions.splice(last, 0, moved);
+        store.curAver = last;
+        // A refresh of a link to the old position should still show the moved work.
+        const url = freshAttemptsUrl();
+        url.searchParams.set('av', last);
+        window.history.replaceState(window.history.state, '', url.href);
         // update score details
         store.assessInfo.gbscore = response.gbscore;
         store.assessInfo.scored_version = response.scored_version;
+        nextTick(() => document.getElementById('assess_select')?.focus());
       })
-      .fail(response => {
-        this.handleError('send_fail');
+      .fail(() => {
+        // The server may have moved it. Don't edit or repeat a move by the
+        // old position until a fresh read establishes which attempt is which.
+        store.orderUnknown = true;
       })
       .always(response => {
+        store.openingVersion = false;
         store.inTransit = false;
       });
   },
   clearAttempt (keepver) {
+    const deleting = store.clearAttempts.type !== 'practiceview';
+    if (store.inTransit || store.orderUnknown || (deleting && store.unsure)) {
+      return;
+    }
+    store.inTransit = true;
+    store.openingVersion = deleting;
     const data = {
       type: store.clearAttempts.type,
       keepver: keepver
@@ -601,6 +653,7 @@ export const actions = {
     }
     window.$.ajax({
       url: store.APIbase + 'gbclearattempt.php' + store.queryString,
+      timeout: 30000,
       type: 'POST',
       dataType: 'json',
       data: data,
@@ -610,76 +663,40 @@ export const actions = {
       crossDomain: true
     })
       .done(response => {
-        if (response.hasOwnProperty('error')) {
+        if (response?.error) {
           this.handleError(response.error);
-          return;
-        }
-        // TODO: update displayed data rather than just exiting
-        if (store.clearAttempts.type === 'all' && data.keepver === 0) {
-          // cleared all - exit
-          window.location = window.exiturl;
-        } else if (store.clearAttempts.type === 'all') {
-          // reload whole mess
-          actions.loadGbAssessData();
-        } else if (store.clearAttempts.type === 'practiceview') {
-          store.assessInfo.latepass_status = data.latepass_status;
-        } else {
-          store.assessInfo.gbscore = response.gbscore;
-          store.assessInfo.scored_version = response.scored_version;
-          if (store.clearAttempts.type === 'attempt') {
-            // clear out any score overrides associated with this version
-            const regex = new RegExp('^' + data.aver + '-');
-            for (const key in store.scoreOverrides) {
-              if (key.match(regex)) {
-                delete store.scoreOverrides[key];
-              }
-            }
-            if (response.hasOwnProperty('newver')) {
-              // replace assessment attempt
-              store.assessInfo.assess_versions[data.aver] = response.newver;
-            } else {
-              // delete version
-              store.assessInfo.assess_versions.splice(data.aver, 1);
-              actions.loadGbAssessVersion(response.scored_version, false);
-            }
-            if (data.aver > 0) {
-              store.curAver = data.aver - 1;
-            }
-          } else if (store.clearAttempts.type === 'qver') {
-            // clear out any score overrides associated with this version
-            const regex = new RegExp('^' + data.aver + '-' + data.qn + '-' + data.qver + '-');
-            for (const key in store.scoreOverrides) {
-              if (key.match(regex)) {
-                delete store.scoreOverrides[key];
-              }
-            }
-            store.assessInfo.assess_versions[data.aver].score = response.assessinfo.score;
-            store.assessInfo.assess_versions[data.aver].status = response.assessinfo.status;
-            if (response.hasOwnProperty('newver')) {
-              // replace assessment attempt
-              store.assessInfo.assess_versions[data.aver].questions[data.qn][data.qver] = response.newver;
-              // set scored
-              store.assessInfo.assess_versions[data.aver].questions[data.qn][response.qinfo.scored_version].scored = true;
-            } else {
-              // update curQver to new scored version, and set that version as scored
-              // use callback to delete this version on response
-              actions.loadGbQuestionVersion(data.qn, response.qinfo.scored_version, true,
-                () => {
-                  store.assessInfo.assess_versions[data.aver].questions[data.qn].splice(data.qver, 1);
-                  store.assessInfo.assess_versions[data.aver].questions[data.qn][response.qinfo.scored_version].scored = true;
-                }
-              );
-            }
+        } else if (!deleting) {
+          store.assessInfo.latepass_status = response.latepass_status;
+        } else if (data.type === 'all' && !data.keepver && response?.success === 'saved') {
+          store.leaving = true;
+          window.location.replace(window.exiturl || freshAttemptsUrl().href);
+        } else if (response?.hasOwnProperty('scored_version')) {
+          // Deleting can renumber attempts and questions, or create a replacement.
+          // Read their new positions together, before accepting another edit.
+          const url = freshAttemptsUrl();
+          if (data.type === 'qver') {
+            url.searchParams.set('av', data.aver);
+            url.hash = 'qwrap' + (data.qn + 1);
           }
+          store.leaving = true;
+          window.history.replaceState(window.history.state, '', url.href);
+          window.location.reload();
+        } else {
+          store.orderUnknown = true;
         }
-        // clear out any affected score overrides
       })
-      .fail(response => {
-        this.handleError('send_fail');
+      .fail(() => {
+        if (deleting) {
+          store.orderUnknown = true;
+        } else {
+          this.handleError('send_fail');
+        }
       })
-      .always(response => {
-        store.inTransit = false;
-        store.clearAttempts.show = false;
+      .always(() => {
+        if (!store.leaving) {
+          store.openingVersion = false;
+          store.inTransit = false;
+        }
       });
   },
   endAssess () {
@@ -770,6 +787,20 @@ export const actions = {
     delete store.scoreOverrides[store.curAver + '-' + qn + '-' + store.curQver[qn] + '-' + pn];
     store.saving = '';
   },
+  // A confirmed question switch discards only this question's pending edits.
+  discardQuestion (qn) {
+    const prefix = store.curAver + '-' + qn + '-';
+    for (const edits of [store.scoreOverrides, store.feedbacks]) {
+      for (const key of Object.keys(edits)) {
+        if (key.startsWith(prefix)) { delete edits[key]; }
+      }
+    }
+    for (const key of Object.keys(store.badScores)) {
+      if (key.startsWith(qn + '-')) { delete store.badScores[key]; }
+    }
+    store.scoreDirty = Object.keys(store.scoreOverrides).length > 0;
+    store.saving = '';
+  },
   // take back everything that is not saved yet
   undoChanges () {
     store.scoreOverrides = {};
@@ -780,6 +811,10 @@ export const actions = {
     store.undone++;
   },
   setFeedback (qn, feedback) {
+    // Practice has a general note, but no graded attempt for a question comment.
+    if (store.ispractice && qn !== null) {
+      return;
+    }
     // get current assess and question versions
     const av = store.curAver;
     let key = av;
