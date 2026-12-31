@@ -2647,6 +2647,109 @@ def check_feedback_on_other_versions(browser):
         restore()
 
 
+def check_rendered_feedback(browser):
+    """An editor removing the old version must not submit its rendered maths on the new one."""
+    try:
+        for question, size in ((False, "laptop"), (True, "phone")):
+            restore()
+            original = record(2, 7)
+            context, page = open_page(browser, size, "rrivera")
+            path = "/assess2/gbviewassess.php?cid=1&aid=2&uid=7"
+            go(page, path)
+            page.locator("#scorebox0").fill("8")
+            save_here(page)
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            work = record(2, 7)[2]
+            first, second = work["assess_versions"][0], original[2]["assess_versions"][0]
+
+            def response(attempt):
+                return attempt["questions"][0]["question_versions"][0]
+
+            formula = '<p>First comment. <span class="AM">`x^2`</span></p>'
+            response(first)["feedback"] = formula
+            response(second)["feedback"] = "<p>Second comment.</p>"
+            response(second)["tries"][0][0]["stuans"] = "Second explanation."
+            if question:
+                first["questions"][0]["question_versions"].append(response(second))
+                method, menu, status = "by_question", "qselect0", record(1, 7)[1]
+            else:
+                work["assess_versions"].append(second)
+                method, menu, status = "by_assessment", "assess_select", original[1]
+            database("UPDATE imas_assessments SET submitby='%s',defattempts=2 WHERE id=2" % method,
+                     "UPDATE imas_assessment_records SET status=%d,scoreddata=UNHEX('%s') WHERE assessmentid=2 AND userid=7"
+                     % (int(status), zlib.compress(json.dumps(work).encode()).hex()))
+            before = record(2, 7)
+            go(page, path)
+            field = page.locator("#fb0")
+            field.wait_for()
+            page.wait_for_function("() => tinymce.get('fb0')?.initialized")
+
+            def show(index):
+                page.evaluate("window.oldEditor = tinymce.get('fb0')")
+                page.locator("#" + menu).click()
+                page.locator("#%s_%d" % (menu, index)).click()
+                page.wait_for_function("() => tinymce.get('fb0')?.initialized && tinymce.get('fb0') !== window.oldEditor")
+
+            if "Second" in field.inner_text():
+                show(0)
+            field.locator("img.AMimg").wait_for(state="attached")
+            show(1)
+            assert field.inner_text().strip() == "Second comment." and record(2, 7) == before
+            page.locator("#scorebox0").fill("6")
+            with page.expect_request("**/gbsave.php*") as sent:
+                page.locator(".gb-savebar button.primary", has_text="Save").click()
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            assert "First comment." not in sent.value.post_data
+            attempts = record(2, 7)[2]["assess_versions"]
+            answers = attempts[0]["questions"][0]["question_versions"] if question else [response(v) for v in attempts]
+            assert len(answers) == 2 and answers[0]["feedback"] == formula
+            assert answers[1]["feedback"] == "<p>Second comment.</p>" and answers[1]["scoreoverride"]
+            context.close()
+    finally:
+        restore()
+
+
+def check_practice_comment(browser):
+    """Only the whole-assignment note can be saved on practice. No graded attempt is created."""
+    try:
+        for size in ("laptop", "phone"):
+            restore()
+            database("UPDATE imas_assessment_records SET practicedata=scoreddata,status=status|16 WHERE assessmentid=2 AND userid=7",
+                     "DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                     "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',%d,id FROM imas_users WHERE SID='rrivera'" % int(size == "phone"))
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&fb=1")
+            field = page.locator("#qwrap1 #fb0")
+            field.wait_for()
+            menu = page.locator("#assess_select")
+            menu.click()
+            page.locator("#assess_select_1").click()
+            wait_until(page, lambda: "Practice" in plain(menu), "did not open practice")
+            before = record(2, 7)
+            assert "Practice doesn’t change the student’s grade." in page.locator("body").inner_text()
+            assert "Give a score first" not in plain(page.locator(".gb-savebar"))
+            assert "To grade" not in plain(page.locator("#qwrap1"))
+            assert not page.locator("#qwrap1 .gb-fbadd, #qwrap1 .gb-comment-field, #scorebox0").count()
+            page.locator("details.gb-more summary").click()
+            page.get_by_role("button", name="Feedback on the whole assignment").click()
+            page.locator("#fbgen").fill("Practice note.")
+            page.locator("#fbgen").press("Control+Enter")
+            page.locator(".gb-saved", has_text=SAVED).wait_for()
+            assert overflow(page) <= 0
+            practice = database(ask="SELECT HEX(practicedata) FROM imas_assessment_records WHERE userid=7 AND assessmentid=2")[0][0]
+            assert "Practice note." in json.loads(zlib.decompress(bytes.fromhex(practice)))["assess_versions"][0]["feedback"]
+            stored = record(2, 7)
+            assert stored[0] == before[0] and stored[2]["assess_versions"] == before[2]["assess_versions"]
+            menu.click()
+            page.locator("#assess_select_0").click()
+            field.wait_for()
+            assert "To grade" in plain(page.locator("#qwrap1")) and page.locator("#scorebox0").is_visible()
+            assert "Practice note." not in page.locator("body").inner_text()
+            context.close()
+    finally:
+        restore()
+
+
 def check_grading_after_loading_versions(browser):
     """The first blank keeps keyboard focus when a later question also needs its latest version."""
     try:

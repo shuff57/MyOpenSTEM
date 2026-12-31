@@ -760,6 +760,7 @@ gradebook-no_answer = keine Antwort
 gradebook-not_in_yet = noch nicht eingereicht
 gradebook-practice_again = Die ganze Aufgabe üben
 gradebook-practice_note = Üben ändert Ihre Note nicht.
+gradebook-practice_review = Üben ändert die Note des Schülers oder der Schülerin nicht.
 
 header-to_retry = {$n} erneut versuchen
 summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts einreichen.

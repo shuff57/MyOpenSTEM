@@ -4,7 +4,7 @@
     <Teleport defer :disabled="!inHeading" :to="'#qscore' + qn">
     <!-- the question's heading already gives a student this score -->
     <div
-      v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))"
+      v-if="canedit ? !(isPractice && ungraded) : (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))"
       :class="{ 'gb-scorerow': canedit }"
       :inert="saving || null"
     >
@@ -103,7 +103,7 @@
         :class="{ 'gb-teachersaid': ownWork }"
         :inert="saving || null"
         :show="showfeedback"
-        :canedit = "canedit"
+        :canedit = "canedit && !isPractice"
         :useeditor = "useEditor"
         :label = "ownWork ? $t('gradebook-teacher_said') : null"
         :score-note="feedbackScoreNote"
@@ -658,7 +658,7 @@ export default {
       const version = store.curAver + '-' + store.curQver[this.qn] + '-' + store.ispractice;
       const same = version === this.version;
       this.version = version;
-      this.waited = this.canedit && (this.ungraded || (same && this.waited));
+      this.waited = this.canedit && !this.isPractice && (this.ungraded || (same && this.waited));
       // once open the box stays open after a save, so nothing on the page moves
       this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
         (this.waited && store.wantsFeedback) || (same && this.showfeedback);

@@ -294,7 +294,8 @@
       </div>
       <div v-else class="gbmainview" @focusin="fitReview" @input="fitReview">
         <div>
-          <span v-if="aData.assess_versions.length > 1">{{ scoreCalc }}</span>
+          <span v-if="isPractice">{{ $t(ownWork ? 'gradebook-practice_note' : 'gradebook-practice_review') }}</span>
+          <span v-else-if="aData.assess_versions.length > 1">{{ scoreCalc }}</span>
           <div>
             <gb-assess-select
               style = "display: inline-block"
@@ -567,7 +568,7 @@
                     {{ $points(qdata[curQver[qn]].gbscore, qdata[curQver[qn]].points_possible) }}
                   </strong>
                 </span>
-                <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
+                <strong v-if="!isPractice && isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
                 <button
                   v-if="canFold(qn)"
@@ -661,7 +662,7 @@
           <strong v-if="attemptScoreDiffers">
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
-          <span v-if="ungradedCount > 0 && curQuestions.length > 1"> {{ $t('gradebook-graded_of',
+          <span v-if="!isPractice && ungradedCount > 0 && curQuestions.length > 1"> {{ $t('gradebook-graded_of',
             { done: curQuestions.length - ungradedCount, total: curQuestions.length }) }}</span>
           <span v-if="attemptScoreDiffers && scoreDirty && !isSaving">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
         </div>
@@ -703,7 +704,7 @@
         <!-- the shared save bar: the button, then what it saves. It is there from the start and keeps the same room whatever
              it says, so nothing under a finger moves. -->
         <div
-          v-if="canEdit"
+          v-if="canEdit && !(openingVersion && isSaving)"
           ref="saveBar"
           class="stem-bottom-bar stem-save-bar gb-savebar"
           :class="{ 'gb-review-bar': !grading, 'gb-save-failed': isFailed }"
@@ -843,7 +844,7 @@ export default {
       savingFor: 0,
       wentTo: false, // where the last save was to go on to
       mainWidth: null, // the main button keeps its width while it says "Saving"
-      grading: false, // answers wait for a score here, or this is one page of a round of them; otherwise it is a review
+      gradingRun: false, // keep the teacher's place when they open practice in the middle of grading
       sayGraded: false,
       shown: {}, // which version of each question is on screen
       rightAtFirst: {}, // questions that were right when they came on screen: these fold for a teacher
@@ -867,6 +868,12 @@ export default {
     },
     canEdit () {
       return store.assessInfo.can_edit_scores && this.viewFull;
+    },
+    isPractice () {
+      return store.ispractice;
+    },
+    grading () {
+      return this.gradingRun && !this.isPractice;
     },
     canSubmit () {
       return (!store.inTransit);
@@ -963,7 +970,7 @@ export default {
     },
     // questions on screen that wait for a grade and have no score typed in yet
     blanks () {
-      if (this.ungradedCount === 0 || String(store.scoreOverrides.gen || this.assessOverride || '') !== '') {
+      if (this.isPractice || this.ungradedCount === 0 || String(store.scoreOverrides.gen || this.assessOverride || '') !== '') {
         return [];
       }
       return this.curQuestions.map((q, qn) => qn).filter(qn => {
@@ -1061,6 +1068,8 @@ export default {
         return this.grading ? '' : this.$t('gradebook-n_not_saved', { n: this.changeCount });
       } else if (!this.justSaved) {
         return this.grading ? '' : this.$t('gradebook-no_changes');
+      } else if (this.isPractice) {
+        return this.$t('gradebook-saved');
       } else if (this.fromWaiting && !window.stemNextWaiting) {
         return this.$t('gradebook-saved') + '. ' + this.$t('gradebook-all_graded');
       } else if (!this.nextWaiting && this.aData.gbscore !== 'N/A' && (this.ungradedCount === 0 || Number(this.aData.gbscore) > 0)) {
@@ -1088,7 +1097,7 @@ export default {
       return store.assessInfo === null || !this.viewFull || !this.aData.assess_versions.length ? '' : store.curAver + ':' + store.curQver.join('-');
     },
     waitsHere () {
-      return store.assessInfo !== null && Boolean(this.canEdit) && this.ungradedCount > 0;
+      return store.assessInfo !== null && Boolean(this.canEdit) && !this.isPractice && this.ungradedCount > 0;
     },
     undone () {
       return store.undone;
@@ -1922,7 +1931,7 @@ export default {
     },
     // another version of a question, or a score taken away again, can be the first thing here that waits
     waitsHere (waits) {
-      this.grading = this.grading || waits;
+      this.gradingRun = this.gradingRun || waits;
     },
     onScreen (now) {
       if (now === '' || this.ownWork || !this.canEdit) {
@@ -1964,7 +1973,7 @@ export default {
         crumb.textContent = name;
       }
       if (loaded && this.canEdit) {
-        this.grading = this.waitsHere || Boolean(this.nextWaiting);
+        this.gradingRun = this.waitsHere || Boolean(this.nextWaiting);
         if (this.justGraded) {
           this.$nextTick(() => {
             this.sayGraded = true; // after the box it stands in, so it is read out

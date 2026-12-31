@@ -811,6 +811,10 @@ export const actions = {
     store.undone++;
   },
   setFeedback (qn, feedback) {
+    // Practice has a general note, but no graded attempt for a question comment.
+    if (store.ispractice && qn !== null) {
+      return;
+    }
     // get current assess and question versions
     const av = store.curAver;
     let key = av;

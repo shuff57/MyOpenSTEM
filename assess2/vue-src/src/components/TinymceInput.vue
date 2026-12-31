@@ -26,6 +26,7 @@ export default {
   data: function () {
     return {
       objTinymce: null,
+      removing: false,
       lastEmitted: null
     };
   },
@@ -43,6 +44,9 @@ export default {
     this.initEditor();
   },
   beforeUnmount: function () {
+    // remove() can fire change for a formula drawn after initialization.
+    // The parent may already be displaying another version of the answer.
+    this.removing = true;
     // Removing TinyMCE restores the original attributes. Keep the editor alive
     // when Vue updates the feedback hint, or the new description disappears.
     const editor = window.tinymce.get(this.computedId);
@@ -61,6 +65,7 @@ export default {
       var component = this;
       window.initeditor('exact', this.computedId, null, true, function (ed) {
         ed.on('input change keyup undo redo', function (e) {
+          if (component.removing) { return; }
           component.updateValue(ed.getContent());
         }).on('blur', function (e) {
           component.$emit('blur', true);
@@ -69,6 +74,7 @@ export default {
           if (component.toolbarLocation === 'bottom') {
             // a toolbar under the box needs room, or it lands on what is being typed
             setTimeout(() => {
+              if (component.removing) { return; }
               const box = ed.getElement();
               const rect = box.getBoundingClientRect();
               // a comment too tall to fit is left where the teacher clicked it

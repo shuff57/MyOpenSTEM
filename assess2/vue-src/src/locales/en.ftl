@@ -751,6 +751,7 @@ gradebook-no_answer = no answer
 gradebook-not_in_yet = not turned in yet
 gradebook-practice_again = Practice the whole assignment
 gradebook-practice_note = Practice doesn’t change your grade.
+gradebook-practice_review = Practice doesn’t change the student’s grade.
 gradebook-try_again = Try again
 gradebook-scores_changed = { $n ->
     [one] 1 score changed
