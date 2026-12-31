@@ -10,7 +10,7 @@ if (empty($cid) || (!isset($teacherid) && !isset($tutorid) && !isset($studentid)
 $stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
 $stm->execute(array(':uid'=>$userid));
 $key = $stm->fetchColumn(0);
-$canlink = JWT::isAccountKey($key);
+$canlink = JWT::isPasswordHash($key);
 $nolink = _('A calendar feed link isn\'t available for accounts that sign in through another service.');
 if (isset($_POST['textitemstype'])) {
 	if (!$canlink) {

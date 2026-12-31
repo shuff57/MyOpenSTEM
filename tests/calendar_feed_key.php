@@ -6,8 +6,9 @@ require __DIR__ . '/../includes/JWT.php';
 
 $DBH = new class {
     public $password;
+    public $args;
     public function prepare($sql) { return $this; }
-    public function execute($args) { return true; }
+    public function execute($args) { $this->args = $args; return true; }
     public function fetchColumn($column) { return $this->password; }
 };
 
@@ -30,6 +31,18 @@ foreach ([['uid' => 1], ['auth' => 'someone', 'uid' => 1]] as $payload) {
             $failed++;
         }
     }
+}
+// Plain text that happens to be long, as an anonymised account stores, is not a calendar key
+$plain = 'anon_0123456789012345678901234567';
+if (opens(['uid' => 1], $plain, $plain)) {
+    echo "FAIL long plain-text password\n";
+    $failed++;
+}
+// The key is looked up for the same whole-number account the feed shows
+opens(['uid' => 5.9], $hash, $hash);
+if ($DBH->args[':uid'] !== 5) {
+    echo "FAIL signer lookup uses a different account number\n";
+    $failed++;
 }
 echo $failed ? "$failed failed\n" : "all signing-key checks passed\n";
 exit($failed ? 1 : 0);

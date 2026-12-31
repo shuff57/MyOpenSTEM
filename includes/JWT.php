@@ -72,9 +72,9 @@ class JWT
             } else if ($key===null && isset($payload->uid)) {
 							global $DBH;
             	$stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
-            	$stm->execute(array(':uid'=>$payload->uid));
+            	$stm->execute(array(':uid'=>intval($payload->uid))); // the same account the feed will show
 		          $key = $stm->fetchColumn(0);
-                if (!JWT::isAccountKey($key)) {
+                if (!JWT::isPasswordHash($key)) {
                     throw new UnexpectedValueException('Account cannot sign links');
                 }
             }
@@ -96,6 +96,15 @@ class JWT
     public static function isAccountKey($key): bool
     {
         return is_string($key) && strlen($key) >= 20;
+    }
+
+    /**
+     * A calendar link needs more than a long key: some stored passwords are plain text, such as an anonymised
+     * account's username, so only a real password hash will do.
+     */
+    public static function isPasswordHash($key): bool
+    {
+        return is_string($key) && preg_match('/^\$(2[abxy]\$|argon2)/', $key) === 1;
     }
 
     /**
