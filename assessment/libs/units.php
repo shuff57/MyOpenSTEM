@@ -8,7 +8,16 @@ global $allowedmacros;
 
 array_push($allowedmacros, 'parseunits');
 
-function parseunits($unitsExpression) {
+function parseunits($unitsExpression, $withFactors = false) {
+    // The number scorer can compare original decimal scales before divisions
+    // such as km/h or repeated products such as cm^3 round in binary. Keep
+    // the public four-element return shape for ordinary library callers.
+    $factors = [];
+    $recordFactor = static function ($scale, $power) use (&$factors) {
+        if ($scale == 1 || $power == 0) return;
+        $key = json_encode($scale);
+        $factors[$key] = ($factors[$key] ?? 0) + (int)$power;
+    };
     $origExpression = $unitsExpression;
     //A unit expression should be of the form [decimal number]*[unit]^[power]*[unit]^[power]... / [unit]^[power]*[unit]^[power]...
     //Factors can also be numerical, including scientific notation.
@@ -267,7 +276,9 @@ function parseunits($unitsExpression) {
     $unitPrefixPattern = '/yotta|zetta|exa|peta|tera|giga|mega|kilo|hecto|deka|deca|deci|centi|milli|micro|nano|pico|fempto|atto|zepto|yocto/i';
     
     $unitsExpression = trim($unitsExpression);
-    
+    // A leading positive sign is part of the number, never a unit operator.
+    $unitsExpression = preg_replace('/^\+(?=\d|\.\d)/', '', $unitsExpression);
+
     //Special case of unit 'micron'.
     $unitsExpression = preg_replace('/(microns?)([^a-zA-Z]|$)/','micrometer$2',$unitsExpression);
     
@@ -393,7 +404,7 @@ function parseunits($unitsExpression) {
   
         if (preg_match('/^[a-zA-Z]+\^[\-]{0,1}[0-9\.\-]+$/',$part)) {
           $pow=substr($part,strpos($part,'^')+1);
-          if (floor(evalMathParser($pow))!=evalMathParser($pow)||isNaN(evalMathParser($pow))) {
+          if (!preg_match('/^-?\d+(?:\.0*)?$/D', $pow) || abs((float)$pow) > 1024) {
             if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Exponents on units must be integers.'; }
             return '';
           }
@@ -483,6 +494,11 @@ function parseunits($unitsExpression) {
             }
           }
           
+          // Validate even a unit raised to zero before it disappears.
+          if (!isset($units[$part])) return '';
+          if ($withFactors && !empty($partPrefix)) {
+            foreach ($partPrefix as $prefix) $recordFactor($unitPrefix[$prefix][1], (int)$pow);
+          }
           if ($pow>0) {
             for ($i=-1; $i<($pow-1); $i++) {
               array_push($numerExpand,$part);
@@ -523,7 +539,7 @@ function parseunits($unitsExpression) {
   
         if (preg_match('/^[a-zA-Z]+\^[\-]{0,1}[0-9\.\-]+$/',$part)) {
           $pow=substr($part,strpos($part,'^')+1);
-          if (floor(evalMathParser($pow))!=evalMathParser($pow)||isNaN(evalMathParser($pow))) {
+          if (!preg_match('/^-?\d+(?:\.0*)?$/D', $pow) || abs((float)$pow) > 1024) {
             if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Exponents on units must be integers.'; }
             return '';
           }
@@ -614,6 +630,11 @@ function parseunits($unitsExpression) {
             }
           }
           
+          // Validate even a unit raised to zero before it disappears.
+          if (!isset($units[$part])) return '';
+          if ($withFactors && !empty($partPrefix)) {
+            foreach ($partPrefix as $prefix) $recordFactor($unitPrefix[$prefix][1], -(int)$pow);
+          }
           if ($pow>0) {
             for ($i=-1; $i<($pow-1); $i++) {
               array_push($denomExpand,$part);
@@ -660,6 +681,7 @@ function parseunits($unitsExpression) {
         if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Unknown units: '.$k; }
         return '';
       } elseif (isset($units[$k])) {
+        if ($withFactors) $recordFactor($units[$k][0], $factor);
         for ($i=0;$i<$factor;$i++) {
           $numerical=$numerical*$units[$k][0];
         }
@@ -673,6 +695,7 @@ function parseunits($unitsExpression) {
         if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Unknown units: '.$k; }
         return '';
       } elseif (isset($units[$k])) {
+        if ($withFactors) $recordFactor($units[$k][0], -$factor);
         for ($i=0;$i<$factor;$i++) {
           $numerical=$numerical/$units[$k][0];
         }
@@ -681,7 +704,8 @@ function parseunits($unitsExpression) {
         }
       }
     }
-    if (!is_numeric($baseNumber) || !is_numeric($numerical)) {
+    if (!is_numeric($baseNumber) || !is_numeric($numerical) ||
+        !is_finite($numerical) || $numerical <= 0 || !is_finite($baseNumber*$numerical)) {
         if (!empty($GLOBALS['inQuestionTesting'])) { echo 'Eek! Was unable to parse units'; }
         return '';
     }
@@ -715,12 +739,21 @@ function parseunits($unitsExpression) {
   //Uncomment next line to show simplified answer written in terms of fundamental metric units. Not sure how/if this functionality will be used in problems.
   // if (!empty($GLOBALS['inQuestionTesting'])) { echo $unitsExpressionSimple." "; }
   //return array($numerical,$unitArray);
-  return array($baseNumber*$numerical, $unitArray, $baseNumber, $numerical);
+  $result = array($baseNumber*$numerical, $unitArray, $baseNumber, $numerical);
+  if ($withFactors) $result[] = $factors;
+  return $result;
 }
 
 function checkunitssigfigs($givenunits, $ansunits, $reqsigfigs, $exactsigfig, $reqsigfigoffset, $sigfigscoretype) {
     $givenans = $givenunits[0];
     $anans = $ansunits[0];
+    // Match the ordinary number scorer for a zero key. A literal zero
+    // has no first nonzero digit to round. Check the original numbers so
+    // that a tiny nonzero exponent which underflows does not earn credit.
+    if ($anans == 0 && ($givenans == 0 || ($sigfigscoretype[1] ?? 0) == 0)) {
+        $zero = '/^[+-]?(?:0+\.?0*|\.0+)(?:[Ee][+-]?\d+)?$/D';
+        return preg_match($zero, (string)$givenunits[2]) && preg_match($zero, (string)$ansunits[2]);
+    }
     if ($givenans*$anans < 0) { return false;} //move on if opposite signs
     // base this stuff on the baseNumber
 	if ($ansunits[2]!=0) {
@@ -730,8 +763,11 @@ function checkunitssigfigs($givenunits, $ansunits, $reqsigfigs, $exactsigfig, $r
     $epsilon = (($anans==0||abs($anans)>1)?1E-12:(abs($anans)*1E-12));
     //base this on baseNumber
   if (strpos($givenunits[2], 'E') !== false) { //handle computer-style scientific notation
-      preg_match('/^-?[1-9]\.?(\d*)E/', $givenunits[2], $matches);
-      $gasigfig = 1 + strlen($matches[1]);
+      // Count significant digits on either side of the decimal point.
+      // The leading digit need not be nonzero (0.200E2 and 2.00E1).
+      $mantissa = explode('E', $givenunits[2], 2)[0];
+      $gasigfig = strlen(ltrim(str_replace('.', '', $mantissa), '+-0'));
+      if (!$gasigfig) return false;
       if ($exactsigfig) {
           if ($gasigfig != $reqsigfigs) {return false;}
       } else {
@@ -740,14 +776,16 @@ function checkunitssigfigs($givenunits, $ansunits, $reqsigfigs, $exactsigfig, $r
       }
   } else {
     if (!$exactsigfig) {
-        $absgivenans = str_replace('-','',$givenunits[2]);
+        $absgivenans = ltrim($givenunits[2], '+-0');
         $gadploc = strpos($absgivenans, '.');
         if ($gadploc === false) {
           if ($anans != 0 && strlen($absgivenans) < $reqsigfigs) { return false; } //not enough digits
           if ($anans != 0 && $reqsigfigoffset>0 && strlen(rtrim($absgivenans,'0')) > $reqsigfigs + $reqsigfigoffset) {return false;} //too many sigfigs
           $gasigfig = max($reqsigfigs, strlen(rtrim($absgivenans,'0')));
         } else {
-          if (abs($absgivenans)<1) {
+          // Stripping leading zeroes from "0." leaves a bare dot.
+          // Use the original number for the magnitude check.
+          if (abs($givenunits[2])<1) {
               $gasigfig = strlen(ltrim(substr($absgivenans,$gadploc+1),'0'));
           } else {
               $gasigfig = strlen(ltrim($absgivenans,'0'))-1;
@@ -756,7 +794,7 @@ function checkunitssigfigs($givenunits, $ansunits, $reqsigfigs, $exactsigfig, $r
           if ($anans != 0 && $reqsigfigoffset>0 && $gasigfig > $reqsigfigs + $reqsigfigoffset) {return false;} //too many sigfigs
         }
       } else {
-          $absgivenans = str_replace('-', '', $givenunits[2]);
+          $absgivenans = ltrim($givenunits[2], '+-0');
           $gadploc = strpos($absgivenans, '.');
           if ($gadploc === false) { //no decimal place
             if (strlen(rtrim($absgivenans,'0')) > $reqsigfigs || 

@@ -49,6 +49,7 @@ function stemStudioTemplatePage(string $text,string $png,int $page,string $title
         try {
             return stemStudioSlopePage($text,file_get_contents($png),$page,$title,$reader);
         } catch (RuntimeException | InvalidArgumentException | JsonException | TypeError | ValueError $e) {
+            if ($e instanceof StemStudioModelRetry && $e->throttled) throw $e;
             return null;
         }
     }
@@ -285,6 +286,7 @@ TASK."\n".$task,['page'=>$page],$reader,$schema,['type'=>'image','source'=>['typ
         unset($q);
         return ['title'=>$title,'questions'=>$questions,'sourceLabel'=>$title,'reviewNotes'=>''];
     } catch (RuntimeException | InvalidArgumentException | JsonException | TypeError | ValueError $e) {
+        if ($e instanceof StemStudioModelRetry && $e->throttled) throw $e;
         return null;
     }
 }

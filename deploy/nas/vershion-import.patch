@@ -1,0 +1,204 @@
+--- a/src/ai.rs
++++ b/src/ai.rs
+@@ -24,2 +24,3 @@
+ include!("ai/worksheet-reference.rs");
++include!("ai/worksheet-pages.rs");
+ mod directions;
+@@ -2517,4 +2518,8 @@
+ pub async fn convert_page_in_async(bytes: &[u8], mime: &str, hint: &str, cfg: &AiCfg, page_no: usize, context: Option<&crate::ditto::DocContext>) -> Result<Converted, String> {
++    convert_page_with_read(bytes, mime, hint, cfg, page_no, context, WorksheetPageRead::default()).await
++}
++
++async fn convert_page_with_read(bytes: &[u8], mime: &str, hint: &str, cfg: &AiCfg, page_no: usize, context: Option<&crate::ditto::DocContext>, read: WorksheetPageRead<'_>) -> Result<Converted, String> {
+     #[cfg(not(target_arch = "wasm32"))]
+-    let page_started = std::time::Instant::now();
++    let page_started = read.started.unwrap_or_else(std::time::Instant::now);
+     #[cfg(not(target_arch = "wasm32"))]
+@@ -2524,3 +2529,6 @@
+     let prompt = page_prompt(hint, context, page_no);
+-    let raw = transcribe_checked_async(bytes, mime, &cfg.with_step("convert"), &prompt).await?;
++    let raw = match read.ready {
++        Some(result) => result?,
++        None => transcribe_checked_async(bytes, mime, &cfg.with_step("convert"), &prompt).await?,
++    };
+     let raw = repair_structure(raw, bytes, mime, cfg, &prompt).await;
+@@ -2537,2 +2545,3 @@
+     let raw = worksheet_reference::group_panel(&raw, page_no).unwrap_or(raw);
++    if let Some(ready) = read.on_text { ready(&raw); }
+     let (raw, review) = review_source_figure_boxes(raw, bytes, mime, cfg, page_no).await;
+@@ -2562,2 +2571,8 @@
+     let mut context = crate::ditto::DocContext { document: document.to_string(), directions: Vec::new() };
++    #[cfg(not(target_arch = "wasm32"))]
++    if pages.len() == 2 && worksheet_pages::enabled() {
++        let mut pair = worksheet_pages::pair(pages, hint, cfg, &context, progress);
++        if let [Ok(prev), Ok(next)] = pair.as_mut_slice() { join_page_break(prev, next, 1); }
++        return pair;
++    }
+     let mut out = Vec::with_capacity(pages.len());
+--- a/src/ai/source_scope.rs
++++ b/src/ai/source_scope.rs
+@@ -36,3 +36,3 @@
+     image_evidence: Value,
+-    replies: Vec<Value>,
++    pub(super) replies: Vec<Value>,
+     /// Unverified clipped-ink reports whose unchanged bounds prompted one reconsideration.
+@@ -300,2 +300,11 @@
+     };
++    // Preserve the actual outer labels of embedded earth science figures.
++    // They can propose controls, never certify a crop or an answer.
++    let instruction = if crate::env_var("VERSHION_WORKSHEET_PICTURES").is_ok() && crops.as_array().is_some_and(|a|
++        a.iter().any(|c| c["figure"]["alt"].as_str().is_some_and(|s| {
++            let lower = s.to_lowercase();
++            lower.contains("rock layer") || lower.contains("rock cycle") || lower.contains("strata")
++        }))) {
++        format!("{instruction}\nFor any rock-section or rock-cycle figure, check its outer title and legend for clipping. At the end of that figure's outer_ink.evidence add [title=the exact printed title] (empty value if absent). For stratigraphic sections also add [layers=first rock|second rock|...] with the exact rock names in A, B, C, ... legend order, excluding the letters, fault and dyke. Copy visible words only. Never supply a formation order or fill a blank.")
++    } else { instruction };
+     let cfg = cfg.with_output(schema);
+--- a/src/figures/mod.rs
++++ b/src/figures/mod.rs
+@@ -1277,8 +1277,47 @@
+ pub(crate) fn fontdb() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
+-    static DB: std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>> = std::sync::OnceLock::new();
+-    DB.get_or_init(|| {
++    figure_fonts(false)
++}
++
++// Directory iteration order varies between overlay filesystems. The SVG
++// rasterizer takes the first suitable fallback, so the same superscripts
++// could change typeface and invalidate a saved visual audit.
++fn append_system_faces(
++    db: &mut resvg::usvg::fontdb::Database,
++    system: &resvg::usvg::fontdb::Database,
++) {
++    use resvg::usvg::fontdb::{ID, Source};
++    let mut faces: Vec<_> = system.faces().cloned().collect();
++    faces.sort_by_cached_key(|face| {
++        let file = match &face.source {
++            Source::File(path) => path.clone(),
++            _ => std::path::PathBuf::from(&face.post_script_name),
++        };
++        (file, face.index, face.post_script_name.clone())
++    });
++    for mut face in faces {
++        face.id = ID::dummy();
++        db.push_face_info(face);
++    }
++}
++
++// Keep the original worksheet font metrics for print science diagrams even
++// on the small server image, without changing typography for other figures.
++fn figure_fonts(print: bool) -> std::sync::Arc<resvg::usvg::fontdb::Database> {
++    type Fonts = std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>>;
++    static DB: Fonts = Fonts::new();
++    static PRINT: Fonts = Fonts::new();
++    let fonts = if print { &PRINT } else { &DB };
++    fonts.get_or_init(|| {
+         use crate::fonts::{Face, family_name};
+         let mut db = resvg::usvg::fontdb::Database::new();
++        if print {
++            db.load_font_data(include_bytes!("../../assets/fonts/NotoSans-Variable.ttf").to_vec());
++            for face in [Face::NotoMedium, Face::NotoSemibold, Face::NotoBold, Face::NotoExtraBold] {
++                db.load_font_data(face.bytes().to_vec());
++            }
++        }
+-        db.load_system_fonts();
++        let mut system = resvg::usvg::fontdb::Database::new();
++        system.load_system_fonts();
++        append_system_faces(&mut db, &system);
+         // Each distinct face once: on the web a face that was not fetched shares its stand-in's
+         // bytes, so it adds nothing and its text falls back to the generic family below.
+@@ -1350,5 +1389,14 @@
+ /// Rasterize SVG to PNG at `scale`x its natural size. System fonts are loaded for text.
++pub fn figure_png(id: &str, p: &Params, svg: &str, scale: f32) -> Result<Vec<u8>, String> {
++    let print = matches!(id, "strata" | "earth-cycles" | "soil-texture") && p.s("style") == "Print";
++    raster(svg, scale, print)
++}
++
+ pub fn to_png(svg: &str, scale: f32) -> Result<Vec<u8>, String> {
++    raster(svg, scale, false)
++}
++
++fn raster(svg: &str, scale: f32, print: bool) -> Result<Vec<u8>, String> {
+     let mut opt = resvg::usvg::Options::default();
+-    opt.fontdb = fontdb();
++    opt.fontdb = figure_fonts(print);
+     let continuous = continuous_crisp_gridlines(svg, scale);
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -99,3 +99,3 @@
+         }
+-        let png = figures::to_png(&svg, 1.5).expect("render");
++        let png = figures::figure_png(&id, &p, &svg, 1.5).expect("render");
+         std::fs::write(vershion::env_var("VERSHION_OUT").expect("VERSHION_OUT"), png).expect("write");
+--- a/src/figure_agent.rs
++++ b/src/figure_agent.rs
+@@ -480,3 +480,3 @@
+     let svg=if drawing.is_some(){figures::svg::annotate(&svg,d.title,d.blurb)}else{svg};
+-    let png = figures::to_png(&svg, 1.0).map_err(|e| format!("render failed: {e}"))?;
++    let png = figures::figure_png(id, &p, &svg, 1.0).map_err(|e| format!("render failed: {e}"))?;
+     let png = flatten_white(&png).unwrap_or(png);
+--- a/src/figures/physics.rs
++++ b/src/figures/physics.rs
+@@ -9,2 +9,3 @@
+ mod mech;
++pub(crate) use mech::block_export;
+ mod mechanics_figures;
+--- a/src/figures/physics/mech.rs
++++ b/src/figures/physics/mech.rs
+@@ -182,2 +182,8 @@
+     }
++}
++
++// Reproduce the original desktop export for matching. The normal
++// student renderer still adds space for labels at the edge of the page.
++pub(crate) fn block_export(p: &Params) -> String {
++    fbd_draw(p, &fbd_geo_flag(p, false))
+ }
+--- a/src/figures/earth/strata.rs
++++ b/src/figures/earth/strata.rs
+@@ -98,7 +98,9 @@
+     let mut v: Vec<String> = (0..n).rev().map(|k| ((b'A' + k as u8) as char).to_string()).collect();
+-    if structure == 3 {
+-        v.push("F".into());
+-    }
+-    if dyke {
+-        v.push("D".into());
++    // Both cross all beds but never intersect each other. Use names when
++    // D or F is already a bed label and never assert an order between them.
++    match (structure == 3, dyke) {
++        (true, true) => v.push("fault and dyke".into()),
++        (true, false) => v.push(if n >= 6 { "fault" } else { "F" }.into()),
++        (false, true) => v.push(if n >= 4 { "dyke" } else { "D" }.into()),
++        (false, false) => {}
+     }
+@@ -213,3 +215,3 @@
+             (false, true) => "The dyke cuts every layer, so it is younger than all of them.",
+-            (true, true) => "The fault and the dyke each cut every layer they cross, so both are younger than all of the layers.",
++            (true, true) => "Both cut all beds. They do not intersect, so either event could be younger.",
+         };
+@@ -234,4 +236,6 @@
+         assert_eq!(order(3, 3, false), vec!["C", "B", "A", "F"]);
+-        assert_eq!(order(2, 3, true), vec!["B", "A", "F", "D"]);
++        assert_eq!(order(2, 3, true), vec!["B", "A", "fault and dyke"]);
+         assert_eq!(order(2, 1, true), vec!["B", "A", "D"]);
++        assert_eq!(order(4, 0, true).last().unwrap(), "dyke");
++        assert_eq!(order(6, 3, false).last().unwrap(), "fault");
+     }
+@@ -271,3 +275,3 @@
+         let svg = render(&p);
+-        assert!(svg.contains("Oldest to youngest: E, D, C, B, A, F, D") && svg.contains(">Fault<") && svg.contains("Dyke (igneous intrusion)"));
++        assert!(svg.contains("Oldest to youngest: E, D, C, B, A, fault and dyke") && svg.contains(">Fault<") && svg.contains("Dyke (igneous intrusion)"));
+     }
+@@ -281,3 +285,4 @@
+         assert!(student.contains(">Sandstone<") && student.contains("Oldest to youngest:") && !student.contains("superposition") && !student.contains("younger"));
+-        assert!(!student.contains("A, F") && key.contains("E, D, C, B, A, F, D"));
++        assert!(!student.contains("A, F") && key.contains("E, D, C, B, A, fault and dyke"));
++        assert!(!student.contains("do not intersect") && key.contains("either event could be younger"));
+         assert_eq!(size_of(&student), size_of(&key));
+--- a/src/figures/faq.rs
++++ b/src/figures/faq.rs
+@@ -3239,3 +3239,3 @@
+         q: "How are the layers dated?",
+-        a: "The lowest layer formed first, so the order runs from the bottom up (the law of superposition). A fault or dyke that cuts layers is younger than every layer it cuts.",
++        a: "The lowest layer formed first, so the order runs from the bottom up (the law of superposition). A fault or dyke that cuts layers is younger than every layer it cuts. In this drawing the fault and dyke do not intersect, so their relative ages are unknown.",
+     },

@@ -141,7 +141,7 @@ import StemHint from '@/components/question/StemHint.vue';
 import StemGradePreview from '@/components/question/StemGradePreview.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
-import { mayShowScore, scoreStatus } from '@/mixins/scoreStatus';
+import { firstOpenHomework, mayShowScore, scoreStatus } from '@/mixins/scoreStatus';
 import { workAfter } from '@/mixins/submitInMenu';
 import { comesBack } from '@/mixins/comesBack';
 
@@ -302,8 +302,7 @@ export default {
     },
     firstOpen () {
       // the first question that is neither right, nor with the teacher, nor out of tries; -1 when there is none
-      return store.assessInfo.questions.findIndex(q => !(q.withdrawn > 0 || (q.try > 0 && (!q.canretry_primary ||
-        q.rawscore > 0.99 || Object.values(q.parts || {}).some(part => part.req_manual)))));
+      return firstOpenHomework(store.assessInfo.questions);
     },
     allFinished () {
       return this.homework && this.firstOpen === -1;

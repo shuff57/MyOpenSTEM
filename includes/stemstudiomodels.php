@@ -69,12 +69,18 @@ function stemStudioCanGradeWithAi(): bool {
 
 function stemStudioAiRequest(string $provider, string $path, ?array $payload, int $timeout): array {
     global $CFG;
+    if (StemStudioWorksheetModels::$importBudget?->stopped) {
+        throw new StemStudioModelRetry(_('The worksheet import reached its rate limit. Try again in a moment.'),60,true);
+    }
     // Scoring-time calls cap the wait so a student's submission stays responsive.
     if (isset($GLOBALS['stemStudioModelTimeoutCap'])) $timeout = min($timeout, (int)$GLOBALS['stemStudioModelTimeoutCap']);
     $headers = ['Content-Type: application/json'];
     if ($provider==='cheaper' && StemStudioWorksheetModels::$active && $path==='/chat/completions') {
         $url=StemStudioWorksheetModels::base().$path;
         $headers[]='Authorization: Bearer '.StemStudioWorksheetModels::key();
+        // The complete JSON body is already in memory. Send a large page
+        // and its crops immediately even if the proxy ignores 100-continue.
+        $headers[]='Expect:';
         $protocols=str_starts_with($url,'https:') ? CURLPROTO_HTTPS : CURLPROTO_HTTP;
     } elseif ($provider === 'claude') {
         $url = 'https://api.anthropic.com' . $path;
@@ -119,9 +125,15 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
     $curl = curl_init($url);
     curl_setopt_array($curl, $options);
     $meter = ($provider==='cheaper' || ($provider === 'claude' && $path === '/v1/messages')) ? StemStudioUsage::$active : null;
-    $call = $meter?->start($payload['model']);
-    $response = StemStudioParallel::send($curl);
+    // A second check can be queued while another worker is failing.
+    // Record an attempt only when the scheduler actually dispatches it.
+    $call = null;
+    $start = $meter ? static function () use ($meter, &$call, $payload) {
+        $call = $meter->start($payload['model']);
+    } : null;
+    $response = StemStudioParallel::send($curl, $start);
     $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    if ($status===429 && StemStudioWorksheetModels::$importBudget) StemStudioWorksheetModels::$importBudget->stopped=true;
     if ($meter) {
         $reply = is_string($response) ? json_decode($response, true) : null;
         $meter->end($call, $status, is_array($reply) ? $reply : null);
@@ -238,7 +250,8 @@ function stemStudioOpenAiStrict(array $schema): bool {
 }
 
 // Model and credential selection is controlled by site settings, independently of request data.
-function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null, ?array $attachment = null): array {
+function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null,
+    ?array $attachment = null, bool $pairedLabels = false): array {
     if (!stemStudioModelReady($task)) {
         throw new RuntimeException(_('The site administrator has not configured an AI model for this task.'));
     }
@@ -253,7 +266,7 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
     $blocks = $attachment === null ? [] : (array_is_list($attachment) ? $attachment : [$attachment]);
     $userMessage = ['role'=>'user', 'content'=>$blocks ? [...$blocks, ['type'=>'text','text'=>$text]] : $text];
     if ($provider==='cheaper' && StemStudioWorksheetModels::$active) {
-        $payload=StemStudioWorksheetModels::payload($model,$instruction,$text,$blocks,$schema);
+        $payload=StemStudioWorksheetModels::payload($model,$instruction,$text,$blocks,$schema,$pairedLabels);
         $reply=stemStudioAiRequest($provider,'/chat/completions',$payload,150);
         if (($reply['choices'][0]['finish_reason']??'')!=='stop') throw new RuntimeException('Incomplete worksheet response');
         $message=$reply['choices'][0]['message']['content']??'';
@@ -303,8 +316,12 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
     }
     $message = preg_replace('/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/i', '', trim($message));
     $decoded = json_decode($message, true, 32);
+    if ($decoded===null && $provider==='cheaper' && StemStudioWorksheetModels::$active &&
+        class_exists(StemStudioGuideReview::class,false)) {
+        $decoded=StemStudioGuideReview::completeRows($instruction,$content,$message);
+    }
     if (!is_array($decoded) || array_is_list($decoded)) {
-        throw new RuntimeException(_('The AI model returned an invalid result. Try again.'));
+        throw new StemStudioBadReply(_('The AI model returned an invalid result. Try again.'));
     }
     return $decoded;
 }

@@ -17,6 +17,124 @@ class DrawingScorePart implements ScorePart
         $this->scoreQuestionParams = $scoreQuestionParams;
     }
 
+    // The accessible editor sends both the student's expression and its
+    // pixel coordinate. Recompute using our numeric parser, without question
+    // variables, user functions, scripts or the general question interpreter.
+    private static function studioPlotCoordinate(string $text): ?float
+    {
+        $text = trim(preg_replace('/[\p{Z}\x{FEFF}\x09-\x0d]/u', ' ', $text), ' ');
+        $text = preg_replace('/\bMath\.(?=[a-z])/', '', str_replace('−', '-', $text));
+        if ($text === '' || strlen($text) > 512 ||
+            preg_match('~[^A-Za-z0-9._ +*/^!|()\[\]-]|[+*/^-]$|\( *\)|\[ *\]|[0-9.] +[0-9.]|\.[0-9]*\.|(?<![0-9])\.(?![0-9])~D', $text)) {
+            return null;
+        }
+        // Match the keyboard editor's compact numeric exponents. A standalone e stays Euler's number.
+        if (preg_match('/[0-9]\.?e(?!xp|\s*\^|[+-]?[0-9]+(?![0-9.]))/i', $text)) return null;
+        $text = preg_replace('/([0-9.])e(?=[+-]?[0-9])/', '$1E', $text);
+        if (preg_match('~^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:E[+-]?[0-9]+)?$~D', $text)) {
+            return is_finite((float)$text) ? (float)$text : null;
+        }
+        // The general math parser tolerates some incomplete groups. A plot
+        // coordinate must be one complete finite real expression.
+        $stack = [];
+        foreach (str_split($text) as $ch) {
+            if ($ch === '(' || $ch === '[') {
+                $stack[] = $ch === '(' ? ')' : ']';
+            } elseif (($ch === ')' || $ch === ']') && array_pop($stack) !== $ch) {
+                return null;
+            }
+        }
+        if ($stack || substr_count($text, '|') % 2 || str_contains($text, '||')) return null;
+        // PHP sign() treats zero as positive. sgn() matches Math.sign for a zero input.
+        // Keep sign as the spelling in student responses.
+        if (stripos($text, 'sgn') !== false) return null;
+        $text = str_ireplace('sign', 'sgn', $text);
+        try {
+            $parser = new \MathParser('', [
+                'arcsinh','arccosh','arctanh','arcsech','arccsch','arccoth','arcsin','arccos','arctan',
+                'arcsec','arccsc','arccot','root','sqrt','sgn','sinh','cosh','tanh','sech','csch','coth',
+                'abs','sin','cos','tan','sec','csc','cot','exp','log','div','ln'
+            ]);
+            $parser->parse($text);
+            $value = $parser->evaluate();
+            return (is_float($value) || is_int($value)) && is_finite($value) ? (float)$value : null;
+        } catch (\Throwable $error) {
+            return null;
+        }
+    }
+
+    // Five drawing layers, optionally followed by the accessible editor's
+    // text fields. Check each complete object before any float conversion.
+    private static function validStudioPlot($raw, string $mode, ?array &$marks=null): bool
+    {
+        if (!is_string($raw)) return false;
+        if ($raw === '') return true;
+        $fields = explode(';;', $raw, 7);
+        if (count($fields) < 5 || count($fields) > 6) return false;
+        $layer = $mode === 'dot' ? 1 : 3;
+        for ($i = 0; $i < 5; $i++) {
+            if ($i !== $layer && $fields[$i] !== '') return false;
+        }
+        $tag = ['dot'=>'1', 'line'=>'5', 'lineseg'=>'5.3', 'vector'=>'5.4'][$mode];
+        $objects = $fields[$layer];
+        $pixels = [];
+        if ($objects !== '') {
+            if (!str_starts_with($objects, '(') || !str_ends_with($objects, ')')) return false;
+            foreach (explode('),(', substr($objects, 1, -1)) as $tuple) {
+                $values = explode(',', $tuple);
+                if ($layer === 3 && array_shift($values) !== $tag) return false;
+                if (count($values) !== ($layer === 1 ? 2 : 4)) return false;
+                foreach ($values as $pixel) {
+                    if (!preg_match('/^-?[0-9]+(?:\.[0-9]+)?$/D', $pixel) || !is_finite((float)$pixel)) return false;
+                }
+                $pixels[] = $values;
+                if ($marks!==null) {
+                    $mark=[];
+                    foreach ($values as $k=>$px) $mark[]=((float)$px-225)/($k%2?-22:22);
+                    $marks[]=$mark;
+                }
+            }
+        }
+        if (($fields[5] ?? '') !== '') {
+            // Keep the exact keyboard text for a retry.
+            $rows = json_decode('['.$fields[5].']', false, 4);
+            if (!is_array($rows)) return false;
+            $pair = '\(([^,]+),([^,]+)\)';
+            $pattern = '/^\s*'.$pair.($layer === 1 ? '' : '\s*,\s*'.$pair).'\s*$/uD';
+            $i = 0;
+            foreach ($rows as $row) {
+                if (!is_array($row) || count($row) !== 2 || !is_numeric($row[0]) ||
+                    (string)$row[0] !== $tag || !is_string($row[1])) return false;
+                if (trim($row[1]) === '') continue;
+                // The client may encode a pair and drop an unmatched third
+                // coordinate. Require the same number of complete pairs.
+                if (!isset($pixels[$i]) || !preg_match($pattern, $row[1], $coords)) return false;
+                foreach (array_slice($coords, 1) as $k=>$coord) {
+                    $value = self::studioPlotCoordinate($coord);
+                    // Typed coordinates map to rounded pixels on
+                    // the fixed -10..10 grid with a five-pixel margin.
+                    if ($value === null || abs($pixels[$i][$k] -
+                        (225 + ($k % 2 ? -22 : 22) * $value)) > .5000001) return false;
+                    // An exact keyboard response uses the evaluated value,
+                    // even if the wrong value rounds to the same screen pixel.
+                    if ($marks!==null) $marks[$i][$k]=$value;
+                }
+                ++$i;
+            }
+            if ($i !== count($pixels)) return false;
+        }
+        return true;
+    }
+
+    // The private teacher trial uses the same validated packet and matching
+    // decisions. A learner receives only the score through getResult().
+    public static function studioPlotResult(\StudioPlotGrading $rule, string $raw): ?array
+    {
+        $marks=[];
+        if (!self::validStudioPlot($raw,$rule->mode(),$marks)) return null;
+        return $rule->evaluate($marks);
+    }
+
     public function getResult(): ScorePartResult
     {
         global $mathfuncs;
@@ -52,6 +170,39 @@ class DrawingScorePart implements ScorePart
         }
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
+
+        $rule=$options['studioPlotRules']??null;
+        if ($scoremethod==='studioplot1' && !$rule) {
+            $scorePartResult->setScoreMessages(_('This plot’s grading settings need review.'));
+            return $scorePartResult->setRawScore(0);
+        }
+        if ($rule && !$multi && is_string($givenans)) {
+            $result=self::studioPlotResult($rule,$givenans);
+            if ($result!==null) {
+                $scorePartResult->setLastAnswerAsGiven($givenans);
+                return $scorePartResult->setRawScore($result['credit']);
+            }
+        }
+        if ($rule || (!$multi && isset($options['studioPlot']) && !self::validStudioPlot($givenans,$options['studioPlot']))) {
+            $scorePartResult->setScoreMessages(_('Check your plotted coordinates. Redraw any incomplete marks.'));
+            return $scorePartResult->setRawScore(0);
+        }
+        if ($scoremethod === 'studiosketch') {
+            require_once __DIR__ . '/../../../includes/stemstudiosketch.php';
+            try {
+                $drawing = stemStudioSketchAnswer($givenans, stemStudioNativeSketch($answerformat, $grid));
+            } catch (\InvalidArgumentException $error) {
+                // Never store arbitrary invalid data as a drawing or silently
+                // turn part of an oversized submission into a valid response.
+                $scorePartResult->setLastAnswerAsGiven('!studiosketch:' . $error->getCode());
+                $scorePartResult->setScoreMessages($error->getMessage());
+                return $scorePartResult->setRawScore(0);
+            }
+            $scorePartResult->setLastAnswerAsGiven($drawing);
+            if ($drawing === '') return $scorePartResult->setRawScore(0);
+            $GLOBALS['questionmanualgrade'] = true;
+            return $scorePartResult->setRequiresManualGrading(true)->setRawScore(-2);
+        }
 
         $scorePartResult->setLastAnswerAsGiven($givenans);
         if (isset($overridescore) && is_numeric($overridescore)) {

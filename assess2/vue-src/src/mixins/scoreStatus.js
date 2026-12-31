@@ -1,3 +1,17 @@
+// A lightly weighted mark can put a partial score close to either endpoint.
+// Only questions whose scorer opts in use exact completion.
+export function creditStatus (qdata, raw) {
+  if (qdata.exact_completion === true) {
+    return Number(raw) === 1 ? 'correct' : raw <= 0 ? 'incorrect' : 'partial';
+  }
+  return raw > 0.99 ? 'correct' : raw < 0.01 ? 'incorrect' : 'partial';
+}
+
+export function firstOpenHomework (questions) {
+  return questions.findIndex(q => !(q.withdrawn > 0 || (q.try > 0 && (!q.canretry_primary ||
+    creditStatus(q, q.rawscore) === 'correct' || Object.values(q.parts || {}).some(part => part.req_manual)))));
+}
+
 /**
  * What a question's last score comes to: 'correct', 'incorrect', 'partial' or 'neutral' (nothing to say yet), and
  * which of its parts to go back to.
@@ -28,12 +42,12 @@ export function scoreStatus (qdata, showScores) {
       } else if (qdata.parts[i].req_manual) {
         lasttried = i;
         pending++;
-      } else if (qdata.parts[i].rawscore > 0.99) {
+      } else if (creditStatus(qdata, qdata.parts[i].rawscore) === 'correct') {
         lasttried = i;
         correct++;
       } else {
         lasttried = i;
-        if (qdata.parts[i].rawscore < 0.01) {
+        if (creditStatus(qdata, qdata.parts[i].rawscore) === 'incorrect') {
           incorrect++; // only count as totally incorrect if 0
         }
         if (firstincorrect < 0) {
@@ -48,13 +62,7 @@ export function scoreStatus (qdata, showScores) {
     if (pending > 0 && correct + pending === partcount - zeroweight) {
       statusgeneral = 'neutral';
     } else if (qdata.singlescore && pending === 0) {
-      if (qdata.rawscore > 0.99) {
-        statusgeneral = 'correct';
-      } else if (qdata.rawscore < 0.01) {
-        statusgeneral = 'incorrect';
-      } else {
-        statusgeneral = 'partial';
-      }
+      statusgeneral = creditStatus(qdata, qdata.rawscore);
     } else {
       statusgeneral = 'partial';
       if (correct === qdata.parts.length - zeroweight) {

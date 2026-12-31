@@ -87,8 +87,10 @@ function stemRetryCount($questions, $maxtries)
     foreach ($questions as $q) {
         $qver = end($q['question_versions']);
         $max = $maxtries[$qver['qid'] ?? 0] ?? null;
+        $exact = !empty($qver['exact_completion']);
+        $score = $q['rawscore'] ?? 1;
         // withdrawn, already full credit, or the answer was shown
-        if ($max === null || ($q['rawscore'] ?? 1) > 0.99 || !empty($qver['jumptoans'])) {
+        if ($max === null || ($exact ? $score >= 1 : $score > .99) || !empty($qver['jumptoans'])) {
             continue;
         }
         $override = $qver['scoreoverride'] ?? [];
@@ -108,7 +110,7 @@ function stemRetryCount($questions, $maxtries)
             $last = $part ? end($part) : [];
             $raw = $last['raw'] ?? 0;
             // -2 waits for the teacher
-            if ($raw >= 0 && $raw < .99 && ($max == 0 || count($part) < $max)) {
+            if ($raw >= 0 && $raw < ($exact ? 1 : .99) && ($max == 0 || count($part) < $max)) {
                 $n++;
                 break;
             }

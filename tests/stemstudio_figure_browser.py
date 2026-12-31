@@ -22,7 +22,8 @@ HTML = """<!doctype html><html><head><meta name="viewport" content="width=device
 <script type="module">
 import {builder} from '/javascript/stemstudio-builder.js';
 import {isActivity} from '/javascript/stemstudio-activities.js';
-import {reviewMessage} from '/javascript/stemstudio-review.js';
+import {awaitsApproval,choiceFields,clearWorksheetCheck,partLimit,reviewMessage} from '/javascript/stemstudio-review.js';
+const worksheetReviews=new WeakMap();
 """ + HELPERS + """
 const root=document.querySelector('#stem-studio');
 const byId=id=>document.getElementById('studio-'+id)||{};
@@ -37,10 +38,13 @@ window.startMultipart=()=>{
 };
 const edit=builder({root,byId,node,button,field,state,run:(_title,fn)=>fn(),renderDraft,
     api:async(action,body)=>(await fetch('/'+action,{method:'POST',body:JSON.stringify(body)})).json(),
-    message:msg=>{throw new Error(msg)},invalidateDraft(){window.changes++;},cropSources:new WeakMap()});
+    message:msg=>{throw new Error(msg)},invalidateDraft,cropSources:new WeakMap()});
 const types={essay:'Essay',string:'Text',multipart:'Multipart',number:'Number'};
 const editor=edit;
-function invalidateDraft(){window.changes++;}
+function invalidateDraft(){
+    for (const q of state.draft.questions) worksheetReviews.get(q)?.edited();
+    window.changes++;
+}
 """ + QUESTION + """
 window.startEssay=(referenceKey,points=1)=>{
     for(const key of Object.keys(item)) delete item[key];

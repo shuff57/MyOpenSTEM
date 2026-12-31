@@ -183,9 +183,9 @@ if ($myrights<20) {
         $parts_to_score[$pn] = true;
       };
     }
-    $res = $a2->scoreQuestion($qn, $parts_to_score);
+    $res = $a2->scoreEmbeddedQuestion($qn, $parts_to_score);
 
-	$scoretot = round(array_sum($res['scores']), 2);
+	$scoretot = $res['exact_completion'] ? round($res['score'], 4) : $res['score'];
 	$score = $scoretot . '/1';
 	if (count($res['scores'])>1) {
 		$weightTot = array_sum($res['answeights']);
@@ -304,7 +304,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
   $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 }
 
-$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v=041522" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/assess2supp.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 $placeinhead .= '<style>form > hr { border: 0; border-bottom: 1px solid #ddd;}</style>';

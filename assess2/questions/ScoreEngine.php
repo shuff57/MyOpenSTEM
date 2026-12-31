@@ -328,12 +328,19 @@ class ScoreEngine
          *
          * FIXME: Need to handle conditional questions.
          */
+        // Use the resolved control, including questions loaded from the DB.
+        $varsForScorepart['gradedFigure'] = \AssessUtils::isGradedFigure($quesData);
+        $varsForScorepart['studioPlot'] = \AssessUtils::studioPlotMode($quesData);
+        $varsForScorepart['studioPlotRules'] = \AssessUtils::studioPlotRules($quesData);
         $scoreQuestionParams->setVarsForScorePart($varsForScorepart);
 
         if ($quesData['qtype'] == "multipart") {
             $scoreResult = $this->scorePartMultiPart($scoreQuestionParams,
                 $additionalVarsForScoring,
                 $stuanswers, $quesData['qtype']);
+            if (isset($stemblankone) && is_array($stemblankone)) {
+                $scoreResult['blankOneParts'] = $stemblankone;
+            }
         } else {
             $scoreResult = $this->scorePartNonMultiPart($scoreQuestionParams, $quesData);
             if ($quesData['qtype'] == "conditional" && isset($anstypes)) {
@@ -749,9 +756,15 @@ class ScoreEngine
 
             $liveParts[$partnum] = !$scoreQuestionParams->getIsRescore();
             $raw[$partnum] = 0;
+            // A failing scorer must never inherit credit, the answer or
+            // format feedback from the preceding part.
+            $scorePartResult = null;
             try {
               $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
               $scorePartResult = $scorePart->getResult();
+              if ($anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch' && $scorePartResult->getScoreMessages()) {
+                  $this->addError(sprintf(_('Part %d'), $partnum + 1) . ' — ' . $scorePartResult->getScoreMessages());
+              }
             } catch (\Throwable $t) {
                 $this->addError(
                     _('Caught error while scoring parts in this question: ')
@@ -773,6 +786,11 @@ class ScoreEngine
             }
             
 
+            // A scatter plot may share a question with a written line of fit.
+            // AssessRecord applies the part points later (e.g. 1/6 of 6).
+            $figurePart = $qtype === 'multipart' && $anstype === 'string'
+                && ($optionsPack['answerformat'][$partnum] ?? '') === 'figurepoints'
+                && $scoremethodwhole !== 'acct';
             if ($scoremethodwhole == 'acct') {
                 if (($anstype == 'string' || $anstype == 'number') && $answer[$partnum] === '') {
                     $scores[$partnum] = $raw[$partnum] - 1;  //0 if correct, -1 if wrong
@@ -787,10 +805,11 @@ class ScoreEngine
                     $accpts++;
                 }
             } else {
-                $scores[$partnum] = ($raw[$partnum] < 0) ? 0 : round($raw[$partnum] * $answeights[$partnum]/$answeightTot, 4);
+                $share = ($raw[$partnum] < 0) ? 0 : $raw[$partnum] * $answeights[$partnum]/$answeightTot;
+                $scores[$partnum] = $figurePart ? $share : round($share, 4);
             }
 
-            $raw[$partnum] = round($raw[$partnum], 2);
+            if (!$figurePart) $raw[$partnum] = round($raw[$partnum], 2);
             if (isset($scorePartResult)) {
                 $partLastAnswerAsGiven[$partnum] = $scorePartResult->getLastAnswerAsGiven();
                 $partLastAnswerAsNumber[$partnum] = $scorePartResult->getLastAnswerAsNumber();
@@ -887,20 +906,30 @@ class ScoreEngine
             ->setAnswerType($qdata['qtype'])
             ->setIsMultiPartQuestion(false);
 
-        $scorePartResults = false;
-        try {
-            $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
-            $scorePartResult = $scorePart->getResult();
-            $score = $scorePartResult->getRawScore();
-        } catch (\Throwable $t) {
-            $this->addError(
-                _('Caught error while scoring parts in this question: ')
-                . $t->getMessage()
-                . ' on line '
-                . $t->getLine()
-                . ' of '
-                . basename($t->getFile())
-                );
+        $scorePartResult = null;
+        $score = 0;
+        if (!isset($optionsPack['studioPlotRules']) && \AssessUtils::hasStudioPlotPolicy($qdata)) {
+            unset($overridescore);
+            $this->addError(_('This plot’s grading settings need review.'));
+        } else {
+            try {
+                $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
+                $scorePartResult = $scorePart->getResult();
+                if ($qdata['qtype'] === 'draw' && (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))
+                    && $scorePartResult->getScoreMessages()) {
+                    $this->addError($scorePartResult->getScoreMessages());
+                }
+                $score = $scorePartResult->getRawScore();
+            } catch (\Throwable $t) {
+                $this->addError(
+                    _('Caught error while scoring parts in this question: ')
+                    . $t->getMessage()
+                    . ' on line '
+                    . $t->getLine()
+                    . ' of '
+                    . basename($t->getFile())
+                    );
+            }
         }
 
         if (isset($scoremethod) && $scoremethod == "allornothing") {
@@ -912,9 +941,14 @@ class ScoreEngine
             $overridescore >= 0 && $overridescore<=1) {
             $score = $overridescore;
         } 
+        // Weighted figure fractions are multiplied by the assigned points
+        // downstream. Rounding 2/6 here would turn 10 out of 30 into 9.99.
+        // Keep the original precision for custom and legacy questions.
+        $precision = $qdata['qtype'] === 'string' && ($optionsPack['answerformat'] ?? '') === 'figurepoints' ? 4 : 3;
+        $credit = $optionsPack['gradedFigure'] ? (float)$score : round($score, $precision);
         $returnData = array(
-            'scores' => array(round($score, 3)),
-            'rawScores' => array(round($score, 3)),
+            'scores' => array($credit),
+            'rawScores' => array($credit),
             'lastAnswerAsGiven' => array(
                 $scorePartResult !== null ? $scorePartResult->getLastAnswerAsGiven() : ''
             ),

@@ -94,7 +94,7 @@ export default {
       ) {
         return null;
       }
-      return questions.filter(q => q.rawscore * 1 >= 0.999).length;
+      return questions.filter(q => q.rawscore * 1 >= (q.exact_completion === true ? 1 : 0.999)).length;
     },
     viewWorkType () {
       if (this.ainfo.viewingb === 'never') {

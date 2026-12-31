@@ -301,10 +301,11 @@ if (isset($_POST['toscoreqn'])) {
         $parts_to_score[$pn] = true;
       };
     }
-    $res = $a2->scoreQuestion($qn, $parts_to_score);
+    $res = $a2->scoreEmbeddedQuestion($qn, $parts_to_score);
     $jwtcontents = array(
         'id' => $qsid,
-        'score' => round(array_sum($res['scores']),2),
+        'score' => $res['score'],
+        'exact_completion' => $res['exact_completion'],
         'raw' => $res['raw'],
         'allans' => $res['allans'],
         'errors' => $res['errors'],
@@ -379,7 +380,7 @@ if (!empty($CFG['assess2-use-vue-dev'])) {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 }
 
-$placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v=091126" type="text/javascript"></script>';
+$placeinhead .= '<script src="' . $staticroot . '/javascript/assess2supp.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="' . $staticroot . '/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 
