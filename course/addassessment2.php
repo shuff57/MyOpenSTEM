@@ -166,17 +166,21 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		};
 
 		$DBH->beginTransaction();
-		// Hiding alone must not reapply form defaults or recalculate unfinished attempts.
-		if (isset($_GET['id']) && ($_POST['hideonly'] ?? '') === '1' && ($_POST['avail'] ?? '') === '0') {
+		// A visibility change alone must not reapply form defaults or recalculate unfinished attempts.
+		// Honor hide-only requests from pages opened before this update too.
+		$visibilityOnly = ($_POST['visibilityonly'] ?? '') === '1' ||
+			(($_POST['hideonly'] ?? '') === '1' && ($_POST['avail'] ?? '') === '0');
+		if (isset($_GET['id']) && $visibilityOnly && in_array($_POST['avail'] ?? '', ['0', '1'], true)) {
+			$availability = (int) $_POST['avail'];
 			$stm = $DBH->prepare("SELECT avail FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE");
 			$stm->execute([$assessmentId, $cid]);
 			$old = $stm->fetchColumn();
-			if ($old > 0) {
-				$stm = $DBH->prepare("UPDATE imas_assessments SET avail=0 WHERE id=? AND courseid=?");
-				$stm->execute([$assessmentId, $cid]);
+			if ($old !== false && (int) $old !== $availability) {
+				$stm = $DBH->prepare("UPDATE imas_assessments SET avail=? WHERE id=? AND courseid=?");
+				$stm->execute([$availability, $assessmentId, $cid]);
 				if ($taken) {
 					TeacherAuditLog::addTracking($cid, "Assessment Settings Change", $assessmentId,
-						['avail' => ['old' => $old, 'new' => 0]]);
+						['avail' => ['old' => $old, 'new' => $availability]]);
 				}
 			}
 			$DBH->commit();
@@ -1099,6 +1103,11 @@ document.addEventListener("DOMContentLoaded", function () {
 	// If this save will interrupt work, say so even after the teacher scrolls past the warning.
 	var save = bar.querySelector(".primary"), usual = save.textContent;
 	var hideLabel = '.json_encode(_('Save and hide')).';
+	var showLabel = '.json_encode(_('Save and show')).';
+	var started = '.json_encode(!empty($taken)).';
+	function saveLabel() {
+		return form.querySelector("#stem-hiding") ? hideLabel : form.querySelector("#stem-showing") ? showLabel : usual;
+	}
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
 	var uncertain = ""; // a save with no reply may have arrived
 	var dirty = function () { return !leaving && opened !== null && (typed || uncertain !== "" || held() !== opened); };
@@ -1107,7 +1116,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		setTimeout(function () {
 			if (opened === null || (happened && happened.type === "click" && bar.dataset.state === "failed")) { return; } // what went wrong stands until something is typed
 			var changed = sent !== null ? !waiting() : dirty();
-			var label = form.querySelector("#stem-hiding") ? hideLabel : usual;
+			var label = saveLabel();
 			if (save.textContent !== label) { save.textContent = label; }
 			stemSaveBar.state(bar, changed ? "changed" : sent !== null ? "saving" : "rest");
 			undo.hidden = !changed;
@@ -1132,27 +1141,31 @@ document.addEventListener("DOMContentLoaded", function () {
 		tinymce.on("AddEditor", function (e) { watch(e.editor); });
 	}
 	// Compare the actual payload, including the editors, for both a form submit and the leave dialog.
-	function markHideOnly(data) {
-		if (typed || uncertain === "full" || opened === null || data.get("avail") !== "0" || !form.querySelector("#stem-hiding")) { return; }
+	function markVisibilityOnly(data) {
+		if (!started || typed || uncertain === "full" || opened === null) { return; }
 		var prior = new URLSearchParams(opened), now = new URLSearchParams(data);
+		if (!["0", "1"].includes(now.get("avail"))) { return; }
+		// After a lost reply even switching back to the original choice may need to reach the server.
+		if (prior.get("avail") === now.get("avail") && uncertain !== "visibility") { return; }
 		// Legacy always-visible assignments have neither of the two radio buttons checked at first.
-		if (prior.get("avail") === "0") { return; }
+		if (!prior.has("avail") && now.get("avail") !== "0") { return; }
 		prior.delete("avail");
 		now.delete("avail");
 		editorStarts.forEach(function (start, name) {
 			if (prior.get(name) === start.original && now.get(name) === start.html) { now.set(name, start.original); }
 		});
-		if (prior.toString() === now.toString()) { data.set("hideonly", "1"); }
+		if (prior.toString() === now.toString()) { data.set("visibilityonly", "1"); }
 	}
 	form.addEventListener("submit", function () { leaving = true; });
-	form.addEventListener("formdata", function (e) { if (leaving) { markHideOnly(e.formData); } });
+	form.addEventListener("formdata", function (e) { if (leaving) { markVisibilityOnly(e.formData); } });
 	window.addEventListener("pageshow", function () { leaving = false; });
 	var page = {
 		dirty: dirty,
 		words: function () {
 			var warning = form.querySelector("#stem-hiding");
-			return { title: "'._('Save your changes?').'", save: warning ? hideLabel : usual,
-				body: warning && warning.textContent, careful: !!warning,
+			var note = warning || form.querySelector("#stem-showing");
+			return { title: "'._('Save your changes?').'", save: saveLabel(),
+				body: note && note.textContent, careful: !!note,
 				stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
 		},
 		save: function (to) {
@@ -1162,7 +1175,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (sent !== null) { again = true; return; }
 			var wrote = typed, data = new FormData(form);
 			sent = new URLSearchParams(data).toString();
-			markHideOnly(data);
+			markVisibilityOnly(data);
 			typed = false;
 			look();
 			fetch(form.action, { method: "POST", body: data, credentials: "same-origin" }).then(function (answer) {
@@ -1182,8 +1195,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				sent = null;
 				again = false;
 				typed = typed || wrote;
-				// A lost hide can safely be sent again. A lost edit still needs every field on retry.
-				if (answer instanceof Error) { uncertain = data.has("hideonly") ? "hide" : "full"; }
+				// Retry the same kind of save. A lost edit still needs every field.
+				if (answer instanceof Error) { uncertain = data.has("visibilityonly") ? "visibility" : "full"; }
 				undo.hidden = false;
 				if (!stemSaveBar.signedOut(bar, String(answer))) {
 					stemSaveBar.state(bar, "failed", stemSaveBar.noAnswer(answer) ? bar.dataset.offline : "");

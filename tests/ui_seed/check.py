@@ -4323,6 +4323,72 @@ def check_hide_with_instructions(browser):
         restore()
 
 
+def check_show_started_work(browser):
+    """Showing an assignment again changes only its visibility, even after a missing reply."""
+    path = "/course/addassessment2.php?cid=1&id=3"
+    work = "SELECT userid,status,score,HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
+    settings = "SELECT scoresingb,extrefs,keepscore,startdate,enddate,intro,summary FROM imas_assessments WHERE id=3"
+    history = ("SELECT metadata FROM imas_teacher_audit_log WHERE courseid=1 AND itemid=3 "
+               "AND action='Assessment Settings Change' ORDER BY id DESC LIMIT 1")
+    count = "SELECT COUNT(*) FROM imas_teacher_audit_log WHERE courseid=1 AND itemid=3 AND action='Assessment Settings Change'"
+    try:
+        database("UPDATE imas_assessments SET intro='<p>Friday<br />quiz</p>',summary='Before class' WHERE id=3")
+        answers, rules = database(ask=work), database(ask=settings)
+        assert answers
+        for size in ("laptop", "phone"):
+            database("UPDATE imas_assessments SET avail=0 WHERE id=3")
+            actions = database(ask=count)[0][0]
+            context, page = open_page(browser, size, "rrivera")
+            go(page, path)
+            page.wait_for_function("() => window.tinymce?.get('intro')?.initialized && tinymce.get('summary')?.initialized")
+            page.get_by_label("Students, on these dates").check()
+            note = page.locator("#stem-showing")
+            assert "Dates and access rules" in note.inner_text() and overflow(page) <= 0
+            controls = page.locator("#addform .stem-save-bar")
+            save = controls.get_by_role("button", name="Save and show", exact=True)
+            save.wait_for()
+            page.wait_for_function("""() => {
+                const n = document.querySelector("#stem-showing").getBoundingClientRect();
+                return n.top >= 0 && n.bottom <= document.querySelector("#addform .stem-save-bar").getBoundingClientRect().top;
+            }""")
+            if size == "phone":
+                # The server accepted the change but the reply never reached the teacher.
+                questions = page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first
+                questions.click()
+                dialog = page.get_by_role("dialog")
+                assert note.inner_text() in dialog.inner_text()
+                assert dialog.get_by_role("button", name="Keep editing").evaluate("e => e === document.activeElement")
+                page.route(re.compile(r"addassessment2\.php"), lambda route: (route.fetch(), route.abort()), times=1)
+                dialog.get_by_role("button", name="Save and show", exact=True).click()
+                page.locator(".stem-save-bar[data-state=failed]").wait_for()
+                assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[1]]
+                questions.click()
+                save = dialog.get_by_role("button", name="Save and show", exact=True)
+            with page.expect_navigation():
+                save.click()
+            assert database(ask="SELECT avail FROM imas_assessments WHERE id=3") == [[1]]
+            assert database(ask=settings) == rules and database(ask=work) == answers
+            assert database(ask=count)[0][0] == actions + 1, "showing the assignment logged the same change twice"
+            assert json.loads(database(ask=history)[0][0]) == {
+                "source": "/course/addassessment2.php", "avail": {"old": 0, "new": 1}}
+            context.close()
+
+        # A new date really is an edit and must still be stored.
+        database("UPDATE imas_assessments SET avail=0 WHERE id=3")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, path)
+        wanted = date.today() + timedelta(days=13)
+        page.get_by_label("Students, on these dates").check()
+        page.locator("input[name=edate]").fill(wanted.isoformat())
+        with page.expect_navigation():
+            page.get_by_role("button", name="Save and show", exact=True).click()
+        visible, due = database(ask="SELECT avail,enddate FROM imas_assessments WHERE id=3")[0]
+        assert visible == 1 and datetime.fromtimestamp(due, ZoneInfo("America/Los_Angeles")).date() == wanted
+        context.close()
+    finally:
+        restore()
+
+
 def check_hidden_after_start(browser):
     """An assignment hidden after students started is not a new draft: it keeps its tabs, its results and its lock."""
     try:

@@ -217,12 +217,16 @@ $vueData = array(
 	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
 	<span class=form id=showlabel><?php echo _('Who can see it');?></span>
 	<div class="formright stem-choices" role=radiogroup aria-labelledby=showlabel>
-		<label><input type=radio name="avail" value="0" v-model="avail" @change="showHiding" /> <?php echo _('Only me');?></label>
-		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Students, on these dates');?></label>
+		<label><input type=radio name="avail" value="0" v-model="avail" @change="showVisibilityNote" /> <?php echo _('Only me');?></label>
+		<label><input type=radio name="avail" value="1" v-model="avail" @change="showVisibilityNote" /> <?php echo _('Students, on these dates');?></label>
 	</div>
 	<?php if (!empty($taken)) { ?>
-	<div aria-live="polite"><p v-if="avail == 0" ref="hiding"<?= $line['avail'] > 0 ? ' id="stem-hiding" class="stem-why"' : '' ?>><?= $line['avail'] > 0
-		? stemHidingWords($cid, (int) $_GET['id']) : _('Students have started. Their work and scores are kept, but they can’t open it.') ?></p></div>
+	<div aria-live="polite"><p v-if="avail == 0" ref="visibilityNote"<?= $line['avail'] > 0 ? ' id="stem-hiding" class="stem-why"' : '' ?>><?= $line['avail'] > 0
+		? stemHidingWords($cid, (int) $_GET['id']) : _('Students have started. Their work and scores are kept, but they can’t open it.') ?></p>
+	<?php if ($line['avail'] == 0) { ?>
+		<p v-else-if="avail == 1" ref="visibilityNote" id="stem-showing" class="stem-why"><?= _('Saving shows the assignment again. Dates and access rules still apply.') ?></p>
+	<?php } ?>
+	</div>
 	<?php } ?>
 	</div>
 
@@ -1244,9 +1248,12 @@ createApp({
 		},
 	},
 	methods: {
-		// what hiding it does is not to be left under the save bar
-		showHiding: function() {
-			setTimeout(() => { if (this.$refs.hiding) { this.$refs.hiding.scrollIntoView({ block: 'nearest' }); } }, 50);
+		// Keep the change in student access visible above the save bar.
+		showVisibilityNote: function() {
+			this.$nextTick(() => {
+				const note = this.$refs.visibilityNote;
+				if (note) { note.scrollIntoView({ block: 'nearest' }); }
+			});
 		},
 		// filling in a date or time means there is one, whatever the tick box said
 		pickDate: function(which, part, e) {
