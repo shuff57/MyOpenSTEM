@@ -183,6 +183,71 @@ function chemistryReading(string $s): bool {
     return preg_match('/^\d+(?:\.\d{1,6})?$/D', $s) && $s > 0 && $s <= 1000000;
 }
 
+// Only the printed names and readings belong here. Neither the order of
+// temperatures nor the letters assigned by the engine determine a choice.
+function chemistryContact(DOMXPath $xp, DOMElement $g): bool {
+    $samples = plotList($g, 'data-samples');
+    $readings = plotList($g, 'data-readings');
+    $options = plotList($g, 'data-options');
+    $names = plotList($g, 'data-labels');
+    if (count($samples) !== 2 || $samples[0] === $samples[1] || count($readings) !== 2
+            || array_filter($readings, fn($v) => !preg_match('/^-?\d{1,4}(?:\.\d{1,3})?$/D', $v) || $v < -273.15)
+            || array_filter(array_merge($samples, $names, $options), fn($s) => $s === '' || mb_strlen($s) > 64)) {
+        return false;
+    }
+    if ($g->getAttribute('data-display') === 'compare') {
+        return count($names) === 2 && count($options) === 1 && !in_array($options[0], $samples, true)
+            && chemistryMatching($xp, $g, $names, null, array_merge($samples, $options));
+    }
+    $printed = array_map(fn($o) => trim($o->textContent), plotRadioLabels($xp, $g));
+    return $g->getAttribute('data-display') === 'flow' && !$names && count($options) === 3
+        && count(array_unique($options)) === 3 && count($printed) === 3 && !array_diff($options, $printed);
+}
+
+// Derive the time range from the plotted minutes, including uneven spacing.
+// A completed graph is a given. A graph under construction has no data-y.
+function chemistryHeatingRanges(DOMXPath $xp, DOMElement $g, int $numbers): ?array {
+    $mode = $g->getAttribute('data-display');
+    $build = $mode === 'plot';
+    $selector = 'div[contains(concat(" ",normalize-space(@class)," "), " stem-scatter ")]';
+    $plots = $xp->query($build ? ".//$selector" :
+        'ancestor::*[contains(concat(" ",normalize-space(@class)," "), " question ")][1]//' . $selector . '[@data-y]', $g);
+    if ($plots->length !== 1 || plotHas($g, 'min', 'precision', 'units', 'labels')) {
+        return null;
+    }
+    $plot = $plots->item(0);
+    $times = plotNumbers($plot, 'data-x');
+    if (count($times) < 2 || count($times) > ($build ? 12 : 50) || $times[0] !== 0.0
+            || end($times) > 10000 || plotHas($plot, 'refit', 'slope', 'intercept')
+            || count(plotInputs($xp, $plot)) !== ($build ? $numbers : 0)) {
+        return null;
+    }
+    foreach ($times as $j => $time) {
+        if ($time != floor($time) || ($j && $time <= $times[$j - 1])) {
+            return null;
+        }
+    }
+    if ($build) {
+        $lo = plotValue($plot, 'data-ymin');
+        $hi = plotValue($plot, 'data-ymax');
+        return !$g->hasAttribute('data-max') && !$plot->hasAttribute('data-y') && $numbers === count($times)
+            && plotValue($plot, 'data-step') === 1.0 && $hi > 0 && $hi == floor($hi)
+            && ($lo === 0.0 || $lo === -$hi) && $hi - $lo <= 100 ? array_fill(0, $numbers, [$lo, $hi, 0]) : null;
+    }
+    $rates = $mode === 'rates';
+    $limits = plotNumbers($g, 'data-max');
+    $values = plotNumbers($plot, 'data-y');
+    if ((!$rates && $mode !== 'interval') || $numbers !== ($rates ? 4 : 3)
+            || array_filter(plotList($g, 'data-max'), fn($v) => !preg_match('/^(?:\d+\.?\d*|\.\d+)$/D', $v))
+            || count($limits) !== ($rates ? 2 : 1) || count($values) !== count($times)
+            || min($values) < 0 || max($values) > $limits[0] || min($values) === max($values)) {
+        return null;
+    }
+    $minutes = [0, end($times), 0];
+    $ranges = [[0, $limits[0], 0], $minutes];
+    return array_merge($ranges, $rates ? array_fill(0, 2, [0, $limits[1], 0]) : [$minutes]);
+}
+
 // One [minimum, maximum, decimal places] per submitted field, in DOM order.
 // A null entry is an ordinary box that the drawing leaves alone.
 // The wet-gas dial uses its native axis, which check.php scores separately.
@@ -318,6 +383,25 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             || array_filter(array_merge($names, $conditions, $units), fn($x) => $x === '' || mb_strlen($x) > 64)
             || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
         return null;
+    }
+    if ($kind === 'thermal-measure') {
+        $lows = plotList($g, 'data-min');
+        $highs = plotList($g, 'data-max');
+        if ($size !== $numbers || $numbers > 4 || count($units) !== $numbers || count($places) !== $numbers
+                || count($lows) !== $numbers || count($highs) !== $numbers || plotHas($g, 'unit', 'display')
+                || array_diff($units, ['°C', 'K', 'J', 'kJ'])) {
+            return null;
+        }
+        $ranges = [];
+        foreach ($highs as $i => $max) {
+            if (!preg_match($decimal, $max) || !preg_match('/^-?(?:\d+\.?\d*|\.\d+)$/D', $lows[$i])
+                    || !in_array((float)$lows[$i], [0.0, -(float)$max], true)
+                    || (in_array($units[$i], ['J', 'kJ'], true) && $lows[$i] == 0)) {
+                return null;
+            }
+            $ranges[] = [(float)$lows[$i], (float)$max, (int)$places[$i]];
+        }
+        return $ranges;
     }
     if ($kind === 'matter-measure') {
         $mode = $g->getAttribute('data-display');
@@ -796,6 +880,11 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
         case 'sample-sort':
             $valid = $selects === $fields->length && chemistrySamples($xp, $g, $selects);
             break;
+        case 'thermal-contact':
+            $compare = $g->getAttribute('data-display') === 'compare';
+            $valid = ($compare ? $selects === 2 && $fields->length === 2 : $radios === 3 && $fields->length === 3)
+                && chemistryContact($xp, $g);
+            break;
         case 'density-reading':
             $readings = plotList($g, 'data-readings');
             $valid = $plain && $numbers === 1 && count($readings) === 2
@@ -806,6 +895,8 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
             $valid = $radios === $fields->length && $radios === 4 * count($groups)
                 && chemistryNameParts($xp, $g, count($groups));
             break;
+        case 'thermal-measure':
+        case 'heating-curve':
         case 'matter-measure':
         case 'formula-builder':
         case 'formula-sort':
@@ -880,7 +971,8 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                 $fields = $xp->query('.//input[starts-with(@name,"qn") and @type="text"]', $g);
                 $plain = true;
             }
-            $ranges = $plain ? chemistryRanges($g, $numbers) : null;
+            $ranges = $plain ? ($kind === 'heating-curve' ? chemistryHeatingRanges($xp, $g, $numbers)
+                : chemistryRanges($g, $numbers)) : null;
             if (!$ranges) {
                 break;
             }
@@ -900,7 +992,17 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                 }
                 $axis = $xp->query('ancestor::div[contains(concat(" ", normalize-space(@class), " "), " stem-axis ")]',
                     $field)->item(0);
-                if ($axis && (!in_array($kind, ['gas-volumes', 'bond-gap', 'isotope-mass'], true) || plotValue($axis, 'data-min') !== 0.0
+                if (in_array($kind, ['thermal-measure', 'heating-curve'], true)) {
+                    $entry = $xp->query('ancestor::span[contains(concat(" ", normalize-space(@class), " "), " stem-entry ")]',
+                        $field)->item(0);
+                    if ($entry && (($entry->hasAttribute('data-places') && $entry->getAttribute('data-places') !== (string)$digits)
+                            || !in_array($entry->getAttribute('data-mode'), ['', 'number'], true)
+                                && !($entry->getAttribute('data-mode') === 'count' && $lo == 0 && !$digits))) {
+                        return "stem-chem $kind needs a matching entry mode and precision for part " . ($i + 1);
+                    }
+                }
+                if ($axis && (!in_array($kind, ['gas-volumes', 'bond-gap', 'isotope-mass', 'thermal-measure'], true)
+                        || plotValue($axis, 'data-min') !== ($kind === 'thermal-measure' ? (float)$lo : 0.0)
                         || plotValue($axis, 'data-max') !== (float)$hi || $axis->getAttribute('data-precision') !== (string)$digits
                         || abs(plotValue($axis, 'data-step') - 10 ** -$digits) > 1e-10)) {
                     return "stem-chem $kind needs matching drawing and axis scales for part " . ($i + 1);

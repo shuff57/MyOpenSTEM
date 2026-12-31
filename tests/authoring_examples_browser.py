@@ -219,6 +219,27 @@ def question(page, root, fixture, html, prompt, layout, case):
         assert changed == ['Film', 'Film'], case
         categories.locator('button').first.press('Space')
         assert fields.evaluate_all("els => els.filter(e => e.value !== '-').length") == 1, case
+    if page.locator('.stem-chem[data-kind=thermal-contact][data-display=compare]').count():
+        first = page.locator('.sc-compare-row').first.locator('button').first
+        first.press('Space')
+        assert fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent.trim())") == ['Greater mass'], case
+        first.press('Space')
+        assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
+    if page.locator('.stem-chem[data-kind=thermal-contact][data-display=flow]').count():
+        page.locator('.sc-flow button').nth(1).press('Space')
+        assert page.locator('.sc-direction').inner_text() == '←', case
+        assert page.locator('input:checked').evaluate("e => e.labels[0].textContent.trim()") == 'Brick to slate', case
+    if page.locator('.stem-chem[data-kind=thermal-measure]').count():
+        scale = page.locator('.sc-thermometer .sc-surface')
+        scale.press('ArrowRight')
+        page.locator('.sc-reading').last.press('Space')
+        scale.press('ArrowLeft')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['0.1', '-1'], case
+    if page.locator('.stem-chem[data-kind=heating-curve]').count():
+        page.locator('.sc-reading').nth(1).press('Space')
+        page.locator('.sc-thermometer .sc-surface').press('ArrowRight')
+        assert fields.nth(1).input_value() == '1' and fields.first.input_value() == '', case
+        assert page.locator('.sc-heating-guide').get_attribute('d').startswith('M'), case
     if page.locator('.stem-chem[data-kind=density-reading]').count():
         for digit in '4.20':
             page.locator('.sc-keypad button').filter(has_text=digit).press('Space')

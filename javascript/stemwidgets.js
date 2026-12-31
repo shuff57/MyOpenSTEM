@@ -2936,6 +2936,10 @@
 
   /* ---------- scatter plots and residuals ---------- */
 
+  // Optional chemistry guides use the very same scales as the visible plot.
+  // Keep the geometry local to the mounted question, including after a retry.
+  var scatterPlots = new WeakMap();
+
   // Leave malformed or incomplete questions in their original table/field form.
   function coordinates(list) {
     if (!list) { return []; }
@@ -3062,11 +3066,14 @@
       });
     }
     var hint, pointer = null, active;
+    // The heating-curve editor also accepts simple fractions on its scale.
+    // Its line and the original point must represent the same reading.
+    var readHeight = root.closest('.stem-chem[data-kind="heating-curve"][data-display="plot"]') ? scaleValue : read;
     function locked(input) { return input.disabled || input.readOnly; }
     function sync() {
       if (build) {
         fields.forEach(function (input, i) {
-          var v = read(input);
+          var v = readHeight(input);
           var inRange = v !== null && v >= yScale.lo && v <= yScale.hi;
           points[i].style.display = inRange ? '' : 'none';
           if (inRange) { points[i].setAttribute('cy', Y(v)); }
@@ -3236,6 +3243,7 @@
     }
     root.prepend(holder);
     probabilityWidget(root, sync, fields);
+    scatterPlots.set(root, {svg, xs, ys, X, Y, xScale, yScale, points, fields});
   }
 
   /* ---------- exact entries and short scales ---------- */
@@ -3652,7 +3660,8 @@
     if (!chemistry && typeof window.stemChemistry === 'function') {
       chemistry = window.stemChemistry({
         t: t, make: make, draw: draw, action: action, choose: choose, optionLabel: optionLabel,
-        locked: lockedEntry, listen: entryEvents, read: scaleValue, write: write, clamp: clamp
+        locked: lockedEntry, listen: entryEvents, read: scaleValue, write: write, clamp: clamp,
+        scatterPlot: function (root) { return scatterPlots.get(root); }
       });
     }
     if (chemistry) {

@@ -971,6 +971,78 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-formula .sc-btn {
 .stem-chem .sc-beam-edit .sc-fine { margin-top: 0; }
 .stem-chem .sc-beam .sc-note:empty { display: none; }
 
+/* The two samples have equal visual weight until the student chooses a direction. */
+.stem-chem .sc-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stem-chem .sc-material {
+  display: grid;
+  align-self: stretch;
+  align-content: center;
+  text-align: center;
+  background: var(--sc-wash);
+  border-radius: 8px;
+  padding: 12px 6px;
+  gap: 4px;
+}
+.stem-chem .sc-material:last-child { grid-column: 3; }
+.stem-chem .sc-material span { font-size: 1.15em; color: var(--sc-slate); }
+.stem-chem .sc-direction { font-size: 1.65em; line-height: 1; color: var(--sc-sea); }
+.stem-chem .sc-compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--sc-rule);
+  padding-block: 10px;
+}
+.stem-chem .sc-flow, .stem-chem .sc-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  align-items: stretch;
+}
+.stem-chem .sc-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-reading {
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 6px;
+  font-weight: 450;
+}
+.stem-chem .sc-reading > * { max-width: 100%; }
+.stem-chem .sc-thermometer .sc-apparatus { display: block; width: min(100%, 490px); }
+.stem-chem .sc-thermometer .sc-tick-text { font-size: 17px; }
+.stem-chem .sc-thermometer .sc-instrument-value { overflow-wrap: anywhere; min-width: 0; }
+.stem-chem .sc-heat-mark {
+  fill: none;
+  stroke: var(--sc-sea);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+.stem-scatter-plot :is(.sc-heating-line, .sc-heating-guide) {
+  stroke: var(--sw-action);
+  stroke-width: 2.5;
+  fill: none;
+  pointer-events: none;
+}
+.stem-scatter-plot .sc-heating-guide { stroke: var(--sw-ink); stroke-dasharray: 7 5; }
+html.stemui .stem-scatter-plot circle.sc-selected-time { stroke: var(--sw-ink); stroke-width: 3; }
+@container (max-width: 460px) {
+  .stem-chem .sc-flow, .stem-chem .sc-compare-row { grid-template-columns: minmax(0, 1fr); }
+  .stem-chem .sc-compare-row { text-align: center; }
+  .stem-chem .sc-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 300px) {
+  .stem-chem .sc-contact { gap: 4px; }
+  .stem-chem .sc-material { font-size: .9em; }
+  .stem-chem .sc-thermometer .sc-tick-text { font-size: 19px; }
+}
+
 .stem-chem .sc-collection { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .stem-chem .sc-wet-gas {
   display: flex;

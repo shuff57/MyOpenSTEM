@@ -518,6 +518,134 @@ $answer[0] = "4.20"
 </div>
 ```
 
+### Compare temperatures and choose heat flow
+
+Use `thermal-contact` for two distinct sample names and their two printed Celsius readings in the same order. Use plain text up to 64 characters per label. The readings can be equal. The model looks up each response by its printed text after shuffling.
+
+For `compare` put two comparison labels in `data-labels` and the tie label in `data-options`. Wrap just one matching part with these two rows and the three alternatives. Leave definitions, predictions and written work outside.
+
+```control thermal-compare
+$anstypes = array("matching")
+$questions[0] = array("Warmer at first","Greater mass")
+$answers[0] = array("Ribbon","Wire","Same")
+$matchlist[0] = "1,2"
+```
+
+```qtext thermal-compare
+<p>A 7 g ribbon of brass is at 17.3 °C. A 7 g brass wire is at 36.8 °C. Compare the two specimens before contact.</p>
+<div class="stem-chem" data-kind="thermal-contact" data-display="compare" data-samples="Ribbon|Wire"
+     data-readings="17.3|36.8" data-labels="Greater mass|Warmer at first" data-options="Same">
+  $answerbox[0]
+</div>
+```
+
+For `flow` give the three full radio labels in this order in `data-options`. Use the direction from the first sample to the second, the reverse direction and then the no-transfer option. The original choices may appear in any order.
+
+```control thermal-flow
+$anstypes = array("choices")
+$questions[0] = array("Neither direction","Brick to slate","Slate to brick")
+$answer[0] = 1
+```
+
+```qtext thermal-flow
+<p>Dry slate at −8 °C touches a brick at 14 °C. Choose the initial direction of heat transfer.</p>
+<div class="stem-chem" data-kind="thermal-contact" data-display="flow" data-samples="Slate|Brick"
+     data-readings="-8|14" data-options="Slate to brick|Brick to slate|Neither direction">
+  $answerbox[0]
+</div>
+```
+
+### Set temperatures and signed heat transfers
+
+Use `thermal-measure` with one to four plain numeric fields. Supply a distinct label, unit (`°C`, `K`, `J` or `kJ`), lower limit, positive upper limit and precision (0–6 places) for each field in submission order. Use a zero lower limit or a signed range centered on zero. Heat transfers always need both signs. Match any existing axis exactly and keep the precision of each `stem-entry`. The buttons change a single value at a time. Choosing a button step never rounds the current entry.
+
+```control thermal-measure
+$anstypes = array("number","number")
+$answer[0] = 33-43
+$answer[1] = 20*0.900*(33-43)
+$abstolerance = array(0.05,0.5)
+```
+
+```qtext thermal-measure
+<p>A 20.0 g aluminum tab cools from 43.0 °C to 33.0 °C. Use a specific heat of 0.900 J/(g·°C).
+Give the signed temperature change to tenths and the signed heat for the tab to the nearest joule.</p>
+<div class="stem-chem" data-kind="thermal-measure" data-labels="Tab temperature change|Heat for tab"
+     data-units="°C|J" data-min="-40|-500" data-max="40|500" data-precision="1|0">
+  <div class="stem-axis" data-min="-40" data-max="40" data-step="0.1" data-precision="1">
+    <label>Change $answerbox[0] °C</label>
+  </div>
+  <div><label>Heat $answerbox[1] J</label></div>
+</div>
+```
+
+Keep the sample, sign convention and rounding rule explicit. For heat exchange, identify both masses and give each material its own field. Compare unrounded magnitudes using the reference amount named in the question. Two rounded entries can change the conclusion. Keep the decision and explanation separate.
+
+### Plot and read heating curves
+
+In `heating-curve` use increasing whole minutes starting at zero. Keep the original log or an equivalent list with the plot. Each point uses its actual time. The graph connects adjacent readings and leaves gaps at blank entries.
+
+* **Plot** wraps a `stem-scatter` with 2–12 numeric heights and no `data-y`. Use whole-degree steps, a zero or symmetric lower limit and at most 100 steps. Time buttons make close points easier to select. Keep direct plotting, typed readings and any follow-up fields.
+* **Interval** uses a single supplied scatter plot with `data-y` in the question. Wrap only the three whole-number fields for melting temperature, start minute and end minute. Use `data-max` for the temperature limit.
+* **Rates** uses the same type of supplied plot. Wrap the melting temperature, elapsed minutes and two whole-degree rates per minute, solid first. In `data-max`, give the temperature limit and a common rate limit. The dashed line represents the student's slope on the original axes.
+
+For interval and rates use 2–50 observations with nonnegative Celsius readings. Both models take the time limit from the graph. Keep phase identification and explanations independent. Choose limits broad enough for all versions.
+
+```control heating-plot
+$anstypes = array("number","number","number","number")
+$answer = array(-6,3,3,7)
+$abstolerance = 0.5
+```
+
+```qtext heating-plot
+<p>At 0, 2, 11 and 13 minutes a wax blend reads −6, 3, 3 and 7 °C respectively. Plot each temperature in whole degrees.</p>
+<div class="stem-chem" data-kind="heating-curve" data-display="plot">
+  <div class="stem-scatter" data-x="0|2|11|13" data-xmin="0" data-ymin="-12" data-ymax="12" data-step="1"
+       data-xlabel="Time (min)" data-ylabel="Temperature (°C)">
+    <div><label>0 min $answerbox[0] °C</label></div>
+    <div><label>2 min $answerbox[1] °C</label></div>
+    <div><label>11 min $answerbox[2] °C</label></div>
+    <div><label>13 min $answerbox[3] °C</label></div>
+  </div>
+</div>
+```
+
+```control heating-interval
+$anstypes = array("number","number","number")
+$answer = array(26,4,12)
+$abstolerance = 0.5
+```
+
+```qtext heating-interval
+<p>A melting sample gives readings of 6, 26, 26, 26 and 30 °C at 0, 4, 8, 12 and 16 minutes respectively.
+Use straight segments between readings. Report the melting temperature and both times in whole units.</p>
+<div class="stem-scatter" data-x="0|4|8|12|16" data-y="6|26|26|26|30" data-xmin="0"
+     data-xlabel="Time (min)" data-ylabel="Temperature (°C)"></div>
+<div class="stem-chem" data-kind="heating-curve" data-display="interval" data-max="60">
+  <div><label>Melting temperature $answerbox[0] °C</label></div>
+  <div><label>Melting begins $answerbox[1] min</label></div>
+  <div><label>Melting ends $answerbox[2] min</label></div>
+</div>
+```
+
+```control heating-rates
+$anstypes = array("number","number","number","number")
+$answer = array(25,9-3,(25-10)/3,(37-25)/3)
+$abstolerance = 0.5
+```
+
+```qtext heating-rates
+<p>A heater supplies constant power as a solid warms, melts and warms as a liquid. The readings at
+0, 3, 6, 9 and 12 minutes are 10, 25, 25, 25 and 37 °C respectively. Assume straight segments and use whole units.</p>
+<div class="stem-scatter" data-x="0|3|6|9|12" data-y="10|25|25|25|37" data-xmin="0"
+     data-xlabel="Time (min)" data-ylabel="Temperature (°C)"></div>
+<div class="stem-chem" data-kind="heating-curve" data-display="rates" data-max="80|15">
+  <div><label>Melting temperature $answerbox[0] °C</label></div>
+  <div><label>Duration of melting $answerbox[1] min</label></div>
+  <div><label>Solid warming rate $answerbox[2] °C/min</label></div>
+  <div><label>Liquid warming rate $answerbox[3] °C/min</label></div>
+</div>
+```
+
 ### Compare formulas and atom inventories
 
 Use `formula-builder` with `data-elements` in printed order and whole counts from 0 to 200. Include a box for each unwritten 1. In `compare` mode put the molecular subscript, empirical subscript and sample total together for each element. In `units` mode give two boxes per element for one unit and the sample. Both modes need the printed `data-copies` from 2 to 99. Students set all counts independently. The sample shows totals, since those counts describe several particles.
@@ -958,6 +1086,8 @@ For gas density comparisons, distinguish a quantity per unit volume from a total
 For physical and chemical properties, ask what a material can do. For changes, ask what happened and what the evidence says about the material's identity. Keep the original observations available and avoid cues that supply the classification.
 
 For measured density, preserve final zeros in the mass and volume. Ask for the density and any identification separately. For conservation of mass, specify what the balance includes and whether matter can cross the boundary. Distinguish an amount lost from a signed mass change and state the order of subtraction.
+
+For heat transfer, give the sample names, readings, masses, units and sign convention needed for each part. Distinguish a kelvin reading from a temperature change. Ask for each signed heat independently and use unrounded magnitudes for comparisons. In a heating curve use the actual elapsed minutes. Keep plotted zeros distinct from blanks and leave the determination of rates and interpretation to the student.
 
 For chemical formulas, distinguish a molecular formula from an empirical formula and the total atoms in a sample. Ask for each count independently. Use the smallest neutral ratio of whole ions. Leave the grouping and parentheses to the student when the question asks for that rule. Keep a monatomic ion symbol and charge independent. For names and formulas preserve prefixes, Roman numerals, waters of hydration and the aqueous state. Retain complete choices unless both pieces vary independently in all four combinations. Keep written explanations available for teacher review.
 
