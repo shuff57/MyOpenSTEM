@@ -35,12 +35,13 @@
         <!-- a student reading their own work: what it was, how they did, what the teacher said -->
         <h1>{{ aData.name }}</h1>
         <p class="gb-summary gb-yourscore">
+          <span v-if="isPractice">{{ $t('gradebook-gb_score') }}: </span>
           <strong v-if="aData.gbscore === 'N/A'">{{ $t('gradebook-avail_' + aData.scoresingb) }}</strong>
-          <strong v-else-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
-            {{ ungradedCount > 0 ? $t('gradebook-score_so_far', { score: $score(aData.gbscore, aData.points_possible) })
+          <strong v-else-if="!gradePending || Number(aData.gbscore) > 0">
+            {{ gradePending ? $t('gradebook-score_so_far', { score: $score(aData.gbscore, aData.points_possible) })
               : $score(aData.gbscore, aData.points_possible) }}
           </strong>
-          <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+          <strong v-if="gradePending" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
           <span v-if="rightCount !== null" class="gb-rightcount">
             {{ $t('gradebook-n_right', { n: rightCount, total: curQuestions.length }) }}.
             <a v-if="notRight.length === 1" :href="'#qwrap' + notRight[0]">{{ $t('gradebook-see_question', { n: notRight[0] }) }}</a>
@@ -67,13 +68,13 @@
       <template v-if="!ownWork">
         <p class="gb-summary gb-facts">
           <strong>{{ aData.name }}</strong>
-          <span v-if="!oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)">
+          <span v-if="!isPractice && !oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)" class="gb-total">
             <strong>{{ $score(aData.gbscore, aData.points_possible) }}</strong>
           </span>
-          <span>{{ turnedIn }}</span>
+          <span v-if="!isPractice">{{ turnedIn }}</span>
           <span v-if="aData.assess_excused">{{ $t('gradebook-assess_excused') }}</span>
           <!-- with one question, its own heading already says so -->
-          <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-to_grade') }}</strong>
+          <strong v-if="!isPractice && ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-to_grade') }}</strong>
         </p>
         <!-- which questions to look at, and why -->
         <p v-if="rightCount !== null && rightCount === curQuestions.length" class="gb-sorts">{{ $t('gradebook-all_right', { n: rightCount }) }}</p>
@@ -184,7 +185,7 @@
               @keyup.enter="submitForm"
             /> {{ $t('gradebook-out_of', { n: aData.points_possible }) }}
           </span>
-          <span v-else-if="canEdit && ungradedCount > 0 && !(Number(aData.gbscore) > 0)">
+          <span v-else-if="canEdit && gradePending && !(Number(aData.gbscore) > 0)">
             {{ $t('gradebook-to_grade') }}
           </span>
           <span v-else>
@@ -196,7 +197,7 @@
             </span>
           </span>
         </strong>
-        <strong v-if="!canEdit && ungradedCount > 0" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
+        <strong v-if="!canEdit && gradePending" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
         <span v-if="aData.hasOwnProperty('scoreoverride')">
           ({{ $t('gradebook-overridden') }})
         </span>
@@ -302,7 +303,7 @@
               :inert="isSaving || null"
               v-if = "(viewFull || aData.submitby === 'by_assessment') && aData.assess_versions.length > 1"
               :versions = "aData.assess_versions"
-              :submitby = "aData.submitby"
+              :submitby = "submissionMode"
               :haspractice = "aData.has_practice"
               :selected = "curAver"
               @setversion = "changeAssessVersion"
@@ -658,11 +659,11 @@
             :textlist = "textList"
           />
         </div>
-        <div v-if="canEdit && (attemptScoreDiffers || (ungradedCount > 0 && curQuestions.length > 1))">
+        <div v-if="canEdit && !isPractice && (attemptScoreDiffers || (ungradedCount > 0 && curQuestions.length > 1))">
           <strong v-if="attemptScoreDiffers">
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
-          <span v-if="!isPractice && ungradedCount > 0 && curQuestions.length > 1"> {{ $t('gradebook-graded_of',
+          <span v-if="ungradedCount > 0 && curQuestions.length > 1"> {{ $t('gradebook-graded_of',
             { done: curQuestions.length - ungradedCount, total: curQuestions.length }) }}</span>
           <span v-if="attemptScoreDiffers && scoreDirty && !isSaving">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
         </div>
@@ -845,6 +846,7 @@ export default {
       wentTo: false, // where the last save was to go on to
       mainWidth: null, // the main button keeps its width while it says "Saving"
       gradingRun: false, // keep the teacher's place when they open practice in the middle of grading
+      pendingBeforePractice: false,
       sayGraded: false,
       shown: {}, // which version of each question is on screen
       rightAtFirst: {}, // questions that were right when they came on screen: these fold for a teacher
@@ -871,6 +873,14 @@ export default {
     },
     isPractice () {
       return store.ispractice;
+    },
+    submissionMode () {
+      // Practice works one question at a time. Keep the quiz attempts numbered in the menu.
+      return store.orig_submitby || this.aData.submitby;
+    },
+    gradePending () {
+      // The queue and the gradebook refer to submitted work, even while looking at practice.
+      return this.isPractice ? this.pendingBeforePractice && !this.aData.hasOwnProperty('scoreoverride') : this.ungradedCount > 0;
     },
     grading () {
       return this.gradingRun && !this.isPractice;
@@ -1106,7 +1116,7 @@ export default {
       return !this.nextWaiting && !this.fromWaiting && Boolean(this.aData.nextstu);
     },
     stillWaiting () {
-      return this.nextWaiting.waiting.filter(work => !work.here || this.ungradedCount > 0);
+      return this.nextWaiting.waiting.filter(work => !work.here || this.gradePending);
     },
     turnedIn () {
       if (!(this.aData.lastchange > 0)) {
@@ -1325,7 +1335,7 @@ export default {
     waitingDone () {
       // skipped work stays in the list, so the count only moves when something was graded
       const left = this.nextWaiting ? this.nextWaiting.left : 0;
-      return this.waitingTotal - left - (this.ungradedCount > 0 ? 1 : 0);
+      return this.waitingTotal - left - (this.gradePending ? 1 : 0);
     },
     isSaving () {
       return store.saving === 'saving' || store.leaving;
@@ -1497,7 +1507,7 @@ export default {
       if (val !== store.curAver) {
         this.hidetexts = true;
         if (this.aData.assess_versions[val].status === 3) {
-          // requesting the practice version
+          this.pendingBeforePractice = this.ungradedCount > 0;
           actions.loadGbAssessVersion(0, true, beforeSet);
         } else {
           actions.loadGbAssessVersion(val, false, beforeSet);
@@ -2058,6 +2068,15 @@ export default {
 }
 .gb-facts > strong:first-child {
   white-space: normal;
+}
+@media (max-width: 480px) {
+  /* Keep the title together above the score and submission time. */
+  .gb-facts > strong:first-child:has(+ .gb-total) {
+    display: block;
+  }
+  .gb-facts > .gb-total::before {
+    content: none;
+  }
 }
 /* the numbers go to their questions, a finger wide each */
 .gb-sorts, .gb-sorts > span {

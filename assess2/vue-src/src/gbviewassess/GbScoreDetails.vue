@@ -4,7 +4,7 @@
     <Teleport defer :disabled="!inHeading" :to="'#qscore' + qn">
     <!-- the question's heading already gives a student this score -->
     <div
-      v-if="canedit ? !(isPractice && ungraded) : (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))"
+      v-if="showScoreRow"
       :class="{ 'gb-scorerow': canedit }"
       :inert="saving || null"
     >
@@ -49,7 +49,7 @@
             @input="updateScore(i, $event)"
             @blur="refill(i)"
             @keyup.enter="$emit('submitform')"
-          /><span v-else>{{ curScores[i] }}</span> {{ $t('gradebook-out_of', { n: poss }) }}
+          /><span v-else>{{ curScores[i] }}&nbsp;</span> {{ $t('gradebook-out_of', { n: poss }) }}
           <button
             v-if="canedit && !isPractice && qdata.rubric > 0"
             class="plain nopad"
@@ -287,6 +287,13 @@ export default {
     },
     ungraded () {
       return !store.assessInfo.hasOwnProperty('scoreoverride') && needsGrade(this.qdata);
+    },
+    showScoreRow () {
+      // A single practice score is already in the heading. Keep the breakdown of multi-part answers.
+      if (this.isPractice && (this.ungraded || (this.partPoss.length === 1 && this.qdata.hasOwnProperty('gbscore') && this.qdata.gbscore !== 'N/A'))) {
+        return false;
+      }
+      return this.canedit || (this.qdata.hasOwnProperty('score') && this.qdata.score !== 'N/A' && (!this.ownWork || this.partPoss.length > 1));
     },
     // Feedback takes the question out of the grading queue even without a score override.
     feedbackScoreNote () {

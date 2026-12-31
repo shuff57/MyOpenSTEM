@@ -2714,17 +2714,29 @@ def check_practice_comment(browser):
     try:
         for size in ("laptop", "phone"):
             restore()
-            database("UPDATE imas_assessment_records SET practicedata=scoreddata,status=status|16 WHERE assessmentid=2 AND userid=7",
+            rehearsal = record(2, 7)[2]
+            if size == "phone":
+                # Existing practice feedback must not take a real answer out of the grading queue.
+                rehearsal["assess_versions"][0]["questions"][0]["question_versions"][0]["feedback"] = "Practice only."
+            database("UPDATE imas_assessment_records SET practicedata=UNHEX('%s'),status=status|16 WHERE assessmentid=2 AND userid=7"
+                     % zlib.compress(json.dumps(rehearsal).encode()).hex(),
                      "DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
                      "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',%d,id FROM imas_users WHERE SID='rrivera'" % int(size == "phone"))
             context, page = open_page(browser, size, "rrivera")
             go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&fb=1")
             field = page.locator("#qwrap1 #fb0")
             field.wait_for()
+            progress = page.locator(".gb-left")
+            assert "0 of 4 graded" in plain(progress)
             menu = page.locator("#assess_select")
             menu.click()
             page.locator("#assess_select_1").click()
             wait_until(page, lambda: "Practice" in plain(menu), "did not open practice")
+            assert "0 of 4 graded" in plain(progress)
+            if size == "phone":
+                assert "Practice only." in plain(page.locator("#qwrap1"))
+                assert page.locator("#qwrap1 .gb-headscore").is_visible()
+            assert not page.locator("#qwrap1 .gb-scorerow").count()
             before = record(2, 7)
             assert "Practice doesn’t change the student’s grade." in page.locator("body").inner_text()
             assert "Give a score first" not in plain(page.locator(".gb-savebar"))
@@ -2740,10 +2752,12 @@ def check_practice_comment(browser):
             assert "Practice note." in json.loads(zlib.decompress(bytes.fromhex(practice)))["assess_versions"][0]["feedback"]
             stored = record(2, 7)
             assert stored[0] == before[0] and stored[2]["assess_versions"] == before[2]["assess_versions"]
+            assert "0 of 4 graded" in plain(progress)
             menu.click()
             page.locator("#assess_select_0").click()
             field.wait_for()
             assert "To grade" in plain(page.locator("#qwrap1")) and page.locator("#scorebox0").is_visible()
+            assert "0 of 4 graded" in plain(progress)
             assert "Practice note." not in page.locator("body").inner_text()
             context.close()
     finally:
@@ -2872,6 +2886,8 @@ def check_move_attempt(browser):
                 page.locator("#assess_select_2").click()
                 wait_until(page, lambda: "Practice" in plain(menu), "practice disappeared")
                 menu.click()
+                assert "Attempt 1" in plain(page.locator("#assess_select_0"))
+                assert "Attempt 2" in plain(page.locator("#assess_select_1"))
                 page.locator("#assess_select_1").click()
                 wait_until(page, lambda: "Attempt 2" in plain(menu), "moved attempt disappeared")
                 assert field.input_value() == "Still for the first." and score.input_value() == "8"
@@ -8174,6 +8190,10 @@ def check_score_label_whole(browser):
         page.locator(".gb-scorename").first.wait_for()
         page.evaluate("document.fonts.ready")
         assert overflow(page) <= 0
+        title = page.locator(".gb-facts > strong").first
+        total = page.locator(".gb-facts .gb-total")
+        assert title.evaluate("el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1")
+        assert total.bounding_box()["y"] >= title.bounding_box()["y"] + title.bounding_box()["height"] - 1
         for card in page.locator(".bigquestionwrap").all():
             heading = question_heading(card, width)
             label, box = card.locator(".gb-scorename"), card.locator(".gb-headbox input").bounding_box()
