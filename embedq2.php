@@ -50,6 +50,7 @@ if (isset($_POST['state']) && is_string($_POST['state'])) {
         // verification using 'auth' is built-into the JWT method
         $QS = json_decode(json_encode(JWT::decode($_REQUEST['jwt'])), true);
     } catch (Exception $e) {
+        http_response_code(403);
         echo "Error decoding JWT";
         exit;
     }

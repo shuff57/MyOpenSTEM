@@ -15,7 +15,8 @@ try {
 	echo "Error:", $e->getMessage();
 	exit;
 }
-if (!isset($JWTsess->uid) || !isset($JWTsess->cid)) {
+// 'auth' would name a different account as the signer than the one whose calendar is shown
+if (isset($JWTsess->auth) || !isset($JWTsess->uid) || !isset($JWTsess->cid)) {
 	echo 'Invalid token parameters';
 	exit;
 }
