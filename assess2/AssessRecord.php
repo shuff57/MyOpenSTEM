@@ -2238,10 +2238,6 @@ class AssessRecord
         
       $out['info'] = $generate_html;
       $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $generate_html === 2);
-      if ($out['usedautosave']) {
-        $autosave = $this->getAutoSaves($qn);
-        $out['autosave_timeactive'] = $autosave['timeactive'];
-      }
       if ($record_answeights) {
         $this->setAnsweights($qn, $out['answeights'], $ver);
       }
@@ -2685,6 +2681,26 @@ class AssessRecord
 
     list($stuanswers, $stuanswersval) = $this->getStuanswers($ver, $tryToShow);
     list($scorenonzero, $scoreiscorrect) = $this->getScoreIsCorrect($ver);
+    // If the student saved an edit and then put the exact checked answer back, resume
+    // that check. Otherwise the player treats the restored value as a new response.
+    // Compare text exactly (a choice index can also be an integer). Only touch this
+    // display copy, leaving the draft, entered work, score and attempt history intact.
+    $restoredCheck = false;
+    $savedAnswer = $autosave['stuans'][0] ?? null;
+    $lastAnswer = $stuanswers[$qn + 1] ?? null;
+    if (!$clearans && $ver === 'last' && $tryToShow === 'last' && $numPartsAutosave === 1 &&
+        is_scalar($savedAnswer) && is_scalar($lastAnswer) && (string)$savedAnswer !== '' &&
+        (string)$savedAnswer === (string)$lastAnswer && empty($qver['useda11yalt']) &&
+        empty($qsettings['jump_to_answer']) && empty($qsettings['showwork']) &&
+        $this->assess_info->getSetting('submitby') === 'by_question' &&
+        $this->assess_info->getSetting('displaymethod') === 'skip' &&
+        $this->assess_info->getSetting('showscores') === 'during') {
+      $type = $this->assess_info->getQuestionSetData($qsettings['questionsetid'])['qtype'] ?? '';
+      if (in_array($type, ['number', 'string', 'calculated', 'numfunc', 'choices', 'multans'], true)) {
+        unset($autosave['stuans'][0]);
+        $restoredCheck = true;
+      }
+    }
     $autosaves = [];
     $seqPartDone = array();
     $correctAnswerWrongFormat = array();
@@ -2876,7 +2892,7 @@ class AssessRecord
       $jsparams['ans'] = $question->getCorrectAnswersForParts();
       $jsparams['stuans'] = $stuanswers[$qn+1];
     }
-    return [
+    $out = [
         'html' => $qout,
         'jsparams' => $jsparams,
         'answeights' => $answeights,
@@ -2886,6 +2902,10 @@ class AssessRecord
         'worktime' => $worktime,
         'errors' => ($this->include_errors ? $question->getErrors() : [])
     ];
+    if ($usedAutosave || $restoredCheck) {
+      $out['autosave_timeactive'] = $autosave['timeactive'];
+    }
+    return $out;
 
   }
 
