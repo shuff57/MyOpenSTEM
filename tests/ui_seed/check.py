@@ -5773,6 +5773,49 @@ def check_press_uses_no_try(browser):
         restore()
 
 
+def check_undone_answer_on_resume(browser):
+    """Saving an undo, then returning, must not offer to check the same response for another try."""
+    try:
+        for size, original, verdict in (("phone", "4", "Correct"), ("laptop", "16", "Not right yet")):
+            restore()
+            context, page = open_page(browser, size, "jprice")
+            sent = []
+            page.on("request", lambda r: sent.append(r.method) if "scorequestion.php" in r.url else None)
+            start(page, 4)
+            box = page.locator("#qn0")
+            box.fill(original)
+            answer_button(page).click()
+            result = page.locator(".scoreresult:visible", has_text=verdict)
+            result.wait_for()
+            score = record(4, 4)[0]
+            for edit in ("6", original):
+                box.fill(edit)
+                box.press("Tab")
+                wait_until(page, lambda: saved_boxes().get("qn0") == edit, "the edit was not saved")
+            start(page, 4)
+            result.wait_for()
+            assert box.input_value() == original and saved_boxes().get("qn0") == original
+            if original == "4":
+                assert not answer_button(page).count()
+            else:
+                answer_button(page).click()
+                page.locator(".answer-note.warn", has_text="No try was used").wait_for()
+            assert len(sent) == 1 and tries() == [1] and record(4, 4)[0] == score
+            # Only identical answers resume as already checked. Keep the student's exact new input.
+            box.fill("4.0")
+            box.press("Tab")
+            wait_until(page, lambda: saved_boxes().get("qn0") == "4.0", "the new entry was not saved")
+            start(page, 4)
+            assert box.input_value() == "4.0" and not page.locator(".scoreresult:visible").count()
+            assert answer_button(page).is_enabled() and len(sent) == 1 and tries() == [1]
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            assert len(sent) == 2 and tries() == [2]
+            context.close()
+    finally:
+        restore()
+
+
 def check_resumed_edit(browser):
     """An autosaved edit is still available to check. Reopening it leaves the accepted score alone."""
     try:
