@@ -997,24 +997,17 @@ function gbstudisp($stu) {
 	}
 	// a student's own past-due work that can still be opened for practice: assignment id => address;
 	// and what is still to do, with the button it has on the class page
-	$stemPractice = $stemOpen = $stemKinds = [];
+	$stemPractice = $stemOpen = $stemKinds = $stemClassDue = $stemLateQuizzes = [];
 	if ($stu>0 && !$isteacher && !$istutor) {
 		require_once '../includes/stemstatus.php';
 		$stemMissed = [];
 		$stemSkip = null;
 		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650), null, 'aid');
-		// Grades includes excused and closed work that does not appear on To do. Use only its assessment columns.
-		$stemIds = array_column(array_filter($gbt[0][1], fn($col) => $col[6] == 0 && $col[15] > 1), 7);
-		if ($includeduedate && $stemIds) {
-			$ph = Sanitize::generateQueryPlaceholders($stemIds);
-			$stm = $DBH->prepare("SELECT id,ver,submitby,displaymethod FROM imas_assessments WHERE courseid=? AND id IN ($ph)");
-			$stm->execute(array_merge([$cid], $stemIds));
-			while ($assignment = $stm->fetch(PDO::FETCH_ASSOC)) {
-				$stemKinds[$assignment['id']] = stemWorkKind($assignment);
-			}
-		}
 		foreach ($stemMissed as $m) {
-			if ($m['url'] !== '') {
+			if (!empty($m['pending'])) {
+				$stemLateQuizzes[$m['aid']] = $m;
+			}
+			if (!empty($m['practice'])) {
 				$stemPractice[$m['aid']] = $m['url'];
 			}
 		}
@@ -1026,6 +1019,26 @@ function gbstudisp($stu) {
 		echo '<th class="nolabel stem-tick"', $stemStaff ? ' hidden' : '', '><span class="sr-only">'._('Select'). '</span></th>';
 	}
 	$stemOwn = !$isteacher && !$istutor;
+	if ($stu > 0 && $includeduedate) {
+		// Students also see types on closed work. In either view compare an individual date with the class date.
+		$stemIds = [];
+		foreach ($gbt[0][1] as $colnum => $col) {
+			if ($col[6] == 0 && (($stemOwn && $col[15] > 1) || ($gbt[1][1][$colnum][6] ?? null) == 1)) {
+				$stemIds[] = $col[7];
+			}
+		}
+		if ($stemIds) {
+			$ph = Sanitize::generateQueryPlaceholders($stemIds);
+			$stm = $DBH->prepare("SELECT id,ver,submitby,displaymethod,enddate FROM imas_assessments WHERE courseid=? AND id IN ($ph)");
+			$stm->execute(array_merge([$cid], $stemIds));
+			while ($assignment = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$stemClassDue[$assignment['id']] = $assignment['enddate'];
+				if ($stemOwn && $assignment['ver'] > 1) {
+					$stemKinds[$assignment['id']] = stemWorkKind($assignment);
+				}
+			}
+		}
+	}
 	echo '<th>', _('Assignment'), '</th><th class="stem-num">', _('Score'), '</th>';
 	if ($stemStaff) { // the time and the last change are in the row's menu
 		$sarr = $isteacher ? "false,'S','N'" : "'S','N'";
@@ -1321,15 +1334,22 @@ function gbstudisp($stu) {
 			$stemNotes = '';
 			$stemShowsOutOf = false;
 			$stemMissing = $stemBegun = false;
+			$lateQuiz = $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
+				? ($stemLateQuizzes[$gbt[0][1][$i][7]] ?? null) : null;
 			if (isset($gbt[1][1][$i][0])) {
 				$stemState = ($gbt[1][1][$i][3] ?? 0) % 10; // 10 more when it is still open
 				$stemPart = $stu > 0 && $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
 					? ($stemUnfinished[$gbt[0][1][$i][7]][$gbt[1][4][0]] ?? '') : '';
 				// A saved quiz needs turning in even when every answer is present or scores are hidden.
 				$attempt = $stemOwn && $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
-					? ($stemOpen[$gbt[0][1][$i][7]]['status'] ?? []) : [];
-				$pendingQuiz = ($attempt['state'] ?? '') === 'started' && ($attempt['submitby'] ?? '') === 'by_assessment';
-				if ($pendingQuiz && !empty($attempt['total'])) {
+					? ($stemOpen[$gbt[0][1][$i][7]]['status'] ?? $lateQuiz['pending'] ?? []) : [];
+				$pendingQuiz = $attempt && stemQuizPending($attempt);
+				if (!empty($attempt['canReopen'])) {
+					$stemPart = stemStatusWords($attempt);
+					if ($stemState == 2) {
+						$stemState = 0;
+					}
+				} else if ($pendingQuiz && !empty($attempt['total'])) {
 					$stemPart = sprintf(_('%1$d of %2$d answered'), $attempt['answered'], $attempt['total']);
 				}
 				$stemBegun = $stemPart !== '';
@@ -1375,8 +1395,15 @@ function gbstudisp($stu) {
 			if ($haslink) { //show link
 				echo '</a>';
 			}
-			$exceptionnote = isset($gbt[1][1][$i][6]) ? stemExceptionNote($gbt[1][1][$i][6]) : '';
-			echo $stemNotes, $exceptionnote;
+			// More time on the clock alone does not give the student a different due date.
+			$exception = $gbt[1][1][$i][6] ?? null;
+			$classDue = $gbt[0][1][$i][6] == 0 ? ($stemClassDue[$gbt[0][1][$i][7]] ?? null) : null;
+			$exceptionnote = $exception !== null && !($exception == 1 && $classDue !== null && $classDue == $gbt[0][1][$i][11])
+				? stemExceptionNote($exception) : '';
+			echo $stemNotes;
+			if (!($stu > 0 && $includeduedate)) {
+				echo $exceptionnote;
+			}
 			if (!empty($gbt[1][1][$i][14]) && isset($gbt[1][1][$i][0])) {
 				echo stemNote(_('excused'));
 			}
@@ -1439,6 +1466,8 @@ function gbstudisp($stu) {
 					$stemToDo = $gbt[0][1][$i][6]==0 ? ($stemOpen[$gbt[0][1][$i][7]] ?? null) : null;
 					if ($stemToDo) {
 						$stemSteps[] = ['../' . $stemToDo['url'], $stemToDo['status']['state'] === 'none' ? _('Start') : _('Continue'), !empty($stemToDo['timed'])];
+					} else if ($lateQuiz) {
+						$stemSteps[] = ['../' . $lateQuiz['url'], $lateQuiz['practice'] ? _('Open quiz before practice') : _('Open quiz')];
 					} else if ($stemMissing && ($stemAsk = stemAskUrl($cid, $gbt[0][1][$i][0], '../')) !== '') {
 						$stemSteps[] = [$stemAsk, _('Ask for more time')];
 					}
@@ -1457,7 +1486,7 @@ function gbstudisp($stu) {
 							3 => Sanitize::onlyInt($gbt[1][1][$i][2]) . ",'E'",
 						} . ')', _('Read feedback')];
 					}
-					if ($stemPracticeUrl !== '') {
+					if ($stemPracticeUrl !== '' && !$lateQuiz) {
 						$stemSteps[] = ['../' . $stemPracticeUrl, _('Practice')];
 					}
 					echo $stemSteps ? '<td class="stem-next">' : '<td>';
@@ -1470,7 +1499,10 @@ function gbstudisp($stu) {
 								. Sanitize::encodeStringForJavascript(_('This assignment has a time limit. Choose OK to start or continue.')) . '\')"') . '>',
 							$step[1], '<span class="sr-only"> ', Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]), '</span>', $onclick ? '</button> ' : '</a> ';
 					}
-					if ($stemPracticeUrl !== '') {
+					if ($lateQuiz && $lateQuiz['practice']) {
+						echo '<span class="stem-practice-rule">', _('Turn it in first.'), '</span>';
+					}
+					if ($stemPracticeUrl !== '' || ($lateQuiz && $lateQuiz['practice'])) {
 						echo '<span class="stem-practice-rule">', _('Practice doesn’t change your grade.'), '</span>';
 					}
 					echo '</td>';
@@ -1499,7 +1531,7 @@ function gbstudisp($stu) {
 				$stemToDo = $gbt[0][1][$i][6]==0 && (isset($stemOpen[$gbt[0][1][$i][7]])
 					|| ($gbt[0][1][$i][3]==1 && !isset($gbt[1][1][$i][0]) && empty($gbt[1][1][$i][14])));
 				// to do with the next due first, then missing with the latest first, as on the class page, then what was begun and not turned in, then what is done, then what has no score
-				$stemOrder[] = [$stemMissing ? [1, -$stemDue, $i] : ($stemToDo ? [0, $stemDue, $i] : [!isset($gbt[1][1][$i][0]) ? 4 : ($stemBegun ? 2 : 3), 0, $i]), ob_get_clean()];
+				$stemOrder[] = [($stemMissing || $lateQuiz) ? [1, -$stemDue, $i] : ($stemToDo ? [0, $stemDue, $i] : [!isset($gbt[1][1][$i][0]) ? 4 : ($stemBegun ? 2 : 3), 0, $i]), ob_get_clean()];
 			} else if ($stemStaff) {
 				// missing, then the low scores with the lowest first, then what waits for a grade, then the rest as the class has it
 				$stemOrder[] = [!$stemLow ? [$stemUnscored ? 2 : 3, 0, $i] : (!$stemScored ? [0, 0, $i] : [1, $gbt[1][1][$i][0] / $gbt[0][1][$i][2], $i]), ob_get_clean()];

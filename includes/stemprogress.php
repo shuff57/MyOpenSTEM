@@ -50,8 +50,8 @@ function stemRoster($cid)
 }
 
 /**
- * Scores that stand for only part of an assignment: started, never finished, and not every question answered.
- * @return array aid => uid => "3 of 5 answered"
+ * Unfinished first attempts. A fully answered quiz may still be waiting for the student to turn it in.
+ * @return array aid => uid => "3 of 5 answered" or "Not turned in"
  */
 function stemUnfinished($cid, $uid = null)
 {
@@ -75,6 +75,8 @@ function stemUnfinished($cid, $uid = null)
         $state = stemRecordState($row, time());
         if ($state['total'] !== null && $state['answered'] < $state['total']) {
             $out[$row['assessmentid']][$row['userid']] = sprintf(_('%1$d of %2$d answered'), $state['answered'], $state['total']);
+        } else if (($row['status'] & 1) && $state['total'] > 0) {
+            $out[$row['assessmentid']][$row['userid']] = _('Not turned in');
         }
     }
     return $out;
@@ -264,7 +266,7 @@ function stemScoreKey($words, $withFeedback = false)
     global $stemPaperShell;
     $labels = [];
     if ($stemPaperShell) {
-        $labels[] = '<span><span class="stem-low stem-low-key">' . _('Shaded') . '</span> ' . $words . '</span>';
+        $labels[] = '<span class="stem-shading"><span class="stem-low stem-low-key">' . _('Shaded') . '</span> ' . $words . '</span>';
     }
     if ($withFeedback) {
         $labels[] = '<span>' . stemFeedbackSign('') . ' ' . _('you wrote feedback') . '</span>';
@@ -293,8 +295,9 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
     }
     $ph = Sanitize::generateQueryPlaceholders($aids);
     $records = [];
-    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange,score FROM imas_assessment_records
-        WHERE assessmentid IN ($ph)");
+    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange,score,
+        IF(lastchange=0 AND (status&3)=0 AND score=0,scoreddata,NULL) AS paper
+        FROM imas_assessment_records WHERE assessmentid IN ($ph)");
     $stm->execute(array_values($aids));
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         $records[$row['assessmentid']][$row['userid']] = $row;
@@ -325,10 +328,10 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
                 continue;
             }
             $rec = $records[$aid][$uid] ?? null;
-            // A positive score on unopened work was entered by the teacher for work done on paper.
+            // A recorded score on unopened work was entered by the teacher for work done on paper.
             // Points earned during an open first attempt do not finish it.
             if ($rec !== null && (($rec['status'] & 64) > 0
-                || (($rec['status'] & 3) == 0 && ($rec['lastchange'] > 0 || $rec['score'] > 0)))) {
+                || (($rec['status'] & 3) == 0 && ($rec['lastchange'] > 0 || stemRecordedScore($rec))))) {
                 $groups['finished'][] = $uid;
             } else if ($rec !== null && ($rec['status'] & 3) > 0) {
                 $groups['started'][] = $uid;
@@ -693,6 +696,40 @@ function stemClassWork($cid, $now)
     return $out;
 }
 
+/** Work the roster checks for missing submissions. Use the same rules on the results page. */
+function stemProgressWork($cid, $now, $only = null)
+{
+    global $DBH;
+    [$shown, $courseEnd] = stemShownItems($cid, $now);
+    if (count($shown) == 0) {
+        return [];
+    }
+    $ph = Sanitize::generateQueryPlaceholders($shown);
+    $stm = $DBH->prepare("SELECT a.id,a.startdate,a.enddate,a.ptsposs,a.reqscorejson,a.gbcategory
+        FROM imas_assessments AS a JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype='Assessment'
+        WHERE a.courseid=? AND a.avail=1 AND a.cntingb=1 AND a.date_by_lti<>1 AND a.ver>1 AND i.id IN ($ph)"
+        . ($only === null ? '' : ' AND a.id=?'));
+    $stm->execute(array_merge([$cid], $shown, $only === null ? [] : [$only]));
+    $off = stemUncountedCategories($cid);
+    $assessments = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        if (!isset($off[$row['gbcategory']])) {
+            if ($row['enddate'] == 2000000000) {
+                $row['enddate'] = $courseEnd;
+            }
+            $assessments[$row['id']] = $row;
+        }
+    }
+    return $assessments;
+}
+
+/** The roster and both views of an assignment use the same cutoff for unfinished work. */
+function stemProgressLate($item, $now, $extension = 0)
+{
+    return $item && $item['startdate'] <= $now && $item['reqscorejson'] === ''
+        && max($item['enddate'], $extension) < $now;
+}
+
 /**
  * Each student's past-due work not finished and points on graded work. Only assignments that count in the
  * gradebook are looked at. Unscored, excused and not-yet-due work counts for nothing, and unfinished work
@@ -704,22 +741,7 @@ function stemTally($cid, $ungraded = null)
 {
     global $DBH;
     $now = time();
-    [$shown, $courseEnd] = stemShownItems($cid, $now);
-    if (count($shown) == 0) {
-        return [];
-    }
-    $ph = Sanitize::generateQueryPlaceholders($shown);
-    $stm = $DBH->prepare("SELECT a.id,a.startdate,a.enddate,a.ptsposs,a.reqscorejson,a.gbcategory
-        FROM imas_assessments AS a JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype='Assessment'
-        WHERE a.courseid=? AND a.avail=1 AND a.cntingb=1 AND a.date_by_lti<>1 AND a.ver>1 AND i.id IN ($ph)");
-    $stm->execute(array_merge([$cid], $shown));
-    $off = stemUncountedCategories($cid);
-    $assessments = [];
-    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-        if (!isset($off[$row['gbcategory']])) {
-            $assessments[$row['id']] = $row;
-        }
-    }
+    $assessments = stemProgressWork($cid, $now);
     if (count($assessments) == 0) {
         return [];
     }
@@ -743,13 +765,12 @@ function stemTally($cid, $ungraded = null)
 
     $tally = [];
     foreach ($assessments as $aid => $a) {
-        $end = ($a['enddate'] == 2000000000) ? $courseEnd : $a['enddate'];
         if ($a['startdate'] > $now) {
             continue;
         }
         $graded = array_diff($groups[$aid]['finished'], $groups[$aid]['grade']);
         foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
-            if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
+            if (stemProgressLate($a, $now, $extended[$aid][$uid] ?? 0)) {
                 $tally[$uid]['late'][] = $aid;
                 if (in_array($uid, $groups[$aid]['started'])) {
                     $tally[$uid]['begun'] = ($tally[$uid]['begun'] ?? 0) + 1;

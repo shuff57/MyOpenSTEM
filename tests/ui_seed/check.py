@@ -561,6 +561,56 @@ def check_paper_work_not_missing(browser):
         page.locator(".stem-scores > summary").click()
         row = page.locator("#myTable tr", has_text="Whitfield")
         assert "Missing" in row.inner_text() and row.locator("a[href*='uid=8']").first.inner_text().strip() == "0"
+        # A teacher can deliberately enter the very same score. Only the saved override distinguishes it.
+        database("UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=1 AND userid=8"
+                 % zlib.compress(json.dumps({"scoreoverride": 0}).encode()).hex())
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "0 of 50" in page.locator(".stem-who-finished li", has_text="Whitfield").inner_text()
+        assert page.locator(".stem-who-none, .stem-who-sum form").count() == 0
+        page.locator(".stem-scores > summary").click()
+        assert "Score entered" in row.inner_text() and "Missing" not in row.inner_text()
+        context.close()
+    finally:
+        restore()
+
+
+def check_results_missing_matches_roster(browser):
+    """Do not mark unopened work missing if the student might not be responsible for it."""
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        for settings in ("cntingb=0", "cntingb=1,reqscorejson='[3,1,1]'"):
+            database("UPDATE imas_assessments SET %s WHERE id=1" % settings)
+            go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+            no_work = page.locator(".stem-who-none li", has_text="Whitfield")
+            assert no_work.is_visible() and "Missing" not in no_work.inner_text(), settings
+            page.locator(".stem-scores > summary").click()
+            assert "Not started" in page.locator("#myTable tr", has_text="Whitfield").inner_text(), settings
+        database("UPDATE imas_assessments SET reqscorejson='',enddate=2000000000 WHERE id=1",
+                 "UPDATE imas_courses SET enddate=UNIX_TIMESTAMP()-600 WHERE id=1")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "Missing" in no_work.inner_text(), "the class ended before this undated work was started"
+        page.locator(".stem-scores > summary").click()
+        assert "Missing" in page.locator("#myTable tr", has_text="Whitfield").inner_text()
+        # The same item can be due for one section only. A named student must be in that section.
+        folder = ('a:10:{s:4:"name";s:6:"Week 1";s:2:"id";i:1;s:9:"startdate";i:0;s:7:"enddate";i:2000000000;'
+                  's:5:"avail";i:2;s:2:"SH";s:2:"HO";s:6:"colors";s:0:"";s:11:"fixedheight";i:0;'
+                  's:10:"grouplimit";a:1:{i:0;s:3:"s-9";}s:5:"items";a:1:{i:0;i:1;}}')
+        database("UPDATE imas_courses SET blockcnt=1,itemorder='a:5:{i:0;%si:1;i:2;i:2;i:3;i:3;i:4;i:4;i:5;}' WHERE id=1" % folder)
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert no_work.count() == 0
+        page.locator(".stem-scores > summary").click()
+        assert "Missing" not in page.locator("#myTable tr", has_text="Whitfield").inner_text()
+        database("UPDATE imas_students SET section='9' WHERE courseid=1 AND userid=8")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "Missing" in no_work.inner_text()
+        page.locator(".stem-scores > summary").click()
+        assert "Missing" in page.locator("#myTable tr", has_text="Whitfield").inner_text()
+        database("UPDATE imas_students SET locked=UNIX_TIMESTAMP()-60 WHERE courseid=1 AND userid=8")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert no_work.count() == 0
+        page.locator(".stem-scores > summary").click()
+        row = page.locator("#myTable tr", has_text="Whitfield")
+        assert row.is_visible() and "Missing" not in row.inner_text(), "a locked student appears to owe work"
         context.close()
     finally:
         restore()
@@ -632,6 +682,7 @@ def check_teacher_screens_lead(browser):
         first = trouble.locator("li").first
         page.emulate_media(media="print")
         assert "Question 1 Slope between two points" in " ".join(first.inner_text().split())
+        assert not page.locator(".stem-low-key").is_visible(), "the printed key explains shading that does not print"
         page.emulate_media(media="screen")
         first.scroll_into_view_if_needed()
         assert first.evaluate("""row => {
@@ -1000,6 +1051,12 @@ def check_practice_beside_feedback(browser):
             assert page.get_by_text("Practice doesn’t change your grade.", exact=True).is_visible(), size
             covered = page.locator("table.stem-own tbody").evaluate(COVERED)
             assert covered == [] and overflow(page) <= 0, (size, covered)
+            assert "Open quiz before practice" in practice.inner_text() and "Turn it in first." in row.inner_text()
+            before = record(3, 7)
+            practice.click()
+            page.get_by_role("button", name="Turn it in now").wait_for()
+            assert record(3, 7) == before, "opening the quiz submitted the saved attempt"
+            assert int(database(ask="SELECT latepass FROM imas_students WHERE courseid=1 AND userid=7")[0][0]) == 3
             context.close()
     finally:
         restore()
@@ -1240,6 +1297,95 @@ def check_grades_open_quiz(browser):
             database("UPDATE imas_assessments SET scoresingb='%s' WHERE id=3" % release)
             complete = grade_row()
             assert "4 of 4 answered" in complete and "0 of 40" not in complete, complete
+        context.close()
+    finally:
+        restore()
+
+
+def check_quiz_after_deadline(browser):
+    """A saved quiz can still be handed in via its normal screen. Opening that screen does not submit it."""
+    try:
+        context, page = open_page(browser, "phone", "jprice")
+        quiz_answered(page)
+        before = record(3, 4)
+        assert before[1] & 1 and not before[1] & 64
+        title = "Slope and intercept quiz"
+        database("UPDATE imas_assessments SET scoresingb='after_take',enddate=UNIX_TIMESTAMP()-120,reviewdate=2000000000 WHERE id=3")
+        for path in ("/index.php", "/course/course.php?cid=1", "/course/gradebook.php?cid=1"):
+            go(page, path)
+            if "gradebook" in path:
+                row = page.locator(".stem-own tbody tr", has_text=title)
+                group = row.locator("xpath=preceding-sibling::tr[contains(@class, 'stem-group')][1]")
+                assert group.inner_text().strip() == "Missing" and not row.locator(".stem-done-mark").count()
+                assert "4 of 4 answered" in row.inner_text() and "%" not in row.inner_text()
+            else:
+                row = page.locator("li.stem-card", has_text=title)
+            assert "Not turned in" in row.inner_text() and not row.get_by_role("link", name="Practice " + title, exact=True).count()
+            action = "Open quiz before practice " if "gradebook" in path else "Open quiz "
+            assert row.get_by_role("link", name=action + title, exact=True).is_visible() and overflow(page) <= 0
+            if "gradebook" in path:
+                assert "Turn it in first." in row.inner_text() and "Practice doesn’t change your grade." in row.inner_text()
+        # With practice closed, the same page still offers the existing turn-in control.
+        database("UPDATE imas_assessments SET reviewdate=0 WHERE id=3")
+        go(page, "/course/gradebook.php?cid=1")
+        row = page.locator(".stem-own tbody tr", has_text=title)
+        assert "practice" not in row.inner_text().lower()
+        page.get_by_role("link", name="Open quiz " + title, exact=True).click()
+        turn_in = page.get_by_role("button", name="Turn it in now")
+        turn_in.wait_for()
+        assert record(3, 4) == before, "opening the quiz changed the student's work"
+        with page.expect_response(re.compile(r"/endassess\.php")):
+            turn_in.click()
+        turn_in.wait_for(state="hidden")
+        assert record(3, 4)[1] & 64, "the saved answers did not reach the teacher"
+        go(page, "/course/gradebook.php?cid=1")
+        row = page.locator(".stem-own tbody tr", has_text=title)
+        assert row.locator(".stem-done-mark").count() == 1 and "Not turned in" not in row.inner_text()
+        context.close()
+    finally:
+        restore()
+
+
+def check_submitted_quiz_more_time(browser):
+    """A time extension alone does not retract the previous submission."""
+    try:
+        before = record(3, 5)
+        assert before[1] & 64 and not before[1] & 3
+        database("UPDATE imas_assessments SET timelimit=600 WHERE id=3",
+                 "INSERT INTO imas_exceptions (userid,assessmentid,itemtype,startdate,enddate,timeext)"
+                 " SELECT 5,3,'A',0,enddate,15 FROM imas_assessments WHERE id=3")
+        context, page = open_page(browser, "laptop", "mchen")
+        for path, selector in (("/index.php", ".stem-todo-work"), ("/course/course.php?cid=1", ".stem-todo-work"),
+                               ("/course/gradebook.php?cid=1", ".stem-own tbody tr")):
+            go(page, path)
+            quiz = page.locator(selector, has_text="Slope and intercept quiz")
+            said = quiz.inner_text()
+            assert "Turned in. More time available." in said and "not turned in" not in said.lower(), said
+            assert "Continue" in said
+        assert "40 of 40" in said and record(3, 5) == before
+        assert "own due date" not in said, said
+        staff, teacher = open_page(browser, "phone", "rrivera")
+        go(teacher, "/course/gradebook.php?cid=1&stu=5")
+        row = teacher.locator("table.stem-stu tbody tr", has_text="Slope and intercept quiz")
+        assert "own due date" not in row.inner_text(), row.inner_text()
+        database("UPDATE imas_exceptions SET enddate=enddate+86400 WHERE userid=5 AND assessmentid=3 AND itemtype='A'")
+        for size in ({"width": 1280, "height": 800}, {"width": 390, "height": 844}):
+            page.set_viewport_size(size)
+            go(page, "/course/gradebook.php?cid=1")
+            assert quiz.inner_text().count("own due date") == 1, quiz.inner_text()
+            assert "own due date" in quiz.locator(".stem-grade-date").inner_text()
+            assert "Turned in. More time available." in quiz.inner_text() and record(3, 5) == before
+            assert overflow(page) <= 0
+            teacher.set_viewport_size(size)
+            go(teacher, "/course/gradebook.php?cid=1&stu=5")
+            assert row.inner_text().count("own due date") == 1
+            assert "own due date" in row.locator(".stem-grade-date").inner_text() and overflow(teacher) <= 0
+        database("UPDATE imas_exceptions SET islatepass=1 WHERE userid=5 AND assessmentid=3 AND itemtype='A'")
+        for viewer, path, line in ((teacher, "/course/gradebook.php?cid=1&stu=5", row), (page, "/course/gradebook.php?cid=1", quiz)):
+            go(viewer, path)
+            assert line.inner_text().count("1 LatePass used") == 1, line.inner_text()
+            assert record(3, 5) == before
+        staff.close()
         context.close()
     finally:
         restore()

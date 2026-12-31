@@ -10,13 +10,27 @@ require_once __DIR__ . '/stemwords.php';
 require_once __DIR__ . '/exceptionfuncs.php';
 require_once __DIR__ . '/reqscorefuncs.php';
 
+/** A zero on unopened work may be an explicit grade or just the empty record's default. */
+function stemRecordedScore($record)
+{
+    if ($record['score'] > 0) {
+        return true;
+    }
+    if (empty($record['paper'])) {
+        return false;
+    }
+    $data = json_decode(Sanitize::gzexpand($record['paper']), true);
+    return isset($data['scoreoverride']);
+}
+
 /**
  * Where one assessment record stands.
  * @param array|null $rec  imas_assessment_records row (status, lastchange, timelimitexp, scoreddata) or null;
  *                        'extratime' is true when the teacher has given more time that isn't used yet;
  *                        'maxtries' (by question) is question id => tries allowed, 0 for no limit
  * @return array ['state'=>none|started|retake|timeup|done|grading, 'answered'=>?int, 'total'=>?int],
- *               plus 'retry' => how many answered questions lack full credit and still have tries
+ *               plus 'retry' => how many answered questions lack full credit and still have tries,
+ *               'canReopen' => a submission still stands until the student starts using more time
  */
 function stemRecordState($rec, $now)
 {
@@ -38,7 +52,11 @@ function stemRecordState($rec, $now)
             $out['state'] = 'timeup';
             return $out;
         }
-        $out['state'] = (($rec['status'] & 64) > 0 && !$extratime) ? 'retake' : 'started';
+        $submitted = ($rec['status'] & 64) > 0;
+        $out['state'] = $submitted && ($rec['status'] & 3) > 0 ? 'retake' : 'started';
+        if ($submitted && ($rec['status'] & 3) == 0) {
+            $out['canReopen'] = true;
+        }
         if ($versions) {
             $last = $versions[count($versions) - 1];
             $autosaves = (($rec['status'] & 1) > 0) ? ($data['autosaves'] ?? []) : [];
@@ -150,11 +168,20 @@ function stemRecordStates($aids, $userid)
     return $states;
 }
 
+/** A saved first quiz, distinct from a submitted attempt the teacher has allowed the student to reopen. */
+function stemQuizPending($st)
+{
+    return ($st['state'] ?? '') === 'started' && ($st['submitby'] ?? '') === 'by_assessment' && empty($st['canReopen']);
+}
+
 /** The words a student reads for a state */
 function stemStatusWords($st)
 {
     switch ($st['state']) {
         case 'started':
+            if (!empty($st['canReopen'])) {
+                return _('Turned in. More time available.');
+            }
             if (empty($st['answered'])) {
                 return _('Started');
             }
@@ -337,10 +364,15 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
     $scored = [];
     if ($closed = array_merge($past, $older)) {
         $ph = Sanitize::generateQueryPlaceholders($closed);
-        $stm = $DBH->prepare("SELECT assessmentid FROM imas_assessment_records
-            WHERE userid=? AND score>0 AND assessmentid IN ($ph)");
+        $stm = $DBH->prepare("SELECT assessmentid,score,
+            IF(lastchange=0 AND (status&3)=0 AND score=0,scoreddata,NULL) AS paper
+            FROM imas_assessment_records WHERE userid=? AND assessmentid IN ($ph)");
         $stm->execute(array_merge([$uid], array_column($closed, 'id')));
-        $scored = array_flip($stm->fetchAll(PDO::FETCH_COLUMN));
+        while ($record = $stm->fetch(PDO::FETCH_ASSOC)) {
+            if (stemRecordedScore($record)) {
+                $scored[$record['assessmentid']] = true;
+            }
+        }
     }
     $notDone = 0;
     $before = 0; // the part of that which was due before this student joined
@@ -348,15 +380,16 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
     foreach ($past as $line) {
         $st = stemItemState($line, $states);
         // never opened, or a quiz with answers saved and never turned in
-        if (($st['state'] === 'none' && !isset($scored[$line['id']]))
-            || ($st['state'] === 'started' && ($st['submitby'] ?? '') === 'by_assessment')
-        ) {
+        $pending = stemQuizPending($st);
+        if (($st['state'] === 'none' && !isset($scored[$line['id']])) || $pending) {
             $notDone++;
             $before += $line['enddate'] < $joined ? 1 : 0;
             $missed[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'], 'enddate' => $line['enddate'],
                 'kind' => stemWorkKind($line),
-                // only when the class still lets it be opened for practice
-                'url' => ($line['ver'] > 1 && $line['reviewdate'] > $now) ? "assess2/?cid=$courseid&aid={$line['id']}" : ''];
+                // loadassess offers turn-in instead of practice while an unsubmitted quiz exists.
+                'pending' => $pending ? $st : null,
+                'practice' => $line['ver'] > 1 && $line['reviewdate'] > $now,
+                'url' => ($line['ver'] > 1 && ($pending || $line['reviewdate'] > $now)) ? "assess2/?cid=$courseid&aid={$line['id']}" : ''];
         }
     }
     foreach ($older as $line) {
@@ -503,7 +536,7 @@ function stemTodoList($work, $root, $classes = [], $missed = [], $title = '')
         // Start says it is not started; how long it is says more
         if ($w['status']['state'] !== 'none') {
             $meta[] = stemStatusWords($w['status']);
-            if ($w['status']['state'] === 'started' && ($w['status']['submitby'] ?? '') === 'by_assessment'
+            if (stemQuizPending($w['status'])
                     && (empty($w['status']['answered']) || $w['status']['answered'] < ($w['status']['total'] ?? 0))) {
                 $meta[] = _('Not turned in');
             }
@@ -647,7 +680,10 @@ function stemMissedRows($missed, $root, $classes)
         } else {
             $meta[] = _('Ask your teacher for more time');
         }
-        if (!empty($m['url'])) {
+        if (!empty($m['pending'])) {
+            $meta[] = _('Not turned in');
+            $does[] = [$root . $m['url'], _('Open quiz')];
+        } else if (!empty($m['url'])) {
             $does[] = [$root . $m['url'], _('Practice')];
             $meta[] = _('Practice doesn’t change your grade');
         }

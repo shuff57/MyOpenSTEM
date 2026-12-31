@@ -56,6 +56,17 @@ $case('points on an open first try do not finish it', 'linear', [6, 1, 1, 0], fu
 });
 $case('written answers wait for grading', 'explain', [5, 0, 3, 4], $nothing);
 $case('quiz with one unsubmitted attempt', 'slope', [4, 1, 3, 0], $nothing);
+$DBH->beginTransaction();
+$quizWork = json_decode(Sanitize::gzexpand($one('SELECT scoreddata FROM imas_assessment_records
+    WHERE assessmentid=? AND userid=?', [$aid['slope'], $uid['pnair']])), true);
+foreach ($quizWork['assess_versions'][0]['questions'] as $qn => $q) {
+    $quizWork['autosaves'][$qn] = ['answer' => '4'];
+}
+$run('UPDATE imas_assessment_records SET scoreddata=? WHERE assessmentid=? AND userid=?',
+    [gzcompress(json_encode($quizWork)), $aid['slope'], $uid['pnair']]);
+$expect('a quiz with every answer saved is still open', 'Not turned in',
+    stemUnfinished($cid)[$aid['slope']][$uid['pnair']] ?? '');
+$DBH->rollBack();
 $case('an excused student is not counted', 'linear', [6, 1, 0, 0], function () use ($run, $uid, $cid, $aid) {
     $run("INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (?,?,'A',?,?)",
         [$uid['swhitfield'], $cid, $aid['linear'], time()]);
