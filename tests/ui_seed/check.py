@@ -1363,6 +1363,29 @@ def check_submitted_quiz_more_time(browser):
             assert "Turned in. More time available." in said and "not turned in" not in said.lower(), said
             assert "Continue" in said
         assert "40 of 40" in said and record(3, 5) == before
+        assert "own due date" not in said, said
+        staff, teacher = open_page(browser, "phone", "rrivera")
+        go(teacher, "/course/gradebook.php?cid=1&stu=5")
+        row = teacher.locator("table.stem-stu tbody tr", has_text="Slope and intercept quiz")
+        assert "own due date" not in row.inner_text(), row.inner_text()
+        database("UPDATE imas_exceptions SET enddate=enddate+86400 WHERE userid=5 AND assessmentid=3 AND itemtype='A'")
+        for size in ({"width": 1280, "height": 800}, {"width": 390, "height": 844}):
+            page.set_viewport_size(size)
+            go(page, "/course/gradebook.php?cid=1")
+            assert quiz.inner_text().count("own due date") == 1, quiz.inner_text()
+            assert "own due date" in quiz.locator(".stem-grade-date").inner_text()
+            assert "Turned in. More time available." in quiz.inner_text() and record(3, 5) == before
+            assert overflow(page) <= 0
+            teacher.set_viewport_size(size)
+            go(teacher, "/course/gradebook.php?cid=1&stu=5")
+            assert row.inner_text().count("own due date") == 1
+            assert "own due date" in row.locator(".stem-grade-date").inner_text() and overflow(teacher) <= 0
+        database("UPDATE imas_exceptions SET islatepass=1 WHERE userid=5 AND assessmentid=3 AND itemtype='A'")
+        for viewer, path, line in ((teacher, "/course/gradebook.php?cid=1&stu=5", row), (page, "/course/gradebook.php?cid=1", quiz)):
+            go(viewer, path)
+            assert line.inner_text().count("1 LatePass used") == 1, line.inner_text()
+            assert record(3, 5) == before
+        staff.close()
         context.close()
     finally:
         restore()

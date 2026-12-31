@@ -997,22 +997,12 @@ function gbstudisp($stu) {
 	}
 	// a student's own past-due work that can still be opened for practice: assignment id => address;
 	// and what is still to do, with the button it has on the class page
-	$stemPractice = $stemOpen = $stemKinds = $stemLateQuizzes = [];
+	$stemPractice = $stemOpen = $stemKinds = $stemClassDue = $stemLateQuizzes = [];
 	if ($stu>0 && !$isteacher && !$istutor) {
 		require_once '../includes/stemstatus.php';
 		$stemMissed = [];
 		$stemSkip = null;
 		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650), null, 'aid');
-		// Grades includes excused and closed work that does not appear on To do. Use only its assessment columns.
-		$stemIds = array_column(array_filter($gbt[0][1], fn($col) => $col[6] == 0 && $col[15] > 1), 7);
-		if ($includeduedate && $stemIds) {
-			$ph = Sanitize::generateQueryPlaceholders($stemIds);
-			$stm = $DBH->prepare("SELECT id,ver,submitby,displaymethod FROM imas_assessments WHERE courseid=? AND id IN ($ph)");
-			$stm->execute(array_merge([$cid], $stemIds));
-			while ($assignment = $stm->fetch(PDO::FETCH_ASSOC)) {
-				$stemKinds[$assignment['id']] = stemWorkKind($assignment);
-			}
-		}
 		foreach ($stemMissed as $m) {
 			if (!empty($m['pending'])) {
 				$stemLateQuizzes[$m['aid']] = $m;
@@ -1029,6 +1019,26 @@ function gbstudisp($stu) {
 		echo '<th class="nolabel stem-tick"', $stemStaff ? ' hidden' : '', '><span class="sr-only">'._('Select'). '</span></th>';
 	}
 	$stemOwn = !$isteacher && !$istutor;
+	if ($stu > 0 && $includeduedate) {
+		// Students also see types on closed work. In either view compare an individual date with the class date.
+		$stemIds = [];
+		foreach ($gbt[0][1] as $colnum => $col) {
+			if ($col[6] == 0 && (($stemOwn && $col[15] > 1) || ($gbt[1][1][$colnum][6] ?? null) == 1)) {
+				$stemIds[] = $col[7];
+			}
+		}
+		if ($stemIds) {
+			$ph = Sanitize::generateQueryPlaceholders($stemIds);
+			$stm = $DBH->prepare("SELECT id,ver,submitby,displaymethod,enddate FROM imas_assessments WHERE courseid=? AND id IN ($ph)");
+			$stm->execute(array_merge([$cid], $stemIds));
+			while ($assignment = $stm->fetch(PDO::FETCH_ASSOC)) {
+				$stemClassDue[$assignment['id']] = $assignment['enddate'];
+				if ($stemOwn && $assignment['ver'] > 1) {
+					$stemKinds[$assignment['id']] = stemWorkKind($assignment);
+				}
+			}
+		}
+	}
 	echo '<th>', _('Assignment'), '</th><th class="stem-num">', _('Score'), '</th>';
 	if ($stemStaff) { // the time and the last change are in the row's menu
 		$sarr = $isteacher ? "false,'S','N'" : "'S','N'";
@@ -1385,8 +1395,15 @@ function gbstudisp($stu) {
 			if ($haslink) { //show link
 				echo '</a>';
 			}
-			$exceptionnote = isset($gbt[1][1][$i][6]) ? stemExceptionNote($gbt[1][1][$i][6]) : '';
-			echo $stemNotes, $exceptionnote;
+			// More time on the clock alone does not give the student a different due date.
+			$exception = $gbt[1][1][$i][6] ?? null;
+			$classDue = $gbt[0][1][$i][6] == 0 ? ($stemClassDue[$gbt[0][1][$i][7]] ?? null) : null;
+			$exceptionnote = $exception !== null && !($exception == 1 && $classDue !== null && $classDue == $gbt[0][1][$i][11])
+				? stemExceptionNote($exception) : '';
+			echo $stemNotes;
+			if (!($stu > 0 && $includeduedate)) {
+				echo $exceptionnote;
+			}
 			if (!empty($gbt[1][1][$i][14]) && isset($gbt[1][1][$i][0])) {
 				echo stemNote(_('excused'));
 			}
