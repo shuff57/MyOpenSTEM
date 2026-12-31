@@ -18,7 +18,10 @@ function checkKeys(bool $ok): void {
 }
 $essay=['type'=>'essay','prompt'=>'Explain this observation.'];
 $multipart=['type'=>'multipart','prompt'=>'Two parts','parts'=>[$essay,$essay]];
-$draft=['questions'=>[$essay,$essay,$multipart,$essay+['referenceKey'=>'provided'],$essay+['diagram'=>['id'=>'missing']]],'reviewNotes'=>''];
+// The retry returns a bare zero. Use a numeric prompt for the retry and
+// check the identical response against a written explanation separately.
+$numeric=['type'=>'essay','prompt'=>'How many marbles remain in the empty bag?'];
+$draft=['questions'=>[$essay,$numeric,$multipart,$essay+['referenceKey'=>'provided'],$essay+['diagram'=>['id'=>'missing']]],'reviewNotes'=>''];
 $requests=[];
 $reply=function ($batch) {
     global $requests;
@@ -36,6 +39,11 @@ checkKeys(count($requests)===3 && array_column($requests[1],'index')===[1] && ar
 checkKeys($first['referenceKey']==='proposed' && $second['number']==='0');
 checkKeys($third['type']==='multipart' && $third['parts']===$multipart['parts'] && $third['referenceKey']==='proposed');
 checkKeys($fourth['referenceKey']==='provided' && stemStudioNeedsReference($fifth));
+$reply=fn()=>['keys'=>[['index'=>0,'type'=>'number','answer'=>'0']]];
+$draft=['questions'=>[$essay],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+checkKeys($draft['questions'][0]['type']==='essay' && $draft['questions'][0]['referenceKey']==='0' &&
+    !isset($draft['questions'][0]['number']));
 foreach (['invalid','throttled'] as $mode) {
     $requests=[];
     $draft=['questions'=>array_fill(0,50,$essay),'reviewNotes'=>''];

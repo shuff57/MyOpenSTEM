@@ -180,7 +180,8 @@ function stemWorksheetPie(DOMElement $node, string $control): ?DOMElement {
 }
 
 function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false,
-    string $origin = 'preview', ?string $pieControl = null, ?string $studentAlt = null, ?array &$staticDrawing = null): string {
+    string $origin = 'preview', ?string $pieControl = null, ?string $studentAlt = null, ?array &$staticDrawing = null,
+    ?array &$blankPlot = null): string {
     global $imasroot;
     if (trim($html) === '') return '';
     // Inspect the original nodes before stripping attributes. Sanitizing first
@@ -339,6 +340,12 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         $bank->replaceChild($doc->createTextNode(($first ? '   ' : '  ·  ') . $label->textContent), $label);
     }
     if ($native) stemWorksheetChoiceLists($xp);
+    // Inspect only visible native widgets, before converting fields to blanks.
+    // A saved worksheet and its student-facing HTML never contain a plot spec.
+    if ($native && $blankPlot !== null && str_contains($html, 'stem-')) {
+        require_once __DIR__ . '/stemworksheetblankplot.php';
+        $blankPlot = StemWorksheetBlankPlot::collect($xp);
+    }
     foreach ($xp->query('//input | //select | //textarea | //button') as $element) {
         $type = strtolower($element->getAttribute('type'));
         if (in_array($type, ['button', 'submit', 'reset', 'image', 'range', 'color'], true)) return stemWorksheetUnavailable();

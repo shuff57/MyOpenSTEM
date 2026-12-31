@@ -49,10 +49,10 @@ function submitq(qn) {
           if (msg.disp.hidescoreval != 1) {
             if (msg.disp.hidescoreval == 2) {
               let resmsg = '';
-              if (data.score > .99) {
+              if (data.exact_completion ? data.score === 1 : data.score > .99) {
                 resmsg = window.correctmsg ?? _('Correct');
               } else {
-                if (data.score > .01) {
+                if (data.score > (data.exact_completion ? 0 : .01)) {
                   resmsg = window.partcorrectmsg ??_('Partially Correct');
                 } else {
                   resmsg = window.incorrectmsg ??_('Incorrect');
@@ -73,7 +73,8 @@ function submitq(qn) {
               }
               $("#results"+qn).text(resmsg);
             } else {
-              $("#results"+qn).html(_("Score: ")+data.score);
+              const shown = data.exact_completion ? Math.round(data.score * 10000) / 10000 : data.score;
+              $("#results"+qn).html(_("Score: ")+shown);
             }
           }
           showandinit(qn, msg.disp);

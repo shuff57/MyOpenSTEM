@@ -396,6 +396,8 @@
 .studio-review-badge { display:inline-block; margin-inline-start:.6rem; padding:.22rem .56rem; border-radius:1rem; font:600 .77rem/1.3 system-ui,sans-serif; color:#18534a; background:#e1f3ec; }
 #studio-draft-questions > .studio-flagged { border-inline-start:4px solid #bf740b; }
 .studio-flagged .studio-review-badge { background:#fff0cd; color:#794509; }
+.studio-awaiting .studio-review-badge { background:#e4efff; color:#194579; }
+.studio-review .studio-error { margin-block:.45rem 0; }
 #studio-progress { display:grid; gap:.35rem; padding:.75rem 0; font-size:.9rem; }
 #studio-progress progress { width:100%; height:.5rem; accent-color:#18534a; }
 @media(max-width:930px) {

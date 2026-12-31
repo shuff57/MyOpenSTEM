@@ -911,7 +911,7 @@ def edit_pictures(page, sheet, index=None, action=None, answer_text=None, source
         let attempted = false;
         const api = async (name, body) => {
             if (name === 'worksheetSource' && source) {
-                if (body.drawings !== 1 || body.checkPlotLabels !== true) throw new Error('Missing plot capability');
+                if (body.drawings !== 1 || body.checkPlotLabels !== true || body.blankPlots !== true) throw new Error('Missing plot capability');
                 return structuredClone(source);
             }
             if (name === 'checkWorksheet' && source) {
@@ -1045,6 +1045,133 @@ def assert_point_plot(page):
     assert data['key']['questions'][0]['key'] == response['drawings'][0]['key']
     assert edit_pictures(page, None, source=response)['sheet'] == painted
     assert edit_pictures(page, None, answer_text='reject', source=response)['sheet'] == held
+
+
+def assert_blank_plots(page):
+    response = json.loads(subprocess.check_output(
+        [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--blank-plot'], cwd=ROOT))
+    sheet = response['worksheet']
+    assert 'panels' not in json.dumps(sheet) and '77231' not in json.dumps(response['blankPlots'])
+    for failure in ('large', 'reject'):
+        assert edit_pictures(page, None, answer_text=failure, source=response)['sheet'] == sheet
+    edited = edit_pictures(page, None, source=response)
+    assert edited['checks'] == 2
+    loaded = edited['sheet']
+    assert len(loaded['figures']) == 1
+    original = project(sheet)
+    saved = project(loaded)
+    original_record = exchange(page, original['vershion'])['file']['questionBanks'][0]['record']['bank']['questions'][0]
+    package = exchange(page, saved['vershion'])['file']
+    after = deepcopy(package['questionBanks'][0]['record']['bank']['questions'][0])
+    assert original_record['type'] == after['type'] == 'multipart'
+    images = [a for a in after['stem']['content'] if a['type'] == 'block-image']
+    assert len(images) == 1 and images[0]['worksheetSection'] == 'context'
+    after['stem']['content'].remove(images[0])
+    assert after == original_record, 'Do not collapse or change the separately scored answers'
+    question = saved['json']['questions'][0]
+    assert question['key'] == sheet['questions'][0]['key'] and question['html'] == sheet['questions'][0]['html']
+    alt = question['contextPictures'][0]['alt']
+    assert 'Height (m)' in alt and '−5' in alt and '20' in alt
+    assert question['versions'][0]['contextPictures'][0]['alt'] == alt
+    for data in [saved, project(package)]:
+        assert 'error' not in data, data.get('error')
+        assert alt in data['print']['questions'][0]['context']
+        assert all(token not in json.dumps(data['print']) for token in ('77231', '77232', 'PRIVATE_FIXTURE_MARKER', 'panels'))
+        with word_archive(page, data['docx']) as archive:
+            word = ElementTree.fromstring(archive.read('word/document.xml'))
+            assert [p.get('descr') for p in word.iterfind('.//{*}docPr')] == [alt]
+    # Directions follow the first and last included questions, even
+    # when the teacher changes that selection after loading the plots.
+    for location, slot in [('directions', 1), ('ending', 0)]:
+        pictured = deepcopy(sheet)
+        neighbor = deepcopy(sheet['questions'][0])
+        neighbor['id'] = '00000000000000ab'
+        neighbor['versions'][0]['id'] = '00000000000000cd'
+        pictured['questions'].append(neighbor)
+        pictured[location + 'Html'] = loaded['questions'][0]['context']
+        pictured[location + 'Pictures'] = loaded['questions'][0]['contextPictures']
+        pictured['figures'] = loaded['figures']
+        staged = page.evaluate("""async ([w, p]) => {
+            const {addBlankPlots} = await import('/javascript/stemworksheet-plots.js');
+            return addBlankPlots(w, [p]);
+        }""", [pictured, dict(response['blankPlots'][0], slot=slot)])
+        assert staged['added'] == 0 and staged['skipped'] == [{'slot': slot, 'version': 0}]
+        staged['sheet']['questions'][1 - slot]['include'] = False
+        assert 'file' in exchange(page, project(staged['sheet'])['vershion'])
+    page.evaluate("""async ({worksheet, blankPlots}) => {
+        const {addBlankPlots} = await import('/javascript/stemworksheet-plots.js');
+        const original = JSON.stringify(worksheet);
+        const battery = [
+            {min:-7.5, max:0, step:0.25, marker:-3, vertical:false, label:''},
+            {min:-10, max:10, step:1, marker:0, vertical:true, label:'Position'},
+            {min:0, max:23, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-3, max:4, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-1, max:22, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:0, max:35, step:1, x:[0,1,2], xlabel:'Run', ylabel:'Mass'},
+            {min:-5, max:5, step:0.1, marker:0, vertical:true, label:'Residual'}
+        ];
+        for (const panel of battery) {
+            const {sheet, added} = await addBlankPlots(worksheet, [{slot:0,version:0,panels:[panel]}]);
+            if (added !== 1 || sheet.questions[0].versions[0].contextPictures) throw new Error('Wrong version');
+            const entry = sheet.questions[0].contextPictures[0];
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + sheet.figures[entry.asset].data;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            if (panel.vertical && panel.step === 0.1) {
+                if (!entry.alt.includes('Ticks every 0.5.')) throw new Error('Wrong printed tick interval');
+                // At the zero tick, then halfway to the next tick.
+                if (ctx.getImageData(632,337,1,1).data[0] >= 140 || ctx.getImageData(632,325,1,1).data[0] < 240)
+                    throw new Error('Fine ticks merged into a bar');
+            }
+            if (panel.x) {
+                const tick = value => Math.round((246 - 205 * (value - panel.min) / (panel.max-panel.min)) * 2);
+                if (panel.min === -1 && panel.max === 22) {
+                    // With the lower bound already at left, zero is labelled at right.
+                    const pixels = ctx.getImageData(1232, tick(0)-19, 36, 38).data;
+                    if (!pixels.some((v,i) => i%4 === 0 && v<120)) throw new Error('Unlabelled zero');
+                }
+                if (panel.max === 35) {
+                    if (!entry.alt.includes('0 to 35.') || !entry.alt.includes('every 2 from 2 to 32.'))
+                        throw new Error('Missing fine guides or crowded boundary');
+                    continue;
+                }
+                for (let i=panel.min; i<=panel.max; i++) {
+                    const row = ctx.getImageData(190, tick(i) - 1, 1, 3).data;
+                    if (Math.min(row[0],row[4],row[8]) >= 230) throw new Error('Missing horizontal guide at ' + i);
+                }
+            }
+        }
+        for (const max of [20, 24.25]) {
+            const panels = ['A', 'B'].map(ylabel => ({
+                min:0, max, step:0.25, x:[0,1,2], xlabel:'Time', ylabel
+            }));
+            const result = await addBlankPlots(worksheet, [{slot:0, version:0, panels}]);
+            const alt = result.sheet.questions[0].contextPictures?.[0].alt;
+            if (!alt || (alt.match(/Blank grid/g) || []).length !== 2 ||
+                !alt.includes(max === 20 ? 'guides every 1.' : 'guides at both ends and every 1 from 1 to 23.'))
+                throw new Error('Paired scales must fit a single picture description');
+        }
+        const repeated = {questions: Array.from({length:19}, () => ({
+            html:'Test', versions:Array.from({length:7}, () => ({html:'Test'}))
+        }))};
+        const scales = Array.from({length:152}, (_, i) => ({
+            slot:i%19, version:Math.floor(i/19), panels:blankPlots[0].panels
+        }));
+        const shared = await addBlankPlots(repeated, scales);
+        if (shared.added !== 152 || Object.keys(shared.sheet.figures).length !== 1 ||
+            !shared.sheet.questions[18].versions[6].contextPictures) throw new Error('Repeated graph lost');
+        const over = {...worksheet, figures:{full:{data:'A'.repeat(2000000)}}};
+        const skipped = await addBlankPlots(over, blankPlots);
+        if (skipped.sheet !== over || skipped.skipped.length !== 2) throw new Error('Do not add excess pictures');
+        const mixed = await addBlankPlots(worksheet, [{slot:0,version:0,review:true},blankPlots[1]]);
+        if (mixed.added !== 1 || mixed.skipped[0].version !== 0) throw new Error('Missing review position');
+        if (JSON.stringify(worksheet)!==original) throw new Error('Changed original worksheet');
+    }""", response)
 
 
 def assert_native_drawing(page):
@@ -1576,6 +1703,62 @@ def assert_teacher_word(page):
             assert not name.startswith('word/media/')
             assert all(value not in archive.read(name) for value in (
                 b'FIRST_A', b'SKIP_A', b'SKIP_B', b'STALE_CHOICE', b'PROMPT_ONLY', b'FORM_B', b'TargetMode="External"'))
+    # A final equals sign before a paper blank is not a complete
+    # equation. Writer inserts a visible error mark for the missing operand.
+    examples = project(worksheet({
+        'html': r'<p>Find \(u=\) ____ and \(\displaystyle{g}{\left({s}\right)}=\) ____. '
+                r'Check \(u=v\) and \(p=q=\) ____.</p><pre>code = ___</pre>',
+        'key': '`u<8`, `a > -0.25b + 3`, `-2<z<1`, `x/3>2`, `x<0 or y>1`, `sqrt(x)<5`',
+    }))
+    with word_archive(page, examples['print']) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(m.itertext()).replace(' ', '') for m in root.findall('.//{*}oMath')]
+        assert maths == ['u', 'gs', 'u=v', 'p=q'], maths
+        prose = ''.join(el.text or '' for el in root.findall('.//{*}tc//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'))
+        assert prose.count('=') == 4 and prose.count('____') == 3 and 'code = ___' in prose, prose
+    with word_archive(page, examples['key'], teacher=True) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(''.join(m.itertext()).split()).replace('−', '-') for m in root.findall('.//{*}oMath')]
+        assert maths == ['u<8', 'a>-0.25b+3', '-2<z<1', 'x3>2', 'x<0ory>1', 'x<5'], maths
+        assert root.find('.//{*}f') is not None and root.find('.//{*}rad') is not None
+
+    labels = project(worksheet({
+        'html': r"<table><tr><td>\(\displaystyle{y}'=\)</td><td>____</td></tr></table>"
+                r"<p>\(\theta=\) ____ and \(|x|=\) ____ and \(5!=\) ____.</p>",
+        'key': '`x lt theta`, `(x+1)/2 lt 5`',
+    }))
+    with word_archive(page, labels['print']) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(m.itertext()) for m in root.findall('.//{*}oMath')]
+        assert len(maths) == 4 and all('=' not in m for m in maths), maths
+        assert 'θ' in maths[1] and 'x' in maths[2] and '5!' in maths[3]
+        assert ''.join(root.itertext()).count('=') == 4
+    with word_archive(page, labels['key'], teacher=True) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        assert len(root.findall('.//{*}oMath')) == 2 and root.find('.//{*}f') is not None
+        assert ''.join(root.itertext()).count('<') == 2 and 'θ' in ''.join(root.itertext())
+
+    # Exercise server-generated style commands immediately before the
+    # symbol, pasted Unicode and complete two-argument TeX annotations.
+    symbols = project(worksheet({
+        'html': r"<p>Find `theta=` ____ and `mu=` ____.</p>"
+                r"<p>\(θ=\) ____ or \(\sin\theta=\) ____ or \(\overset{\to}{v}=\) ____.</p>",
+        'key': '`log(x) lt 2`, `x lt 2*pi`, `|x-2|<5`, `-3<=x<5`, `(x+1)(x-2)>0`, `5!<200`, `root(3)(x)<2`, '
+               '`dy/dx>0`, `log_2(x)<3`, `cos(x)^2 lt sin(x)^2`, `sin(x)^2 + cos(x)^2 > 0`',
+    }))
+    with word_archive(page, symbols['print']) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(m.itertext()) for m in root.findall('.//{*}oMath')]
+        assert len(maths) == 5 and all('=' not in m for m in maths), maths
+        assert all(label in value for label, value in zip(['θ', 'μ', 'θ', 'θ', 'v'], maths))
+        assert ''.join(root.itertext()).count('=') == len(maths)
+    with word_archive(page, symbols['key'], teacher=True) as archive:
+        root = ElementTree.fromstring(archive.read('word/document.xml'))
+        maths = [''.join(''.join(m.itertext()).split()).replace('−', '-') for m in root.findall('.//{*}oMath')]
+        assert maths == ['logx<2', 'x<2⋅π', 'x-2<5', '-3≤x<5', 'x+1x-2>0', '5!<200', '3x<2',
+                         'dydx>0', 'log2x<3', 'cosx2<sinx2', 'sinx2+cosx2>0'], maths
+        assert root.find('.//{*}rad') is not None
+
     # A page-tall non-splitting row can swallow the last line in Writer.
     large = deepcopy(shown['key'])
     large['questions'][0]['key'] = '\n'.join('P' + str(i) for i in range(1, 39))
@@ -1606,7 +1789,11 @@ def assert_teacher_word(page):
             '\\begin{array}{c:c}x&y\\end{array}', '\\begin{matrix}x&\\lt3\\end{matrix}',
             '\\begin{array}{c@{=}c}x&y\\end{array}', '\\begin{array}{cc}1&2\\\\\\hline3&4\\end{array}',
             '\\begin{gathered}x+1\\\\=3\\end{gathered}', '\\begin{gathered}x+1\\\\ =3\\end{gathered}',
-            '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '90{}^{\\circ}', '^{14}C']) {
+            '\\begin{matrix}1\\\\[4pt]\\lt3\\end{matrix}', '>5', 'x=', '{>}{5}', '{x}{<}', '\\frac{x}{>}{5}',
+            '\\frac{}{x}{y}{<}{5}', '\\sqrt{}{x}{<}{5}', '\\hat{>}{3}', '\\overset{x}{<}{5}',
+            '\\sin{<}{5}', '\\binom{x}{<}{5}', '\\frac{x}{<}', '{a}^{{b}{>}}{5}',
+            '\\left.{x}{<}\\right.{5}', '{x}\\left.{<}{5}\\right.',
+            '\\left.x<\\right.5', 'x\\left.<5\\right.', '\\text{>}', '\\displaystyle{x}{<}{ }', '90{}^{\\circ}', '^{14}C']) {
             data.questions[2].key = '\\(' + tex + '\\)';
             try { await teacherWord(data, location.origin); return false; }
             catch (error) { if (!/teacher key equation in question 3/.test(error.message)) return false; }
@@ -1841,6 +2028,19 @@ def assert_intro_spacing(page):
             };
             out.push([regular, await sized(21), await sized(54)]);
         }
+        // A reopened context may contain a bare image or one paragraph.
+        // Reclaim the extra margins without shrinking the graph or lines.
+        const picture = '<img src="/img/studio/box-plot.png" alt="Box plot">';
+        for (const context of [picture, '<p>' + picture + '</p>']) {
+            item.context = context;
+            item.html = '<p>FIRST_MARK</p>';
+            const regular = await render();
+            const sized = async extra => {
+                item.html = '<p>FIRST_MARK</p><div style="height:' + (regular.gap + extra) + 'px">BODY_MARK</div>';
+                return render();
+            };
+            out.push([regular, await sized(62), await sized(90)]);
+        }
         await renderPages(document, [key], location.origin, {key:true});
         return {out, text:document.body.innerText};
     }""", outputs)
@@ -2071,6 +2271,268 @@ def assert_reopened_intro_choices(page):
         assert printed.count(marker) == 1, marker
 
 
+def assert_paper_groups(page):
+    # Vary the remaining space independently of the user's installed fonts.
+    # Test both the live widget and the written list after package import.
+    rows = page.evaluate("""async () => {
+        const {splitPageSection, overflows} = await import('/javascript/stemworksheet-flow.js');
+        const host = document.body.appendChild(document.createElement('div'));
+        const root = host.attachShadow({mode: 'closed'});
+        root.innerHTML = '<style>main{height:240px;font:14px/20px sans-serif}' +
+            '*{margin:0;padding:0}table{border-spacing:0}</style><main></main>';
+        const main = root.querySelector('main');
+        const choices = '<ol type="A"><li>ALPHA</li><li>BETA</li><li>GAMMA</li></ol>';
+        const hint = '<p class="sheet-choice-hint">Circle one.</p>';
+        const results = [];
+        for (const content of [
+            '<p>ASK</p><div role="radiogroup">' + hint + choices + '</div>',
+            'ASK <b>value</b>?<div><div role="group">' + hint + choices + '</div></div>',
+            '<p>ASK</p><p><em>Circle one.</em><em> Answer __________</em></p>' + choices,
+            '<table><tr><th>ASK</th></tr><tr><td>ALPHA</td></tr><tr><td>BETA</td></tr><tr><td>GAMMA</td></tr></table>'
+        ]) {
+            for (const height of [170, 195, 215]) {
+                main.innerHTML = '<section><div style="height:' + height + 'px">PRIOR</div>' + content + '</section>';
+                const first = main.firstChild;
+                if (!overflows(main)) throw Error('Test requires a break');
+                const next = splitPageSection(first, main);
+                const head = first.textContent;
+                const fits = !overflows(main);
+                main.replaceChildren(next);
+                results.push([head, next.textContent, fits && !overflows(main)]);
+            }
+        }
+        // The cut before a wrapper is outside its first element. Leading
+        // whitespace must not change where a compact group starts.
+        const small = '<table><tr><th>ASK</th></tr><tr><td>ALPHA</td></tr><tr><td>BETA</td></tr><tr><td>GAMMA</td></tr></table>';
+        for (const content of [
+            '<p>ASK</p><div role="radiogroup">' + hint + choices + '</div>',
+            '<p>ASK</p><p><em>Circle one.</em><em> Answer __________</em></p>' + choices,
+            small, '<div>' + small + '</div>', '<p>LEAD</p><div>' + small + '</div>'
+        ]) {
+            for (const prefix of ['', ' ']) {
+                main.innerHTML = '<section><div class="sheet-context" style="height:176px">PRIOR</div>' +
+                    '<div class="sheet-prompt">' + prefix + content + '</div></section>';
+                const first = main.firstChild;
+                const next = splitPageSection(first, main);
+                if (first.textContent.trim() !== 'PRIOR' || !next.textContent.includes('ASK')) {
+                    throw Error('Split wrapped group: ' + first.textContent);
+                }
+            }
+        }
+        for (const empty of ['<p></p>', '<p><br></p>', '<p>&nbsp;</p>']) {
+            main.innerHTML = '<div style="height:110px">EARLIER</div><section>' + empty +
+                '<p>ASK</p><div role="radiogroup">' + hint + '<ol>' + '<li>VALUE</li>'.repeat(5) +
+                '</ol></div>' + '<p>REST</p>'.repeat(15) + '</section>';
+            const question = main.lastChild;
+            if (splitPageSection(question, main) !== question || question.querySelectorAll('li').length !== 5) {
+                throw Error('Split group after an empty paragraph');
+            }
+        }
+        // Editors can insert a blank line between a prompt and its options.
+        for (const gap of ['<p></p>', '<p><br></p>', '<p>&nbsp;</p>']) {
+            main.innerHTML = '<section><div style="height:176px">PRIOR</div><p>ASK</p>' + gap + hint + choices + '</section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent.trim() !== 'PRIOR' || !next.textContent.includes('ASK')) {
+                throw Error('Split prompt at a blank paragraph');
+            }
+        }
+        // A long prompt can split, but the written instruction belongs
+        // with its options, even after the native hint class is gone.
+        main.innerHTML = '<section><p style="height:176px">LONG</p>' +
+            '<p><em>Circle one.</em><em> Answer __________</em></p>' + choices + '</section>';
+        const long = main.firstChild;
+        const tail = splitPageSection(long, main);
+        if (long.textContent !== 'LONG' || !tail.textContent.includes('Answer') || tail.querySelectorAll('li').length !== 3) {
+            throw Error('Stranded written instruction');
+        }
+        // At this size the table just fits the compact limit, while
+        // adding the one-line prompt pushes it past the limit.
+        for (const content of [
+            '<table>' + '<tr><td>DATA</td></tr>'.repeat(7) + '</table>',
+            hint + '<ol>' + '<li>DATA</li>'.repeat(6) + '</ol>'
+        ]) {
+            main.innerHTML = '<section><div style="height:120px">PRIOR</div><p>LEAD</p>' + content + '</section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent !== 'PRIOR' || !next.textContent.includes('LEAD')) {
+                throw Error('Split one-line lead from medium response');
+            }
+        }
+        // Very long tables still split by row. The first row should
+        // travel with a short introduction at the end of a page.
+        for (const height of [190, 210]) {
+            main.innerHTML = '<section><div style="height:' + height + 'px">PRIOR</div><p>LEAD</p>' +
+                '<table>' + '<tr><td>DATA</td></tr>'.repeat(18) + '</table></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            const rows = first.querySelectorAll('tr').length;
+            if (first.textContent.includes('LEAD') !== (rows > 0) || rows + next.querySelectorAll('tr').length !== 18 ||
+                (height === 190) !== (rows === 1)) throw Error('Separated introduction from first data row');
+        }
+        // Authored HTML can wrap the lead-in with or without a paragraph.
+        for (const widget of [small, '<div role="radiogroup">' + hint + choices + '</div>']) {
+            for (const lead of ['<div>LEAD</div>', '<div><p>LEAD</p></div>',
+                '<div><div><p>LEAD</p> <p><br></p></div></div>']) {
+                main.innerHTML = '<section><div style="height:190px">PRIOR</div>' + lead + widget + '</section>';
+                const first = main.firstChild;
+                const next = splitPageSection(first, main);
+                if (first.textContent !== 'PRIOR' || !next.textContent.includes('LEAD')) {
+                    throw Error('Stranded div lead-in: ' + first.textContent);
+                }
+            }
+        }
+        // A break before the group's first element need not be a cut
+        // inside this question. The preceding question can occupy the page.
+        for (const block of [
+            '<table>' + '<tr><td>PROMPT</td></tr>'.repeat(7) + '</table>',
+            '<p>ASK</p><div role="radiogroup">' + hint + '<ol>' + '<li>PROMPT</li>'.repeat(5) + '</ol></div>'
+        ]) {
+            main.innerHTML = '<div style="height:110px">EARLIER</div><section>' + block +
+                '<p>REST</p>'.repeat(15) + '</section>';
+            const question = main.lastChild;
+            const items = question.textContent;
+            if (splitPageSection(question, main) !== question || question.textContent !== items) {
+                throw Error('Split the initial response group despite space on the next page');
+            }
+            main.replaceChildren(question);
+            const rest = splitPageSection(question, main);
+            if (rest === question || rest.textContent.includes('PROMPT') || overflows(main)) {
+                throw Error('Did not keep the initial group intact on a fresh page');
+            }
+        }
+        // A short caption does not substitute for directions. Two images
+        // (one in the context, one in the prompt) can also share a page.
+        for (const captioned of [true, false]) {
+            const graphic = '<img width="80" height="' + (captioned ? 130 : 65) + '" alt="Chart">';
+            main.innerHTML = '<section><div class="sheet-context">' + graphic +
+                (captioned ? '<p>Figure 1</p>' : '') + '</div><div class="sheet-prompt">' +
+                (captioned ? '' : graphic) + '<p>USE THE GRAPH</p><table>' +
+                '<tr><td>ROW</td></tr>'.repeat(6) + '</table></div></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            const rows = first.querySelectorAll('tr').length;
+            if (!first.textContent.includes('USE THE GRAPH') || !rows || rows + next.querySelectorAll('tr').length !== 6 ||
+                first.querySelectorAll('img').length !== (captioned ? 1 : 2) || next.querySelector('img')) {
+                throw Error('Stranded illustrated introduction, captioned=' + captioned);
+            }
+        }
+        // A full reading passage can stay on this sheet without
+        // pulling a few options or rows out of the following response.
+        for (const widget of ['<table>' + '<tr><td>ROW</td></tr>'.repeat(6) + '</table>', hint + choices]) {
+            main.innerHTML = '<section><div class="sheet-context"><img width="80" height="70" alt="Chart">' +
+                '<p>A line of reading.</p>'.repeat(4) + '</div><div class="sheet-prompt"><p>LEAD</p>' + widget + '</div></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (first.textContent.includes('LEAD') || !next.textContent.includes('LEAD') || next.querySelector('img') ||
+                first.querySelector('tr, li') || !next.querySelector('tr, li')) {
+                throw Error('Pulled part of a response into an illustrated passage');
+            }
+        }
+        // Some editors put the caption in the prompt. Try the opening
+        // of a table as well as a list with a separate answer instruction.
+        for (const widget of ['<table>' + '<tr><td>ROW</td></tr>'.repeat(6) + '</table>', hint + choices]) {
+            main.innerHTML = '<section><div class="sheet-prompt"><img width="80" height="130" alt="Chart">' +
+                '<p>Figure 1</p><p>USE THE GRAPH</p>' + widget + '</div></section>';
+            const first = main.firstChild;
+            const next = splitPageSection(first, main);
+            if (!first.textContent.includes('USE THE GRAPH') || !first.querySelector('tr, li') || next.querySelector('img')) {
+                throw Error('Stranded an inline picture and caption');
+            }
+        }
+        // Don't strand a picture by itself under a preceding question.
+        main.innerHTML = '<div style="height:100px">EARLIER</div><section>' +
+            '<div class="sheet-context"><img width="100" height="110" alt="Chart" /></div>' +
+            '<div class="sheet-prompt" style="height:90px">PROMPT</div></section>';
+        const whole = main.lastChild;
+        if (splitPageSection(whole, main) !== whole || !whole.querySelector('img') || !whole.textContent.includes('PROMPT')) {
+            throw Error('Detached the graph from the question');
+        }
+        host.remove();
+        return results;
+    }""")
+    assert len(rows) == 12
+    for head, tail, fits in rows:
+        assert head == 'PRIOR' and fits and all(tail.count(t) == 1 for t in ('ASK', 'ALPHA', 'BETA', 'GAMMA')), (head, tail)
+
+
+def assert_illustrated_breaks(page):
+    # Test whole sheets. Moving a graph to an empty page is of little
+    # help if the next split then leaves its question on a third page.
+    page.evaluate("""async () => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const chart = '<p><img alt="Graph" src="data:image/svg+xml,' +
+            encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="400"></svg>') + '"></p>';
+        const question = {context: chart, points: 1, parts: [], lines: 6, space: 'lines'};
+        const sheet = {title: 'Practice', label: '', directionsHtml: '<p>Directions</p>', questions: [question]};
+        for (const rows of [13, 14, 15, 16, 17, 18]) {
+            question.html = (rows % 2 ? '<p><br></p>' : '') + '<p>LEAD</p><table>' +
+                Array.from({length: rows}, (_, i) => '<tr><td>' + i + '</td><td>value</td></tr>').join('') + '</table>';
+            const count = await renderPages(document, [sheet], location.origin);
+            const first = document.querySelector('main');
+            const numbers = [...document.querySelectorAll('tr')].map(row => Number(row.cells[0].textContent));
+            if (count !== 2 || !first.querySelector('img') || !first.textContent.includes('LEAD') || !first.querySelector('tr') ||
+                numbers.length !== rows || numbers.some((n, i) => n !== i) ||
+                document.querySelectorAll('.sheet-space').length !== 6) {
+                throw Error('Detached figure or split table incorrectly at ' + rows + ' rows');
+            }
+        }
+        question.context = '';
+        question.html = chart + '<p>LEAD</p><table>' + '<tr><td>row</td></tr>'.repeat(15) + '</table>';
+        await renderPages(document, [sheet], location.origin);
+        const inline = document.querySelector('main');
+        if (!inline.querySelector('img') || !inline.textContent.includes('LEAD') || !inline.querySelector('tr')) {
+            throw Error('Stranded a graph at the beginning of a prompt');
+        }
+        // Moving both planes cannot keep them together. The first one
+        // still fits under the directions or a short preceding problem.
+        const plane = '<img class="worksheet-plane" alt="Coordinates" src="/img/stem-worksheet-coordinates.svg">';
+        for (const captions of [false, true]) {
+            for (const prior of [false, true]) {
+                const pair = {...question, lines: 4, context: plane + (captions ? '<p>Graph A</p>' : ''),
+                    html: plane + (captions ? '<p>Graph B</p>' : '') + '<p>Compare the graphs.</p>'};
+                const short = {...question, context: '', html: '<p>Previous question.</p>', lines: 1};
+                const questions = prior ? [short, pair] : [pair];
+                const count = await renderPages(document, [{...sheet, questions}], location.origin);
+                const pages = [...document.querySelectorAll('main')];
+                if (count !== 2 || pages.some(main => main.querySelectorAll('img').length !== 1) ||
+                    !pages[0].textContent.includes('Directions') || !pages[1].textContent.includes('Compare the graphs.') ||
+                    (prior && !pages[0].textContent.includes('Previous question.')) ||
+                    (captions && (!pages[0].textContent.includes('Graph A') || !pages[1].textContent.includes('Graph B'))) ||
+                    document.querySelectorAll('.sheet-space').length !== (prior ? 5 : 4)) {
+                    throw Error('Unnecessary break before two planes, captions=' + captions + ', prior=' + prior);
+                }
+            }
+        }
+        question.context = chart + ('<p>' + 'Passage '.repeat(80) + '</p>').repeat(6);
+        question.html = '<p>ASK</p>';
+        await renderPages(document, [sheet], location.origin);
+        const first = document.querySelector('main');
+        if (!first.querySelector('img') || !first.textContent.includes('Passage') ||
+            document.querySelectorAll('img').length !== 1 || document.body.textContent.split('Passage').length !== 481) {
+            throw Error('Did not start the illustrated passage under the directions');
+        }
+    }""")
+
+
+def assert_rate_fractions(page):
+    # The letters on both sides must be inside the editable fraction. A
+    # matching plain-text reading can hide a detached d or prime.
+    text = "`ds/dR`, `r'/r`, `ds / dR`, `r' / r`, `f'/g'`, `r''/r`, `1/r'`, `du/dx`, `r''''/r`, `r’/r`, `1/r′`, `r″/r`, `r‴/r` and `r⁗/r`"
+    converted = project(worksheet({'html': '<p>' + text + '</p>', 'key': text}))
+    for form in ['docx', 'key']:
+        with word_archive(page, converted[form], teacher=form == 'key') as archive:
+            xml = ElementTree.fromstring(archive.read('word/document.xml'))
+            def side(node, name):
+                text = ''.join(node.find('{*}' + name).itertext())
+                return text.translate(str.maketrans({'′': "'", '″': "''", '‴': "'''", '⁗': "''''", ' ': None}))
+            fractions = [(side(f, 'num'), side(f, 'den')) for f in xml.findall('.//{*}f')]
+            assert fractions == [('ds', 'dR'), ("r'", 'r')] * 2 + [
+                ("f'", "g'"), ("r''", 'r'), ('1', "r'"), ('du', 'dx'),
+                ("r''''", 'r'), ("r'", 'r'), ('1', "r'"), ("r''", 'r'), ("r'''", 'r'), ("r''''", 'r')
+            ], fractions
+
+
 def assert_pagination(page):
     # Every item exceeds a full page. Markers let us check sequence and
     # completeness independently of exact local font metrics.
@@ -2171,6 +2633,7 @@ def main():
         print('Passed student descriptions and numbered Word fields through package reopen and re-export')
         assert_native_drawing(page)
         assert_point_plot(page)
+        assert_blank_plots(page)
         print('Passed static native graphics, descriptions, version review and conversion holds')
         assert_section_pictures(page)
         assert_composite_pictures(page)
@@ -2189,6 +2652,9 @@ def main():
         assert_intro_answer_space(page)
         assert_word_flowing_body(page)
         assert_reopened_intro_choices(page)
+        assert_paper_groups(page)
+        assert_illustrated_breaks(page)
+        assert_rate_fractions(page)
         assert_pagination(page)
         print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
         assert_private_editor(page)

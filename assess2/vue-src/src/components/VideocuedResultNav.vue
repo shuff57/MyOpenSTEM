@@ -55,7 +55,7 @@ export default {
       }
       for (let i = 0; i < this.qdata.parts.length; i++) {
         if (this.qdata.parts[i].try === 0 ||
-            this.qdata.parts[i].rawscore < 0.98
+            this.qdata.parts[i].rawscore < (this.qdata.exact_completion === true ? 1 : 0.98)
         ) {
           return 'neutral';
         }

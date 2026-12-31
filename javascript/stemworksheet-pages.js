@@ -1,5 +1,5 @@
 import {addChoiceHints, choiceInstruction, partCount} from './stemworksheet-parts.js?v=7';
-import {overflows, splitPageSection} from './stemworksheet-flow.js?v=1';
+import {overflows, splitPageSection} from './stemworksheet-flow.js?v=2';
 
 function add(parent, tag, name, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -294,6 +294,15 @@ function fitIntroduction(main, section) {
         });
     for (const list of lists) list.classList.add('sheet-short-choices');
     if (lists.length && !overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+    // With a single context picture, reclaim only the surrounding margins
+    // and page furniture. Keep the graph, type and answer lines at full size.
+    const context = section.querySelector('.sheet-context');
+    if (context && !context.textContent.trim() && context.querySelector(
+        ':scope > img:only-child, :scope > p:only-child > img:only-child')) {
+        main.classList.add('sheet-intro-figure');
+        if (!overflows(main) && main.scrollWidth <= main.clientWidth + 1) return true;
+        main.classList.remove('sheet-intro-figure');
+    }
     // Keep response lines, handwritten entries and empty table cells at
     // their regular spacing. Reopened tables also contain paragraphs.
     const blocks = [...section.querySelectorAll('.sheet-prompt :is(tr, li, p)')];
@@ -370,7 +379,7 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
     doc.title = sheets[0].title + (key ? ' - TEACHER KEY' : ' - Student worksheet') +
         (sheets.length === 1 && sheets[0].label ? ' - ' + sheets[0].label : '');
     if (popup) add(doc.body, 'div', 'sheet-toolbar', 'Preparing pages…');
-    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=5'), styles(doc, root + '/katex/katex.min.css')]);
+    await Promise.all([styles(doc, root + '/course/stemworksheet-print.css?v=6'), styles(doc, root + '/katex/katex.min.css')]);
     let count = 0;
     for (const sheet of sheets) {
         const stage = add(doc.body, 'div', 'sheet-page');

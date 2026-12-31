@@ -29,6 +29,50 @@ def matching(index, rows, answers):
             f'<div class="match"><ul class="matchans">{labels}</ul></div>')
 
 
+def heat_fixture():
+    return f"""
+      <div class="question">
+        <div class="stem-chem" id="heat-compare" data-kind="thermal-contact" data-display="compare"
+             data-samples="Ring|Stud" data-readings="7.0|7.0" data-labels="Capacity|Reading" data-options="Tie">
+          {matching(410, ['Reading', 'Capacity'], ['Stud', 'Tie', 'Ring'])}
+        </div>
+        <div class="stem-chem" id="heat-flow" data-kind="thermal-contact" data-display="flow"
+             data-samples="Disc|Pin" data-readings="8|-2" data-options="Disc to pin|Pin to disc|No exchange">
+          {choices(411, ['Pin to disc', 'No exchange', 'Disc to pin'])}
+        </div>
+        <div class="stem-chem" id="heat-scale" data-kind="thermal-measure" data-labels="Cover|Core|Rise"
+             data-units="kJ|J|K" data-min="-5|-800|0" data-max="5|800|200" data-precision="2|0|1">
+          {number(412)} {number(413)} {number(414)}
+        </div>
+        <div class="stem-chem" data-kind="heating-curve" id="heat-plot" data-display="plot">
+          <div class="stem-scatter" data-x="0|1|23|40" data-ymin="-16" data-ymax="16" data-step="1">
+            {number(415)} {number(416)} {number(417)} {number(418)}
+          </div>
+        </div>
+        <div id="heat-invalid">
+          <div class="stem-chem" data-kind="thermal-measure" data-labels="Plate" data-units="J"
+               data-min="0" data-max="10" data-precision="0">{number(419)}</div>
+          <div class="stem-chem" data-kind="thermal-contact" data-display="flow" data-samples="Rivet|Flange"
+               data-readings="5|9" data-options="Right|Left|None">{choices(420, ['Right', 'Left', 'Neither'])}</div>
+          <div class="stem-chem" data-kind="heating-curve" data-display="interval" data-max="60">
+            {number(421)} {number(422)} {number(423)}
+          </div>
+        </div>
+      </div>
+      <div class="question" id="heat-interval">
+        <div class="stem-scatter" data-x="0|2|8|13" data-y="5|12|12|20"></div>
+        <div class="stem-chem" data-kind="heating-curve" data-display="interval" data-max="60">
+          {number(424)} {number(425)} {number(426)}
+        </div>
+      </div>
+      <div class="question" id="heat-rates">
+        <div class="stem-scatter" data-x="0|2|8|13" data-y="5|12|12|20"></div>
+        <div class="stem-chem" data-kind="heating-curve" data-display="rates" data-max="60|12">
+          {number(427)} {number(428)} {number(429)} {number(430)}
+        </div>
+      </div>"""
+
+
 def fixture():
     bonds = ['≡ triple', '– single', '= double']
     return f"""
@@ -328,7 +372,24 @@ def fixture():
              data-labels="Share J|Mass J|Share K|Mass K" data-max="1|80|1|80" data-precision="3|1|3|1">
           {number(322)} {number(323)} {number(324)} {number(325)}
         </div>
+        <div class="stem-chem" data-kind="sample-sort" id="reports" data-display="evidence" data-labels="Type|Support"
+             data-samples="Foil|Band" data-observations="Creased surface|Springy strip">
+          <div class="stem-work">{matching(330, ['Band', 'Foil'], ['Flexible', 'Rigid'])}</div>
+          <div class="stem-work">{matching(331, ['Foil', 'Band'], ['The sample changes shape and returns to the original shape when released.', 'A fold remains.'])}</div>
+        </div>
+        <div class="stem-chem" data-kind="density-reading" id="reading" data-readings="86.0|25.0">{number(332)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="mass-change" data-display="mass-change"
+             data-labels="Gain or loss" data-max="8" data-precision="2">{number(333)}</div>
+        <div class="stem-chem" data-kind="matter-measure" id="balances" data-display="mass"
+             data-labels="Larger pan|Smaller pan" data-max="500|20" data-precision="2|2">{number(334)} {number(335)}</div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="sample-sort" data-display="evidence" data-labels="Type" data-samples="Strip|Band">
+            <div class="stem-work">{matching(336, ['Band', 'Strip'], ['A', 'B', 'C'])}</div>
+          </div>
+          <div class="stem-chem" data-kind="density-reading" data-readings="14.5|0">{number(337)}</div>
+          <div class="stem-chem" data-kind="density-reading" data-readings="14.5|3.0" data-precision="2">{number(338)}</div>
+          <div class="stem-chem" data-kind="matter-measure" data-display="mass-change"
+               data-labels="Offset" data-max="-2" data-precision="1">{number(339)}</div>
           <div class="stem-chem" data-kind="sample-sort" data-display="sort" data-samples="Cup J|Cup K" data-labels="Tint">
             <div class="stem-work">{matching(326, ['Cup K', 'Cup K'], ['Gold', 'Rust'])}</div>
           </div>
@@ -788,6 +849,228 @@ def matter(page):
     shares.get_by_role('slider').nth(2).press('ArrowRight')
     assert values(shares) == ['', '0.1', '1.000', '']
     expect(shares.locator('.sc-fill').last).to_have_attribute('width', '284')
+
+
+def properties(page):
+    reports = page.locator('#reports')
+    cards = reports.locator('.sc-sample-card')
+    types, support = (row.locator('button') for row in reports.locator('.sc-atom-options').all())
+    fields = reports.locator('select')
+    members = types.first.locator('.sc-sorted-names')
+    expect(members).to_have_text('—')
+    types.first.tap()
+    support.last.press('Space')
+    cards.last.tap()
+    expect(reports.locator('.sc-evidence')).to_have_text('Band · Springy strip')
+    types.first.tap()
+    support.first.tap()
+    expect(cards.last).to_contain_text('original shape when released.')
+    expect(reports.locator('.sc-caption')).to_have_text('2 / 2')
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['0', '0', '1', '0']
+    assert members.text_content() == 'Foil\nBand'
+    types.last.tap()
+    expect(members).to_have_text('Foil')
+    types.last.tap()
+    expect(reports.locator('.sc-caption')).to_have_text('1 / 2')
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['-', '0', '1', '0']
+    fields.first.select_option('0')
+    expect(types.first).to_have_attribute('aria-pressed', 'true')
+    fields.first.evaluate('e => e.disabled = true')
+    expect(types.first).to_be_disabled()
+    support.first.tap()
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['0', '0', '1', '-']
+
+    reading = page.locator('#reading')
+    field, out = reading.locator('input'), reading.locator('output')
+    keypad = reading.locator('.sc-keypad')
+    dot = keypad.get_by_role('button', name='Decimal point')
+    erase = keypad.get_by_role('button', name='Delete last character')
+    assert reading.locator('.sc-record strong').all_text_contents() == ['86.0 g', '25.0 mL']
+    expect(erase).to_be_disabled()
+    keypad.get_by_text('3', exact=True).tap()
+    dot.press('Space')
+    expect(field).to_have_value('3.')
+    expect(dot).to_be_disabled()
+    for digit in '400':
+        keypad.get_by_text(digit, exact=True).tap()
+    expect(field).to_have_value('3.400')
+    erase.tap()
+    expect(out).to_have_text('3.40')
+    field.fill('2.00')
+    expect(out).to_have_text('2.00')
+    field.fill('2.1e')
+    expect(out).to_have_text('2.1e')
+    expect(keypad.locator('button:enabled')).to_have_count(1)
+    erase.press('Enter')
+    expect(field).to_have_value('2.1')
+    reading.locator('.sc-clear').tap()
+    expect(field).to_have_value('')
+    expect(out).to_have_text('—')
+    field.evaluate('e => e.maxLength = 3')
+    field.fill('.80')
+    expect(keypad.locator('button:enabled')).to_have_count(1)
+    field.evaluate('e => e.readOnly = true')
+    expect(reading.locator('button:enabled')).to_have_count(0)
+    expect(out).to_have_text('.80')
+
+    change = page.locator('#mass-change')
+    scale = change.get_by_role('slider')
+    scale.press('ArrowLeft')
+    assert values(change) == ['-0.01']
+    scale.press('Home')
+    assert values(change) == ['-8.00']
+    scale.press('End')
+    assert values(change) == ['8.00']
+    change.get_by_role('button', name='Set to zero').tap()
+    assert values(change) == ['0.00']
+    change.locator('.sc-clear').tap()
+    assert values(change) == ['']
+
+    balances = page.locator('#balances')
+    left, right = balances.locator('.sc-beam').all()
+    left.locator('.sc-steps button').last.tap()
+    assert values(balances) == ['', '']
+    left.get_by_role('button', name='Increase').tap()
+    right.get_by_role('button', name='Increase').tap()
+    assert values(balances) == ['10.00', '0.01']
+    left.get_by_role('slider').press('ArrowLeft')
+    right.locator('.sc-steps button').nth(1).press('Space')
+    assert values(balances) == ['9.99', '0.01']
+    right.get_by_role('button', name='Increase').tap()
+    assert values(balances) == ['9.99', '0.11']
+    balances.locator('input').first.evaluate('e => e.disabled = true')
+    expect(left.locator('button:enabled')).to_have_count(0)
+    right.locator('.sc-clear').tap()
+    assert values(balances) == ['9.99', '']
+
+
+def heat(page):
+    expect(page.locator('#heat-invalid .sc-model')).to_have_count(0)
+    expect(page.locator('#heat-invalid input:visible')).to_have_count(7)
+    compare = page.locator('#heat-compare')
+    rows = compare.locator('.sc-compare-row')
+    fields = compare.locator('select')
+    expect(compare.locator('.sc-material span')).to_have_text(['7.0 °C', '7.0 °C'])
+    rows.first.get_by_text('Ring').tap()
+    rows.last.get_by_text('Tie').press('Space')
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['1', '2']
+    rows.first.get_by_text('Ring').tap()
+    assert fields.evaluate_all('els => els.map(e => e.value)') == ['1', '-']
+    fields.last.select_option('0')
+    expect(rows.first.get_by_text('Stud')).to_have_attribute('aria-pressed', 'true')
+
+    flow = page.locator('#heat-flow')
+    expect(flow.locator('input:checked')).to_have_count(0)
+    expect(flow.locator('.sc-direction')).to_have_text('·')
+    for i, (direction, value) in enumerate([('→', '2'), ('←', '0'), ('∅', '1')]):
+        flow.locator('.sc-flow button').nth(i).tap()
+        expect(flow.locator('input:checked')).to_have_value(value)
+        expect(flow.locator('.sc-direction')).to_have_text(direction)
+    flow.locator('input').first.check()
+    expect(flow.locator('.sc-direction')).to_have_text('←')
+    flow.locator('input').evaluate_all('els => els.forEach(e => e.disabled = true)')
+    expect(flow.locator('button:enabled')).to_have_count(0)
+
+    box = page.locator('#heat-scale')
+    tabs = box.locator('.sc-reading')
+    slider = box.get_by_role('slider')
+    slider.press('ArrowLeft')
+    assert values(box) == ['-0.01', '', '']
+    box.locator('input').first.fill('2.0050')
+    box.get_by_role('button', name='Change sign').tap()
+    assert values(box) == ['-2.0050', '', '']
+    box.locator('input').first.fill('(-3)/2')
+    box.get_by_role('button', name='Change sign').tap()
+    assert values(box) == ['(3)/2', '', '']
+    expect(slider).to_have_attribute('aria-valuenow', '1.5')
+    box.locator('.sc-steps button').nth(1).tap()
+    box.get_by_role('button', name='Set to zero').tap()
+    tabs.nth(1).tap()
+    box.get_by_role('button', name='Increase').tap()
+    tabs.first.tap()
+    box.get_by_role('button', name='Decrease').tap()
+    assert values(box) == ['-0.10', '1', '']
+    tabs.last.tap()
+    expect(box.get_by_role('button', name='Change sign')).to_have_count(0)
+    slider.press('ArrowLeft')
+    assert values(box) == ['-0.10', '1', '0.0']
+    slider.press('Delete')
+    box.locator('input').first.evaluate("el => el.value = '-3.70'")
+    page.evaluate('window.imathasAssess.init()')
+    expect(tabs.first).to_contain_text('−3.70 kJ')
+    box.locator('input').first.evaluate('e => e.readOnly = true')
+    tabs.first.tap()
+    expect(slider).to_have_attribute('aria-disabled', 'true')
+    expect(box.locator('.sc-fine button:enabled')).to_have_count(0)
+
+    plot = page.locator('#heat-plot')
+    tabs = plot.locator('.sc-reading')
+    slider = plot.get_by_role('slider')
+    line = plot.locator('.sc-heating-line')
+    expect(line).to_have_attribute('d', '')
+    for tab in tabs.all()[:3]:
+        tab.tap()
+        plot.get_by_role('button', name='Set to zero').tap()
+    assert values(plot) == ['0', '0', '0', '']
+    assert line.get_attribute('d').count('L') == 2
+    tabs.nth(1).press('Space')
+    slider.press('Delete')
+    assert values(plot) == ['0', '', '0', '']
+    assert 'L' not in line.get_attribute('d')
+    slider.scroll_into_view_if_needed()
+    rect = slider.bounding_box()
+    x, y = rect['x'] + rect['width'] / 2, rect['y'] + rect['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 30, y)
+    page.keyboard.press('Escape')
+    page.mouse.up()
+    assert values(plot) == ['0', '', '0', '']
+    page.touchscreen.tap(x, y)
+    assert values(plot) == ['0', '0', '0', '']
+    expect(plot.locator('circle.sc-selected-time')).to_have_count(1)
+    expect(plot.locator('.sc-heating-line')).to_have_count(1)
+    # Direct placement and typing still operate on their original time slots.
+    guide = plot.locator('.stem-point-guide').last
+    guide.scroll_into_view_if_needed()
+    rect = guide.bounding_box()
+    page.touchscreen.tap(rect['x'], rect['y'] + rect['height'] / 4)
+    assert values(plot) == ['0', '0', '0', '8']
+    expect(tabs.last).to_have_attribute('aria-pressed', 'true')
+    plot.locator('input').first.fill('-4')
+    expect(tabs.first).to_have_attribute('aria-pressed', 'true')
+    assert line.get_attribute('d').count('L') == 3
+    point = plot.locator('circle.sc-selected-time')
+    height = point.get_attribute('cy')
+    plot.locator('input').first.fill('(-8)/2')
+    expect(point).to_be_visible()
+    expect(point).to_have_attribute('cy', height)
+    plot.get_by_role('button', name='Change sign').tap()
+    assert values(plot)[0] == '(8)/2'
+    assert float(point.get_attribute('cy')) < float(height)
+    assert line.get_attribute('d').count('L') == 3
+
+    interval = page.locator('#heat-interval')
+    interval.get_by_role('slider').press('End')
+    expect(interval.locator('.sc-note')).to_contain_text('outside the plot')
+    expect(interval.locator('.sc-heating-guide')).to_have_attribute('d', '')
+    assert values(interval) == ['60', '', '']
+    interval.get_by_role('slider').press('Delete')
+    expect(interval.locator('.sc-note')).to_have_text('')
+    interval.locator('.sc-reading').last.tap()
+    interval.get_by_role('slider').press('End')
+    assert values(interval) == ['', '', '13']
+    points = interval.locator('.stem-scatter circle')
+    x = points.last.get_attribute('cx')
+    assert interval.locator('.sc-heating-guide').get_attribute('d').startswith('M' + x + ' ')
+    rates = page.locator('#heat-rates')
+    rates.locator('input').nth(2).fill('3')
+    a = rates.locator('.sc-heating-guide').get_attribute('d')
+    rates.locator('input').last.fill('5')
+    b = rates.locator('.sc-heating-guide').get_attribute('d')
+    assert a and b and a != b and values(rates) == ['', '', '3', '5']
+    rates.locator('.sc-clear').tap()
+    expect(rates.locator('.sc-heating-guide')).to_have_attribute('d', '')
 
 
 def formulas(page):
@@ -1365,11 +1648,11 @@ def run(page, path, student):
         const ids = [...form.querySelectorAll('[id]')].map(el => el.id);
         if (new Set(ids).size !== ids.length) throw Error('Duplicate fixture ID');
         return [...new FormData(form)];
-    }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(87)
+    }""", fixture() + heat_fixture())
+    expect(page.locator('.sc-model')).to_have_count(97)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(60)
-    expect(page.locator('#invalid select:visible')).to_have_count(10)
+    expect(page.locator('#invalid input:visible')).to_have_count(63)
+    expect(page.locator('#invalid select:visible')).to_have_count(12)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -1384,6 +1667,8 @@ def run(page, path, student):
     atoms(page)
     formulas(page)
     matter(page)
+    properties(page)
+    heat(page)
     bonding(page)
     reactions(page)
     aqueous(page)

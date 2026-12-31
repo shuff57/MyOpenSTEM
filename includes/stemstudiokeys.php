@@ -52,11 +52,23 @@ function stemStudioGridLineReference(string $prompt,array $params): ?string {
 }
 
 function stemStudioInterestReference(string $text): ?string {
+    $text=stemStudioInterestBody($text);
     $amount='\$([1-9]\d{0,2}(?:,\d{3}){1,2}|[1-9]\d{0,8})(?:\.(\d{2}))? at (\d{1,3}(?:\.\d{1,4})?)%';
     if (preg_match('~^Use simple interest to find the ending balance\. '.$amount.' for (.+) years?\.?$~D',$text,$m)) {
-        $duration=stemStudioRational(preg_replace('~\((\d+)\)/\((\d+)\)~','$1/$2',$m[4]));
-        if (!$duration || $duration[0]<=0 || $duration[0]/$duration[1]>100) return null;
-        $factor=1+($m[3]/100)*$duration[0]/$duration[1];
+        $duration=stemStudioRational($m[4]);
+        if (PHP_INT_SIZE<8 || !$duration || $duration[0]<=0 || $duration[0]>100*$duration[1]) return null;
+        // Keep P(1 + rt) rational until the last cent. A floating-point
+        // factor just below a half cent can round a whole class's keys down.
+        $principal=(int)str_replace(',','',$m[1])*100+(int)$m[2];
+        $places=strlen(explode('.',$m[3],2)[1]??'');
+        $base=100*(10**$places)*$duration[1];
+        $factor=$base+(int)str_replace('.','',$m[3])*$duration[0];
+        $gcd=stemStudioGcd($principal,$base);
+        $numerator=intdiv($principal,$gcd)*$factor;
+        $denominator=intdiv($base,$gcd);
+        if (!is_int($numerator)) return null;
+        $cents=intdiv($numerator,$denominator)+(2*($numerator%$denominator)>=$denominator?1:0);
+        return $cents<=1000000000000?'$'.number_format(intdiv($cents,100)).sprintf('.%02d',$cents%100):null;
     } elseif (preg_match('~^Find the total value of the investment after the time given\. '.$amount.' compounded (annually|semiannually|quarterly|monthly) for ([1-9]\d?) years?\.?$~D',$text,$m)) {
         $periods=['annually'=>1,'semiannually'=>2,'quarterly'=>4,'monthly'=>12][$m[4]];
         $factor=(1+$m[3]/(100*$periods))**($periods*$m[5]);

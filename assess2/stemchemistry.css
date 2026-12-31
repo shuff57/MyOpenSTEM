@@ -731,6 +731,68 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-sample-card {
 .stem-chem .sc-phase-marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; min-height: 14px; }
 .stem-chem .sc-phase-marks span { width: 22px; height: 14px; border-radius: 4px; background: var(--sc-sea); }
 .stem-chem .sc-matter-row { min-width: 0; }
+.stem-chem[data-display="evidence"] .sc-sample-editors { grid-template-columns: 1fr; }
+.stem-chem[data-display="evidence"] .sc-sample-editors > :last-child:not(:first-child) .sc-atom-options {
+  grid-template-columns: 1fr;
+}
+html.stemui :is(#app.assess-player, .question) .stem-chem[data-display="evidence"] .sc-atom-options button {
+  display: block;
+  text-align: start;
+  padding: 10px;
+}
+.stem-chem .sc-sorted-names {
+  display: block;
+  white-space: pre-line;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: .92em;
+  font-weight: 500;
+}
+.stem-chem .sc-steps { margin-top: 8px; justify-content: center; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-steps button {
+  padding-inline: 8px;
+  font-size: .85em;
+}
+
+/* Measured density. Keep the supplied readings separate from the editable value. */
+.stem-chem .sc-density {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 42%);
+  align-items: center;
+  gap: 14px;
+}
+.stem-chem .sc-record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--sc-rule);
+  border-radius: 10px;
+}
+.stem-chem .sc-record > div { padding: 10px; }
+.stem-chem .sc-record > div:nth-child(2) { border-inline-start: 1px solid var(--sc-rule); }
+.stem-chem .sc-record :is(.sc-small, .sc-label) { display: block; margin: 0 0 3px; }
+.stem-chem .sc-density-value {
+  grid-column: 1 / -1;
+  background: var(--sc-wash);
+  border-top: 1px solid var(--sc-rule);
+  border-radius: 0 0 10px 10px;
+}
+.stem-chem .sc-density-value output {
+  color: var(--sc-slate);
+  font-size: 1.42em;
+  font-weight: 650;
+  letter-spacing: .03em;
+  white-space: pre-wrap;
+}
+.stem-chem .sc-density-value .sc-clear { float: inline-end; }
+.stem-chem .sc-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html.stemui :is(#app.assess-player, .question) .sc-keypad .sc-btn { font-size: 1.05em; }
+@container (max-width: 460px) {
+  .stem-chem .sc-density { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
 @container (max-width: 410px) {
   html.stemui :is(#app.assess-player, .question) .sc-model .sc-sample-card {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -908,6 +970,78 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-formula .sc-btn {
 .stem-chem .sc-beam-edit { justify-content: center; gap: 4px 14px; }
 .stem-chem .sc-beam-edit .sc-fine { margin-top: 0; }
 .stem-chem .sc-beam .sc-note:empty { display: none; }
+
+/* The two samples have equal visual weight until the student chooses a direction. */
+.stem-chem .sc-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stem-chem .sc-material {
+  display: grid;
+  align-self: stretch;
+  align-content: center;
+  text-align: center;
+  background: var(--sc-wash);
+  border-radius: 8px;
+  padding: 12px 6px;
+  gap: 4px;
+}
+.stem-chem .sc-material:last-child { grid-column: 3; }
+.stem-chem .sc-material span { font-size: 1.15em; color: var(--sc-slate); }
+.stem-chem .sc-direction { font-size: 1.65em; line-height: 1; color: var(--sc-sea); }
+.stem-chem .sc-compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--sc-rule);
+  padding-block: 10px;
+}
+.stem-chem .sc-flow, .stem-chem .sc-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  align-items: stretch;
+}
+.stem-chem .sc-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-reading {
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 6px;
+  font-weight: 450;
+}
+.stem-chem .sc-reading > * { max-width: 100%; }
+.stem-chem .sc-thermometer .sc-apparatus { display: block; width: min(100%, 490px); }
+.stem-chem .sc-thermometer .sc-tick-text { font-size: 17px; }
+.stem-chem .sc-thermometer .sc-instrument-value { overflow-wrap: anywhere; min-width: 0; }
+.stem-chem .sc-heat-mark {
+  fill: none;
+  stroke: var(--sc-sea);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+.stem-scatter-plot :is(.sc-heating-line, .sc-heating-guide) {
+  stroke: var(--sw-action);
+  stroke-width: 2.5;
+  fill: none;
+  pointer-events: none;
+}
+.stem-scatter-plot .sc-heating-guide { stroke: var(--sw-ink); stroke-dasharray: 7 5; }
+html.stemui .stem-scatter-plot circle.sc-selected-time { stroke: var(--sw-ink); stroke-width: 3; }
+@container (max-width: 460px) {
+  .stem-chem .sc-flow, .stem-chem .sc-compare-row { grid-template-columns: minmax(0, 1fr); }
+  .stem-chem .sc-compare-row { text-align: center; }
+  .stem-chem .sc-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 300px) {
+  .stem-chem .sc-contact { gap: 4px; }
+  .stem-chem .sc-material { font-size: .9em; }
+  .stem-chem .sc-thermometer .sc-tick-text { font-size: 19px; }
+}
 
 .stem-chem .sc-collection { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .stem-chem .sc-wet-gas {

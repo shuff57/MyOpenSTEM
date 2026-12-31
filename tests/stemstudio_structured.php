@@ -19,12 +19,13 @@ function stemStudioModel($prompt,$data,$role,$schema,$images) {
     global $mode,$auditCount,$hasFeedback;
     if ($role==='hint') {
         $hasFeedback=!empty($data['auditNotes']);
-        return ['results'=>[['index'=>0,'label'=>'1','prompt'=>'Complete the table','box'=>[50,50,500,500]]]];
+        return ['results'=>[['index'=>0,'label'=>'1','prompt'=>'Complete the table','box'=>[50,50,500,500],
+            'credit'=>['total'=>'3','parts'=>[]]]]];
     }
-    structuredAssert($role==='review' && count($images)===3);
+    structuredAssert($role==='review' && count($images)===3 && !isset($data['questions'][0]['credit']));
     $auditCount++;
     $entry=['index'=>0,'clean'=>true,'matches'=>$mode!=='clipped' && ($mode!=='repair' || $hasFeedback),'supported'=>$mode!=='missing',
-        'evidence'=>'Table headings and all handwritten spaces checked.'];
+        'evidence'=>'Table headings and all handwritten spaces checked.','credit'=>['total'=>'3','parts'=>[]]];
     return ['results'=>$mode==='duplicate'?[$entry,$entry]:[$entry]];
 }
 $CFG['GEN']=['stem_worksheet_cheaper_key_file'=>'unused','stem_worksheet_sonnet'=>true];
@@ -38,6 +39,7 @@ try {
         $snapshots=[];
         $result=stemStudioStructuredPage('Isotope notation',$png,1,'Synthetic',[],static function ($stage,$draft) use (&$snapshots) {
             structuredAssert($stage==='answers' && isset($draft['questions'][0]['diagram']['id']));
+            structuredAssert($draft['questions'][0]['points']===3 && empty($draft['questions'][0]['sourcePointsReview']));
             $snapshots[]=$draft;
         });
         structuredAssert(count($snapshots)===($result===null?0:1));
@@ -54,7 +56,7 @@ stemStudioRestoreChoices($draft,['pages'=>[['questions'=>[$mc]]]]);
 structuredAssert(str_contains($draft['questions'][0]['prompt'],"A. Na\nB. K\nC. Ca") && !$draft['questions'][0]['verified']);
 echo "Independent crop rejection and option labels passed\n";
 // A question with a shared diagram becomes a choice question and keeps the
-// diagram. Illustrated options or more than four options stay held.
+// diagram. Illustrated options or more than seven options stay held.
 $fig=['id'=>'studio-'.str_repeat('a',64),'alt'=>'Worksheet figure'];
 $caseOptions=['Case A','Case B','Both the same','Insufficient information'];
 $draft=['questions'=>[['type'=>'essay','prompt'=>"In which case is the momentum change greatest?\n".implode("\n",$caseOptions),
@@ -69,6 +71,12 @@ structuredAssert($draft['questions'][0]['type']==='essay' && str_contains($draft
 $six=['0','800','3200','4000','7200','Not enough information'];
 $draft=['questions'=>[['type'=>'number','prompt'=>"Impulse?\n".implode("\n",$six),'number'=>'7200','diagram'=>$fig]]];
 stemStudioRestoreChoices($draft,['pages'=>[['questions'=>[['kind'=>['Mc'=>['answers'=>array_map(fn($v)=>['text'=>$v],$six)]]]]]]]);
+$q=$draft['questions'][0];
+structuredAssert($q['type']==='choices' && $q['choiceSlots']===5 && $q['correct']==='7200' && $q['diagram']===$fig &&
+    $q['wrong5']==='Not enough information' && !isset($q['number']));
+$eight=['0','800','3200','4000','7200','8000','9000','Not enough information'];
+$draft=['questions'=>[['type'=>'number','prompt'=>"Impulse?\n".implode("\n",$eight),'number'=>'7200','diagram'=>$fig]]];
+stemStudioRestoreChoices($draft,['pages'=>[['questions'=>[['kind'=>['Mc'=>['answers'=>array_map(fn($v)=>['text'=>$v],$eight)]]]]]]]);
 structuredAssert($draft['questions'][0]['type']==='number' && str_contains($draft['questions'][0]['sourceWarning'],'answer choices'));
 echo "Choice restoration with shared diagrams passed\n";
 $d=['questions'=>[['prompt'=>"Sample Problem\nX"],['prompt'=>"Practice\nY"],['prompt'=>"Practice\nZ"]]];

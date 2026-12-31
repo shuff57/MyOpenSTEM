@@ -63,6 +63,12 @@ function stemStudioPdfReadText(string $path, int $first, int $last, int $maxByte
         '-enc', 'UTF-8', '-eol', 'unix', '-layout', $path, '-'], $maxBytes);
 }
 
+// Poppler emits a form feed even for a page containing only an image.
+function stemStudioPortraitScan(string $output,array|false $dimensions): bool {
+    return $dimensions && $dimensions[0]>0 && $dimensions[1]>$dimensions[0] &&
+        strspn($output," \t\r\n\f")===strlen($output);
+}
+
 function stemStudioPdfTextPages(string $output, int $first, int $last): array {
     $pages = [];
     foreach (array_slice(explode("\f", $output), 0, $last - $first + 1) as $index => $page) {

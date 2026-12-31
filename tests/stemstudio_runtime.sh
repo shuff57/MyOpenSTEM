@@ -30,9 +30,27 @@ patch -d "$dir" -p1 < "$here/../deploy/nas/vershion-figures.patch"
 patch -d "$dir" -p1 < "$here/../deploy/nas/vershion-holdout.patch"
 patch -d "$dir" -p1 --fuzz=0 < "$here/../deploy/nas/vershion-vision.patch"
 patch -d "$dir" -p1 --fuzz=0 < "$here/../deploy/nas/vershion-science.patch"
+patch -d "$dir" -p1 --fuzz=0 < "$here/../deploy/nas/vershion-reference.patch"
+patch -d "$dir" -p1 --fuzz=0 < "$here/../deploy/nas/vershion-import.patch"
+cp "$here/../deploy/nas/fonts/NotoSans-Variable.ttf" "$dir/assets/fonts/"
+cp "$here/../deploy/nas/worksheet-pages.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-exports.rs" "$dir/src/ai/"
 cp "$here/../deploy/nas/worksheet-cache.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-reference.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-triangle.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-angles.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-field.rs" "$dir/src/ai/"
+cat "$here/stemstudio_direction_fields.rs" >> "$dir/src/ai/worksheet-field.rs"
+cp "$here/../deploy/nas/worksheet-box.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-panel.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-trajectory.rs" "$dir/src/ai/"
+cp "$here/../deploy/nas/worksheet-venn.rs" "$dir/src/ai/"
+cat "$here/stemstudio_triangles.rs" >> "$dir/src/ai/worksheet-triangle.rs"
+cat "$here/stemstudio_measured_figures.rs" >> "$dir/src/ai/worksheet-triangle.rs"
 cp "$here/stemstudio_boxes.rs" "$dir/src/ai/studio_boxes_test.rs"
 printf '\n#[cfg(test)]\ninclude!("ai/studio_boxes_test.rs");\n' >> "$dir/src/ai.rs"
+cp "$here/stemstudio_font_order.rs" "$dir/src/figures/studio_font_order.rs"
+printf '\n#[cfg(test)]\ninclude!("studio_font_order.rs");\n' >> "$dir/src/figures/mod.rs"
 export VERSHION_STORE_DIR="$dir/store"
 mkdir "$VERSHION_STORE_DIR"
 if [ -n "${3:-}" ]; then
@@ -42,4 +60,5 @@ else
     set --
 fi
 cargo test --locked --manifest-path "$dir/Cargo.toml" --lib figures::science::
+cargo test --locked --manifest-path "$dir/Cargo.toml" --lib figures::earth::strata::
 cargo test --locked --manifest-path "$dir/Cargo.toml" --lib studio_ -- "$@"

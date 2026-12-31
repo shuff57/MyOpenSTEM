@@ -7,19 +7,65 @@ export function reviewMessage(item) {
         'This key was generated and checked. Check the original prompt.');
 }
 
-export const needsReview = q => Boolean(q.worksheetImport && !q.verified && !q.approved);
+// A successful independent check is evidence for the teacher. Only the
+// teacher's own decision clears a card for publication or the library.
+export const awaitsApproval = q => Boolean(q.worksheetImport && q.approved !== true);
+export const needsReview = q => awaitsApproval(q) && q.verified !== true;
+
+export function reviewCounts(items) {
+    const imports = items.filter(q => q.worksheetImport);
+    const pending = imports.filter(awaitsApproval).length;
+    const review = imports.filter(needsReview).length;
+    return {review, ready:pending-review, approved:imports.length-pending};
+}
+
+export function reviewSummary(items) {
+    const {review,ready,approved} = reviewCounts(items);
+    const messages=[];
+    if (review) messages.push(review + (review===1 ? ' needs review' : ' need review'));
+    if (ready) messages.push(ready + ' awaiting approval');
+    if (approved) messages.push(approved + ' approved');
+    return messages.join(' · ');
+}
+
+// Only display additional radio choices when the import explicitly asks
+// for them. A legacy radio card can retain values from a select-all edit.
+export function choiceFields(item, fields) {
+    const base=fields[item.type] || {};
+    if (item.type!=='choices' || ![4,5,6].includes(item.choiceSlots)) return base;
+    const extended={...base};
+    for (let i=4;i<=item.choiceSlots;i++) extended['wrong'+i]=fields.multans['wrong'+i];
+    return extended;
+}
+
+export function clearWorksheetCheck(item) {
+    item.verified=item.answerVerified=item.approved=false;
+    for (const key of ['answerSeal','answerCheck','sourceCheck','verification']) delete item[key];
+}
+
+// Keep the editor in step with studioMultipartPartLimit. A long labeling
+// exercise can include one-blank written parts with no pin or automatic key.
+export function partLimit(item) {
+    if (item.bestOf) return 6;
+    if (item.parts.some(p=>p.type!=='essay' && p.type!=='string')) return 8;
+    if (!item.diagram?.id || item.parts.some(p=>p.type==='essay' &&
+        (p.pin!=null || typeof p.prompt!=='string' || p.prompt.match(/_{2,}|\[blank\]/gi)?.length!==1))) return 12;
+    return 26;
+}
 
 export function reviewFilter(items, only, cards) {
-    const pending=items.filter(needsReview).length;
+    const pending=items.filter(awaitsApproval).length;
     const active=only && pending>0;
     items.forEach((q,i)=>{
         const card=cards[i];
         if (!card) return;
+        const waiting=awaitsApproval(q);
         const flagged=needsReview(q);
-        card.hidden=active && !flagged;
+        card.hidden=active && !waiting;
         card.classList.toggle('studio-flagged',flagged);
+        card.classList.toggle('studio-awaiting',waiting && !flagged);
         const badge=card.querySelector('.studio-review-badge');
-        if (badge) badge.textContent=flagged?'Needs review':q.verified?'Verified':'Teacher approved';
+        if (badge) badge.textContent=flagged?'Needs review':waiting?'Awaiting approval':'Teacher approved';
     });
     return {active,pending};
 }

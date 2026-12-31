@@ -20,10 +20,46 @@ $merged=['type'=>'essay','worksheetImport'=>true,'points'=>2,'sourcePage'=>2,
     'prompt'=>"An object moves at constant speed in a straight line.\na. What is its acceleration?\nb. What is the net force?",
     'referenceKey'=>"a. Zero acceleration.\nb. Zero net force."];
 stemStudioRecordCheck($symbols,'blind');
-stemStudioRecordCheck($merged,'blind');
+$fresh=$merged;
+stemStudioRecordCheck($fresh,'blind');
+cacheRecoveryCheck(!$fresh['verified'] && !$fresh['answerVerified'] &&
+    str_contains($fresh['sourceWarning'],stemStudioDemandNotice()),'A new whole answer still passed the request check');
+// Recreate the pre-guard receipt from its original, unmodified fields.
+// Running it through today's checks first adds a warning and invalidates it.
+$merged['answerCheck']='blind';
+$merged['answerSeal']=stemStudioAnswerSeal($merged);
+$merged['verified']=$merged['answerVerified']=true;
+cacheRecoveryCheck(!$symbols['verified'],'A new shared solution must not verify missing part keys');
+$symbols['verified']=$symbols['answerVerified']=true; // A cached job from before the per-field check.
 $draft=['title'=>'Science','questions'=>[$symbols,$merged],'reviewNotes'=>''];
 $job=['state'=>'ready','fingerprint'=>'same','draft'=>$draft,'previousNano'=>13579];
 cacheRecoveryCheck(stemStudioImportRetryPlan($job,'same')===[],'Fixture must qualify for exact reuse');
+$edited=$job;
+$edited['draft']['questions'][0]['parts'][0]['prompt']='a. Carbon';
+cacheRecoveryCheck(stemStudioImportRetryPlan($edited,'same')===null,'Edited old imports must not bypass the signature check');
+$edited=$job;
+$edited['draft']['questions'][1]['referenceKey']="a. Nonzero acceleration.\nb. Zero net force.";
+cacheRecoveryCheck(stemStudioImportRetryPlan($edited,'same')===null,'Edited merged key still reused');
+foreach ([
+    ['referenceKey'=>"b. Zero net force.\na. Zero acceleration."],
+    ['referenceKey'=>'a. Zero acceleration.'],
+    ['referenceKey'=>"a. Zero acceleration.\nb. ___"],
+    ['referenceKey'=>'Both quantities are zero.'],
+    ['sourceWarning'=>'Check the source.'],['sourcePointsReview'=>true],
+    ['prompt'=>"See the previous page.\na. What is the speed?\nb. What is the net force?"],
+    ['prompt'=>"Study the cart.\na. What is the speed?\nc. What is the net force?",
+        'referenceKey'=>"a. The speed is constant.\nc. Zero net force."],
+    ['responseLayout'=>['fields'=>[['kind'=>'written','box'=>[10,20,30,40]]],'owner'=>0,'figureBox'=>[]]],
+] as $number=>$override) {
+    $unsafe=$override+$merged;
+    $unsafe['answerSeal']=stemStudioAnswerSeal($unsafe);
+    $edited['draft']['questions'][1]=$unsafe;
+    cacheRecoveryCheck(stemStudioImportRetryPlan($edited,'same')===null,'An incomplete or ambiguous split still reused '.$number);
+}
+$edited=$job;
+$edited['draft']['questions'][]=['type'=>'essay','points'=>1,'prompt'=>'Find the speed.','worksheetImport'=>true];
+$edited['draft']['reviewNotes']='1 responses need a manual key or rubric.';
+cacheRecoveryCheck(stemStudioImportRetryPlan($edited,'same')===null,'A stale whole answer went to a targeted retry');
 $failed=stemStudioCheckpoint(['state'=>'failed'],'verification',$draft);
 cacheRecoveryCheck(stemStudioImportRetryPlan($failed,'same')===null,'Checkpoint must not become a reusable import');
 foreach ([$job,$failed] as $saved) {

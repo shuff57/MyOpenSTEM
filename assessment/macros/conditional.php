@@ -749,25 +749,25 @@ function compareintervals() {
 
 function comparenumberswithunits($unitExp1, $unitExp2, $tol = '0.001') {
     require_once __DIR__ . '/../../assessment/libs/units.php';
-    if (strval($tol)[0] == '|') {
-        $abstolerance = floatval(substr($tol, 1));
+    require_once __DIR__ . '/../DecimalComparison.php';
+    $first = parseunits($unitExp1, true);
+    $second = parseunits($unitExp2, true);
+    // Invalid expressions return an empty string. Destructuring two such
+    // values would otherwise compare two null magnitudes and award credit.
+    if (!is_array($first) || !is_array($second) || $first[1] !== $second[1]) return false;
+    $absolute = str_starts_with((string)$tol, '|');
+    if ($absolute) $tol = trim(substr($tol, 1));
+    if (!is_numeric($tol) || !is_finite((float)$tol) || $tol < 0) return false;
+    if ($absolute || $tol == 0) {
+        return \IMathAS\assessment\DecimalComparison::within(
+            $second[2], $first[2], $tol, $second[4], $first[4], true
+        ) ?? false;
     }
-    [$unitVal1, $unitArray1] = parseunits($unitExp1);
-    [$unitVal2, $unitArray2] = parseunits($unitExp2);
-    if ($unitArray1 !== $unitArray2) {
-        return false;
-    }
-    if ($unitArray1 === $unitArray2) {
-        if (isset($abstolerance)) {
-            if (abs($unitVal1 - $unitVal2) < $abstolerance + 1E-12) {
-                return true;
-            }
-        } else {
-            if (abs($unitVal1 - $unitVal2) / abs($unitVal1 + 0.0001) < $tol + 1E-12 && abs($unitVal1 - $unitVal2) / abs($unitVal2 + 0.0001) < $tol + 1E-12) {
-                return true;
-            }
-        }
-    }
+    // Preserve the established relative test without dividing by zero
+    // when a quantity in base units is exactly -0.0001.
+    $difference = abs($first[0] - $second[0]);
+    $scale = min(abs($first[0] + 0.0001), abs($second[0] + 0.0001));
+    return $difference == 0 || $difference < ($tol + 1E-12) * $scale;
 }
 
 function comparesameform($a, $b, $vars = "x") {

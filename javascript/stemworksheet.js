@@ -1,5 +1,6 @@
 import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=7';
-import {renderPages} from './stemworksheet-pages.js?v=11';
+import {renderPages} from './stemworksheet-pages.js?v=12';
+import {addBlankPlots} from './stemworksheet-plots.js?v=1';
 import {worksheetNavigation} from './stemworksheet-navigation.js?v=1';
 import {editableContent, editedHtml, paintWorksheetDrawings, resolveMedia} from './stemworksheet-media.js?v=10';
 import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=12';
@@ -829,7 +830,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const count = Number(byId('version-count').value);
             const draft = source === 'draft' ? getDraft() : undefined;
             if (draft && !draft.questions.length) throw new Error('Add a question to the draft first.');
-            const {worksheet, drawings} = await api('worksheetSource', {source, draft, versionCount: count, drawings: 1, checkPlotLabels: true});
+            const {worksheet, drawings, blankPlots} = await api('worksheetSource',
+                {source, draft, versionCount: count, drawings: 1, checkPlotLabels: true, blankPlots: true});
             // The server already validated the ordinary, held worksheet.
             // A failure while enhancing it must not cost the other questions.
             let project = worksheet;
@@ -846,11 +848,36 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                     // Keep the original warnings for paper replacements.
                 }
             }
+            const notices = [];
+            if (drawings?.length && project === worksheet) {
+                notices.push('Drawings could not be verified. Review the flagged questions before printing.');
+            }
+            if (blankPlots?.length) {
+                // Keep already verified drawings if a paper scale does not fit.
+                let missing = blankPlots;
+                try {
+                    const result = await addBlankPlots(project, blankPlots);
+                    if (result.added) {
+                        requireSize({worksheet: result.sheet, output: 'json'});
+                        const checked = await api('checkWorksheet', {worksheet: result.sheet, output: 'json'});
+                        if (!checked.worksheet?.questions) throw new Error('Missing worksheet');
+                        requireSize(checked.worksheet);
+                        project = checked.worksheet;
+                        notices.push('Blank graphs added. Check the scales and edit any on-screen directions for paper.');
+                    }
+                    missing = result.skipped;
+                } catch {
+                    // The original fields are intact. Name the positions needing review.
+                }
+                if (missing.length) {
+                    const labels = missing.map(({slot, version}) => (slot + 1) +
+                        (count > 1 ? String.fromCharCode(65 + version) : ''));
+                    notices.push('Check the graphs or activities for ' + labels.join(', ') + '. Add missing figures or readings before printing.');
+                }
+            }
             requireSize(project);
             setProject(project);
-            if (drawings?.length && project === worksheet) {
-                return 'Questions loaded. Drawings could not be verified. Review the flagged questions before printing.';
-            }
+            if (notices.length) return 'Questions loaded. ' + notices.join(' ');
             return 'Questions loaded. Uncheck any to leave out. Select a prompt to edit its text and response space.';
         });
     };
@@ -920,12 +947,12 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
-                const {studentWord} = await import('./stemworksheet-word.js?v=12');
+                const {studentWord} = await import('./stemworksheet-word.js?v=14');
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }
             if (format === 'key-docx') {
-                const {teacherWord} = await import('./stemworksheet-word.js?v=12');
+                const {teacherWord} = await import('./stemworksheet-word.js?v=14');
                 download(await teacherWord(project, root.dataset.root), fileName + ' - TEACHER KEY.docx');
                 return 'Teacher Word key downloaded. Keep it private and check the answers before use.';
             }
@@ -939,7 +966,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=28');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=29');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel, message => window.confirm(message));
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

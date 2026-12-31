@@ -107,6 +107,9 @@ class CalculatedAnswerBox implements AnswerBox
         }
         list($longtip, $shorttip) = formathint($eword, $ansformats, ($reqdecimals !== '') ? $reqdecimals : null, 'calculated', ($isListAnswer || in_array('set', $ansformats) || in_array('exactset', $ansformats)), 1);
         $tip .= $longtip;
+        if ($answerformat === 'fracordec,studioexact') {
+            $tip = _('Enter an integer, a fraction with a nonzero denominator, or an exact decimal. Use / for a fraction and a period for the decimal point.');
+        }
         if ($reqsigfigs !== '' && !in_array("scinot", $ansformats) && !in_array("scinotordec", $ansformats) && !in_array("decimal", $ansformats)) {
             $reqsigfigs = '';
         }

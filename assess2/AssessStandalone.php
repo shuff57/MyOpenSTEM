@@ -163,6 +163,7 @@ class AssessStandalone {
 
     $showansparts = array();
     $showans = false;
+    $exact = AssessUtils::isGradedFigure($this->qdata[$qsid]);
 
     if (!empty($options['showallparts'])) {
       $seqPartDone = true;
@@ -171,6 +172,7 @@ class AssessStandalone {
       $seqPartDone = array();
       if (!empty($this->state['rawscores'][$qn])) {
         foreach ($this->state['rawscores'][$qn] as $pn=>$sc) {
+            $complete = AssessUtils::isCompleteScore($sc, $exact);
             if ($hidescoremarkers || $sc == -2) {
                 $seqPartDone[$pn] = ($this->state['partattemptn'][$qn][$pn] > 0);
             } else if ($maxtries > 0 &&
@@ -178,10 +180,10 @@ class AssessStandalone {
             ) {
                 $seqPartDone[$pn] = true;
             } else {
-                $seqPartDone[$pn] = ($sc>.98);
+                $seqPartDone[$pn] = $complete;
             }
             if ($showansafter > 0 && 
-                ($this->state['partattemptn'][$qn][$pn] >= $showansafter || $sc>.98)
+                ($this->state['partattemptn'][$qn][$pn] >= $showansafter || $complete)
             ) {
                 $showansparts[$pn] = true;
             } 
@@ -304,6 +306,18 @@ class AssessStandalone {
     return $outarr;
   }
 
+  // Report the score for the control actually presented, which may be
+  // the accessible alternative. Keep full precision in the embed payload.
+  public function scoreEmbeddedQuestion($qn, $parts_to_score = true): array {
+    $result = $this->scoreQuestion($qn, $parts_to_score);
+    $id = $this->state['qsid'][$qn];
+    if (!empty($this->state['useda11yalt'][$qn])) $id = $this->qdata[$id]['a11yalt'];
+    $question = $this->qdata[$id];
+    $result['score'] = AssessUtils::embeddedScore($result['scores'], $question);
+    $result['exact_completion'] = AssessUtils::isGradedFigure($question);
+    return $result;
+  }
+
   /*
    * scoreQuestion($qn, $parts_to_score)
    * scores the question $qn, using details from state
@@ -347,6 +361,14 @@ class AssessStandalone {
     $rawparts = $scoreResult['rawScores'];
     $partla = $scoreResult['lastAnswerAsGiven'];
     $partlaNum = $scoreResult['lastAnswerAsNumber'];
+
+    // An imported balancing equation counts an unsent coefficient of 1.
+    if (!empty($scoreResult['blankOneParts'])) {
+      require_once __DIR__ . '/../includes/stemstudiobalancefields.php';
+      foreach (stemStudioBlankOneParts($scoreResult, $parts_to_score) as $pn) {
+        $parts_to_score[$pn] = true;
+      }
+    }
 
     foreach ($partla as $k=>$v) {
       if ($parts_to_score === true || !empty($parts_to_score[$k])) {
@@ -414,7 +436,8 @@ class AssessStandalone {
       }
     } else {
       $this->state['scorenonzero'][$qn+1] = ($score > 0) ? 1 : 0;
-      $this->state['scoreiscorrect'][$qn+1] = ($score > .98) ? 1 : 0;
+      $this->state['scoreiscorrect'][$qn+1] = (int) AssessUtils::isCompleteScore(
+        $score, AssessUtils::isGradedFigure($this->qdata[$qsid]));
     }
 
     $returnData = [

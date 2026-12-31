@@ -1247,16 +1247,18 @@ export default {
       const out = {};
       for (let i = 0; i < this.curQuestions.length; i++) {
         const qdata = this.curQuestions[i][this.curQver[i]];
+        const exact = qdata.exact_completion === true;
+        const raw = Math.abs(qdata.rawscore);
         let showit = true;
         if (this.hide100 && qdata.score > qdata.points_possible - 0.002) {
           showit = false;
-        } else if (this.hidePerfect && Math.abs(qdata.rawscore) > 0.998) {
+        } else if (this.hidePerfect && (exact ? raw === 1 : raw > 0.998)) {
           showit = false;
         } else if (this.hideUnanswered && qdata.parts.reduce((a, c) => Math.max(a, c.try), 0) === 0) {
           showit = false;
-        } else if (this.hideZero && Math.abs(qdata.rawscore) < 0.002) {
+        } else if (this.hideZero && (exact ? raw === 0 : raw < 0.002)) {
           showit = false;
-        } else if (this.hideNonzero && Math.abs(qdata.rawscore) > 0.002 && Math.abs(qdata.rawscore) < 0.998) {
+        } else if (this.hideNonzero && (exact ? raw > 0 && raw < 1 : raw > 0.002 && raw < 0.998)) {
           showit = false;
         } else if (this.hideFeedback && qdata.feedback !== null && qdata.feedback !== '') {
           showit = false;

@@ -3,6 +3,8 @@
         "stem-chem",
         "(?:intro(?:duction)? to )?chemistry",
         "(?:phases?|states?|classification|classifications|properties) of matter|classif(?:y|ying) matter|phase and composition|(?:heterogeneous|homogeneous) mixtures?|pure substances?|mass fractions?|(?:gas|liquid|sample) densit(?:y|ies)|particles per (?:mL|millilit(?:er|re))|sample-sort|matter-measure",
+        "(?:physical|chemical) (?:propert(?:y|ies)|changes?)|conservation of mass|mass conservation|measured densit(?:y|ies)|density-reading",
+        "heat,? temperature,? and energy|thermal (?:energy|equilibrium|contact)|heat (?:flow|transfer|balance|capacity)|specific heat|heating[- ]curves?|calorimetr(?:y|ic|er)s?|kelvin (?:scale|conversion)|thermal-(?:contact|measure)",
         "(?:balance|balancing|balanced) (?:the |a |these )?(?:chemical |molecular |ionic )?(?:reactions?|equations? (?:for|of) (?:combustion|precipitation))",
         "(?:chemical|net ionic|complete ionic|molecular) equations?",
         "spectator ions?|Lewis (?:structures?|symbols?|diagrams?)|VSEPR|electron[- ]pair geometry|molecular (?:shapes?|geometry)|lone pairs?",

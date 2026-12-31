@@ -61,8 +61,15 @@ for ($i=0;$i<81;$i++) {
     optionalScore($question,$submitted,min(1,$correct/2));
 }
 optionalScore($question,['','0.0213','0.0000113'],1);
-optionalScore($question,['.7485', '0.02124', '1.136e-5', '5.98e23'],0.5);
-optionalScore($question,['.74849','0.021351','1.134e-5','5.965E23'],1);
+// No tolerance was stated, so half a printed place is not accepted.
+optionalScore($question,['.7485', '0.02124', '1.136e-5', '5.98e23'],0);
+optionalScore($question,['.74849','0.021351','1.134e-5','5.965E23'],0);
+optionalScore($question,['.749','0.02130','1.136e-5','5.98e23'],1);
+// A teacher's own tolerance widens those parts.
+$wide=$input;
+$wide['parts'][0]['tolerance']='0.0005';
+$wide['parts'][1]['tolerance']='0.00005';
+optionalScore(stemStudioCompileQuestion($wide,true),['.7485','0.02134'],1);
 optionalScore($question,['bad','0','-1.13e-5','0'],0);
 foreach ([0,-1,4,9,2.1,null,'2',true] as $bad) optionalReject(array_replace($input,['bestOf'=>$bad]));
 foreach (['sigfigs'=>'2','type'=>'essay','units'=>'kg','tolerance'=>'-1','number'=>'abc'] as $key=>$value) {
@@ -104,4 +111,37 @@ optionalScore($q,['100.15'],1);
 optionalScore($q,['100.1501'],0);
 optionalScore($q,[1=>'1.5e-6'],1);
 optionalScore($q,[1=>'1.51e-6'],0);
+$exact=$defaults;
+$exact['parts'][0]['tolerance']='0.1';
+$exact['parts'][1]['tolerance']='0';
+$q=stemStudioCompileQuestion($exact,true);
+foreach (['99.9','100','100.1','1.001e2'] as $a) optionalScore($q,[$a],1);
+foreach (['99.899999999999999','100.100000000000001','100.1000001','99.89999',''] as $a) optionalScore($q,[$a],0);
+foreach (['1e-13','1e-999','-0.0000000000000001','0 m','0 + 0',''] as $b) optionalScore($q,[1=>$b],0);
+optionalScore($q,[1=>'0'],1);
+optionalScore($q,[1=>'-0.000e2'],1);
+foreach (['','0','0.05'] as $tolerance) {
+    $formatted=$defaults;
+    foreach (['-2.7','1000000'] as $i=>$number) {
+        $formatted['parts'][$i]['number']=$number;
+        $formatted['parts'][$i]['tolerance']=$tolerance;
+    }
+    $q=stemStudioCompileQuestion($formatted,true);
+    optionalScore($q,['−2.7'],1);
+    optionalScore($q,['−27e−1'],1);
+    foreach (['1,000,000','1 000 000',"1\u{202f}000\u{202f}000",'+1,000,000.0'] as $value)
+        optionalScore($q,[1=>$value],1);
+    foreach (["1\t000\t000","1\n000\n000",'10 00 000','1,000 000','1 000,000','1,00,0000','1,000000',
+        '1 0 0 0 0 0 0','1e999','1000000 kg','1 × 10^6',''] as $value)
+        optionalScore($q,[1=>$value],0);
+    $GLOBALS['CFG']['nocommathousandsseparator']=1;
+    optionalScore($q,[1=>'1,000,000'],0);
+    optionalScore($q,[1=>'1 000 000'],1);
+    unset($GLOBALS['CFG']['nocommathousandsseparator']);
+    $formatted['parts'][0]['number']='1e-4';
+    $formatted['parts'][0]['tolerance']=$tolerance===''?'':'0';
+    $q=stemStudioCompileQuestion($formatted,true);
+    optionalScore($q,['1e−4'],1);
+    optionalScore($q,['1e4'],0);
+}
 echo "$checks optional numeric scoring checks passed\n";

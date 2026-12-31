@@ -25,7 +25,7 @@ $figuresReady = stemStudioFigureReady();
 $worksheetSourceReady = $figuresReady && StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122908">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122909">';
 $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=15">';
 $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemworksheet.css?v=3">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
@@ -33,7 +33,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=93"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=98"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -300,10 +300,10 @@ require_once '../header.php';
         <p id="studio-draft-empty">Write a question or choose a template to start. Your draft saves automatically. Students see it only after you add the questions to the assignment and make it available.</p>
         <div id="studio-draft-content" hidden>
         <div class="studio-actions" id="studio-review-tools">
-            <button type="button" id="studio-filter-review" aria-pressed="false" hidden>Needs review only</button>
+            <button type="button" id="studio-filter-review" aria-pressed="false" hidden>Unapproved only</button>
             <button type="button" id="studio-compare" hidden>Compare source</button>
             <span id="studio-review-count" role="status"></span>
-            <button type="button" id="studio-next-review" hidden>Next flagged question</button>
+            <button type="button" id="studio-next-review" hidden>Next unapproved question</button>
         </div>
         <p id="studio-draft-source-note" hidden></p>
         <div class="studio-current-editor">

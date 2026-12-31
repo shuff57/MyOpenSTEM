@@ -1,6 +1,6 @@
 import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
 import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
-import {reviewFilter,suggestFigures} from './stemstudio-review.js';
+import {awaitsApproval,reviewFilter,reviewSummary,suggestFigures} from './stemstudio-review.js?v=3';
 import {figureControlVisible,prepareFigureControls,prepareFigureCatalog,figureDisplayLabels,figureInput} from './stemstudio-figure-controls.js?v=6';
 import {templates} from './stemstudio-templates.js';
 import {openCrop} from './stemstudio-crop.js?v=1';
@@ -1127,7 +1127,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         for (let i=1;i<=items.length;i++) {
             const index=(lastReview+i)%items.length;
             const q=items[index];
-            if (q.worksheetImport && !q.verified && !q.approved) {
+            if (awaitsApproval(q)) {
                 lastReview=index;
                 navigation.go(index);
                 return;
@@ -1137,7 +1137,6 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     function summary() {
         const items=state.draft.questions;
         const imports=items.filter(q=>q.worksheetImport);
-        const verified=imports.filter(q=>q.answerVerified ?? q.verified).length;
         // Review filtering owns visibility only when there are imports.
         // Otherwise it would reveal every hidden question on each keystroke.
         const {active,pending}=imports.length
@@ -1145,11 +1144,11 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         onlyFlagged=active;
         toggle.hidden=!pending;
         toggle.setAttribute('aria-pressed',String(active));
-        toggle.textContent=active?'Show all questions':'Needs review only ('+pending+')';
+        toggle.textContent=active?'Show all questions':'Unapproved only ('+pending+')';
         byId('review-tools').hidden=!imports.length;
         byId('compare').hidden=!imports.length;
         byId('next-review').hidden=!pending;
-        byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+imports.filter(q=>q.verified).length+' automatically approved · '+pending+(pending===1?' question needs review':' questions need review'):'';
+        byId('review-count').textContent=reviewSummary(imports);
         navigation.update(active);
         byId('finish').hidden=!state.draft.published;
         byId('new').disabled=items.length>=100 && !state.draft.published;

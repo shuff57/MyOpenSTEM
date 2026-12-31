@@ -137,7 +137,10 @@ class NumberAnswerBox implements AnswerBox
                 $shorttip = _('Enter an integer or decimal number');
             }
         }
-        if (!in_array('nosoln', $ansformats) && !in_array('nosolninf', $ansformats)) {
+        if ($multi && $answerformat === 'studioform=exactfrac;name:x') {
+            $shorttip = _('Enter a fraction or an exact decimal.');
+            $tip = $shorttip . ' ' . _('Do not round.');
+        } elseif (!in_array('nosoln', $ansformats) && !in_array('nosolninf', $ansformats)) {
             $tip .= _('Enter DNE for Does Not Exist, oo for Infinity');
         }
         if ($reqdecimals !== '') {

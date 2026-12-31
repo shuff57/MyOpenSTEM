@@ -20,6 +20,26 @@ function checkPaper(bool $ok, string $why): void {
     if (!$ok) throw new RuntimeException($why);
 }
 
+// A slash normally takes just the nearest ASCIIMath tokens. A whole
+// differential or primed variable has to stay together on paper.
+$rates = stemStudioWorksheetWithTex(['directionsHtml' => '<p>`ds/dR`</p>',
+    'questions' => [['html' => "<p>`r'/r`</p><code>`ds/dR`</code>", 'context' => '<p>`dr/ds`</p>',
+        'key' => "`ds / dR` and `r' / r`"]]], true);
+$topRate = '\\frac{{{d}{s}}}{{{d}{R}}}';
+$primeRate = "\\frac{{{r}'}}{{r}}";
+$rate = $rates['questions'][0];
+checkPaper(str_contains($rates['directionsHtml'], $topRate) &&
+    str_contains($rate['html'], $primeRate) && str_contains($rate['html'], '<code>`ds/dR`</code>') &&
+    str_contains($rate['context'], '\\frac{{{d}{r}}}{{{d}{s}}}') &&
+    str_contains($rate['key'], $topRate) && str_contains($rate['key'], $primeRate),
+    'Complete numerator and denominator in worksheet rates');
+$ordinary = new AMtoTeX();
+foreach (['dy/dx', 'dt/dz', 'a/b', 'cds/dR', 'ds/dR+1', 'ds/dR^2', 's/t/u', '"ds/dR"', 'dr / (ds+1)', "a+b'/b", "r'/r^2"] as $expression) {
+    $result = stemStudioWorksheetWithTex(['directions' => '', 'questions' => [['html' => '`' . $expression . '`']]]);
+    checkPaper(str_contains(html_entity_decode($result['questions'][0]['html']), $ordinary->convert($expression)),
+        'Keep ordinary ASCIIMath grouping for ' . $expression);
+}
+
 // Use the actual multipart renderer. It adds an empty afterquestion marker
 // between the response field and its equation preview button.
 $calculation = ['type' => 'multipart', 'description' => 'PRIVATE_FIXTURE_MARKER',
@@ -247,7 +267,7 @@ foreach (['', $angle, $nestedKey] as $illustration) {
 require_once 'assess2/AssessInfo.php';
 $snapshot = new class($axis, $calculation) extends AssessInfo {
     private array $fixture;
-    public function __construct(string $svg, array $example) {
+    public function __construct(string $svg, array $example, private int $slots = 1) {
         $this->fixture = ['id' => 8, 'qtype' => $example['type'], 'control' => $example['control'],
             'qtext' => $svg . $example['text'], 'qcontrol' => '', 'answer' => '', 'solution' => '',
             'solnopts' => 0, 'hasimg' => 0, 'a11yalttype' => 0, 'a11yalt' => 0, 'solutionopts' => 0,
@@ -256,7 +276,7 @@ $snapshot = new class($axis, $calculation) extends AssessInfo {
     public function getSetting($key) { return ['shuffle' => 4, 'name' => 'Fixture', 'intro' => ''][$key]; }
     public function overrideSetting($key, $value) {}
     public function assignQuestionsAndSeeds($ispractice = false, $attempt = 0, $oldquestions = false, $oldseeds = false) {
-        return [[31], [7]];
+        return [range(31, 30 + $this->slots), array_fill(0, $this->slots, 7)];
     }
     public function extractSettings($keys) { return []; }
     public function getQuestionSettings($id) { return ['questionsetid' => 8, 'points_possible' => 4]; }
@@ -317,6 +337,110 @@ checkPaper(!$oldPlots && count($plots) === 2 && $oldHeld === $plotHeld &&
     'Old clients keep the original hold and no temporary plot');
 if (in_array('--point-plot', $argv, true)) {
     echo json_encode(['worksheet' => stemStudioValidateWorksheet($plotHeld), 'drawings' => $plots], JSON_THROW_ON_ERROR);
+    exit;
+}
+
+// A paper plot is a separate scale, never data extracted from the key.
+$rise = '<div class="stem-scatter" data-x="0|1" data-ymin="-5" data-ymax="20" data-step="1" ' .
+    'data-xlabel="Trial" data-ylabel="Height (m)"><div>Start $answerbox[0]</div><div>End $answerbox[1]</div></div>';
+$plotQuestion = ['text' => '<p>Mark each height.</p>' . $rise] + $calculation;
+$plotFixture = new $plotClass('', $plotQuestion);
+$oldPaper = stemWorksheetForms($DBH, 1, 2, [], false, '', $plotFixture, 0, 2);
+$blankPlots = [];
+$newPaper = stemWorksheetForms($DBH, 1, 2, [], false, '', $plotFixture, 0, 2, blankPlots: $blankPlots);
+$oldPaper['questions'][0]['id'] = $newPaper['questions'][0]['id'];
+$oldPaper['questions'][0]['versions'][0]['id'] = $newPaper['questions'][0]['versions'][0]['id'];
+checkPaper($newPaper === $oldPaper && count($blankPlots) === 2 && array_column($blankPlots, 'version') === [0, 1] &&
+    $blankPlots[0]['panels'] === $blankPlots[1]['panels'] && $blankPlots[0]['panels'][0]['x'] === [0.0, 1.0] &&
+    !preg_match('/7723|PRIVATE|answer|qn[0-9]|<|>/', json_encode($blankPlots)) &&
+    !str_contains(json_encode($newPaper), 'pendingBlankPlot'), 'Blank graph settings are public, per version and transient');
+
+$repeated = new $plotClass('', $plotQuestion, 19);
+$allPanels = [];
+$manyForms = stemWorksheetForms($DBH, 1, 2, [], false, '', $repeated, 0, 8, blankPlots: $allPanels);
+checkPaper(count($allPanels) === 152 && count(array_column($allPanels, 'panels')) === 152 &&
+    $allPanels[151] === ['slot' => 18, 'version' => 7, 'panels' => $blankPlots[0]['panels']] &&
+    !str_contains(json_encode($manyForms), 'pendingBlankPlot'), 'Repeated scales count as one picture across eight versions');
+
+$blank = static function (string $content, string $origin = 'native'): array {
+    $scale = [];
+    $input = '<input type="text" value="" aria-label="PRIVATE_FIXTURE_MARKER">';
+    $html = str_replace(['$answerbox[0]', '$answerbox[1]'], $input, $content);
+    $prompt = stemStudioWorksheetHtml($html, origin: $origin, blankPlot: $scale);
+    checkPaper($prompt === stemStudioWorksheetHtml($html, origin: $origin), 'Plot extraction must not rewrite the task');
+    return $scale['panels'] ?? [];
+};
+$numberLine = '<div class="stem-axis" data-min="-4" data-max="6" data-step="0.5" data-precision="1" ' .
+    'data-orientation="vertical" data-marker="0"><div>$answerbox[0]</div></div>';
+$interval = '<div class="stem-interval" data-min="-1.25" data-max="3.75" data-step="0.25">' .
+    '<div>Left $answerbox[0]</div><div>Right $answerbox[1]</div></div>';
+$lineTask = '<div class="stem-graph" data-type="line" data-labels="0|1" data-min="0" data-max="8" data-step="1">' .
+    '<div class="stem-boxes">$answerbox[0] $answerbox[1]</div></div>';
+$second = str_replace('Height (m)', 'Length (m)', $rise);
+$scatterA = str_replace('data-ymin="-5"', 'data-ymin="0"', $rise);
+$lineB = str_replace(['data-max="8"', 'data-labels="0|1"'], ['data-max="20"',
+    'data-labels="0|1" data-xlabel="Trial" data-ylabel="Path (m)"'], $lineTask);
+checkPaper($blank($scatterA) && $blank($lineB) && !$blank($scatterA . $lineB),
+    'Matching numbers do not make a scatter and a line graph a pair');
+$fromDefaults = str_replace(' data-min="0" data-max="8" data-step="1"', '', $lineTask);
+$defaultLine = $blank($fromDefaults)[0];
+checkPaper($defaultLine['min'] === 0.0 && $defaultLine['max'] === 10.0 && $defaultLine['step'] === 1.0 &&
+    $defaultLine['xlabel'] === '' && $defaultLine['ylabel'] === '', 'Use line defaults without inventing axis names');
+$plainAxis = '<div class="stem-axis" data-min="0" data-max="9">$answerbox[0]</div>';
+checkPaper($blank($plainAxis)[0]['step'] === 1.0, 'Plain axis defaults to unit steps');
+// A printable picture or drawable SVG can coexist with another graph.
+// Recovering the picture must not hide that a paper scale is missing.
+foreach (['<img src="/img/studio/example.png" alt="Trial setup">', $axis] as $picture) {
+    $pictured = new $plotClass($picture, $plotQuestion);
+    $manual = $artwork = [];
+    $unchanged = stemWorksheetForms($DBH, 1, 2, [], false, '', $pictured, 0, 1, $artwork, true, $manual);
+    checkPaper($manual === [['slot' => 0, 'version' => 0, 'review' => true]] &&
+        ($picture === $axis ? count($artwork) === 1 : str_contains($unchanged['questions'][0]['html'], '<img')),
+        'Keep the other picture and the request for a paper graph');
+}
+// A blank number line cannot stand in for a simulated instrument.
+$apparatus = '<div class="stem-chem" data-kind="buret" data-initial="1.34" data-final="13.88">' .
+    '<p>Delivered (mL) $answerbox[0]</p></div>';
+foreach (['<p>Explain $answerbox[1]</p>', str_replace('[0]', '[1]', $plainAxis)] as $followUp) {
+    $withInstrument = new $plotClass($apparatus, ['text' => $followUp] + $calculation);
+    $manual = [];
+    stemWorksheetForms($DBH, 1, 2, [], false, '', $withInstrument, 0, 1, blankPlots: $manual);
+    checkPaper($manual === [['slot' => 0, 'version' => 0, 'review' => true]],
+        'Identify a missing instrument without exporting its settings');
+}
+foreach (['stem-marks', 'stem-bins', 'stem-density', 'stem-venn', 'stem-curve-pair', 'stem-sampling'] as $widget) {
+    $extra = '<div class="wide ' . $widget . '" data-points="77231,77232"></div>';
+    foreach (['', $plainAxis] as $other) {
+        $manual = [];
+        stemStudioWorksheetHtml($extra . str_replace('$answerbox[0]', '<input type="text">', $other),
+            origin: 'native', blankPlot: $manual);
+        checkPaper($manual === ['review' => true], 'Name omitted widgets without extracting any supplied data');
+    }
+    checkPaper((bool)$blank('<div hidden>' . $extra . '</div>' . $plainAxis), 'Ignore hidden widgets');
+}
+$observe = [];
+stemStudioWorksheetHtml(str_replace('data-x=', 'data-y="2|3" data-x=', $rise), origin: 'native', blankPlot: $observe);
+checkPaper($observe === ['review' => true], 'Ask for a paper review without exporting the supplied series');
+checkPaper($blank($numberLine)[0]['marker'] === 0.0 && $blank($numberLine)[0]['vertical'] &&
+    !isset($blank($interval)[0]['marker']) && $blank($interval)[0]['min'] === -1.25 &&
+    $blank($lineTask)[0]['max'] === 8.0 && count($blank($rise . $second)) === 2,
+    'Keep vertical orientation, reference marks, unmarked scales and paired grids');
+foreach (['preview', 'file', 'directions'] as $origin) checkPaper(!$blank($rise, $origin), 'Native plots only');
+foreach ([
+    $rise . $rise, str_replace('data-min="0"', 'data-min="-6"', $lineTask),
+    str_replace('data-step="1"', 'data-step=""', $lineTask),
+    $rise . str_replace('data-ymax="20"', 'data-ymax="10"', $second),
+    $rise . $numberLine, $rise . $rise . $rise, '<table><tr><td>' . $rise . '</td></tr></table>',
+    '<div hidden>' . $rise . '</div>', '<div aria-hidden="true">' . $rise . '</div>',
+    str_replace('data-x=', 'data-y="31|32" data-x=', $rise), str_replace('data-x=', 'data-slope="3" data-x=', $rise),
+    str_replace('data-x=', 'data-from="other" data-x=', $rise), str_replace('0|1', '1|1', $rise),
+    str_replace('data-max="6"', 'data-max="nan"', $numberLine), str_replace('0.25', '0.001', $interval),
+    str_replace('$answerbox[0]', '<input type="text" value="77231">', $numberLine),
+    str_replace('$answerbox[0]', '<input type="text" disabled>', $numberLine),
+    str_replace('$answerbox[1]', '', $lineTask), str_replace('data-type="line"', 'data-type="bars"', $lineTask),
+] as $unsupported) checkPaper(!$blank($unsupported), 'Decline a hidden, ambiguous or supplied-data scale');
+if (in_array('--blank-plot', $argv, true)) {
+    echo json_encode(['worksheet' => stemStudioValidateWorksheet($newPaper), 'blankPlots' => $blankPlots], JSON_THROW_ON_ERROR);
     exit;
 }
 

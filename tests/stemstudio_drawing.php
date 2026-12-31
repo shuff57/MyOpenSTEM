@@ -115,6 +115,15 @@ foreach (['wrong','timeout','good'] as $mode) {
 $CFG['GEN']['filesigsecret']=[random_bytes(32)];
 foreach ($rows as $i=>$row) {
     $row['points']=1;
+    if ($i===2) {
+        // A correct shared answer cannot verify a prompt-only child.
+        $missing=$row;
+        stemStudioRecordCheck($missing,'blind');
+        drawingAssert(empty($missing['answerVerified']) && empty($missing['verified']),
+            'Missing response key retained parent approval');
+        // With an actual key, the outstanding source warning still matters.
+        $row['parts'][0]+=['type'=>'essay','referenceKey'=>'Other result','points'=>1];
+    }
     stemStudioRecordCheck($row,'blind');
     drawingAssert($row['answerVerified'] && $row['verified']===($i===0),'Answer and source checks not independent');
     $row['diagram']['params']['diagram']='{}';
@@ -143,4 +152,5 @@ drawingAssert(!stemStudioTableDrawing(str_replace('m_1','m^2',$math)),'Complex e
 $spec=stemStudioTableDrawing($short);
 $row=['prompt'=>$short,'diagram'=>['source'=>$spec['id'],'params'=>$spec['params'],'id'=>stemStudioRenderFigure($spec),'alt'=>'Table']]+$crop;
 stemStudioRecordCheck($row,'blind');
-drawingAssert($row['answerVerified'],'Response grid wrongly rejected');
+drawingAssert(stemStudioSolutionEvidence($row)!==null && !$row['answerVerified'],
+    'A complete response grid is valid evidence but two blanks still need separate fields');

@@ -31,7 +31,7 @@ def activity_upload(request):
     return parts['file'].get_payload(decode=True)
 
 
-def page_html():
+def page_html(worksheet=False):
     template = (ROOT / "course/stemstudio.php").read_text().split('<div class="stem-studio"', 1)[1]
     template = '<div class="stem-studio"' + template.split("<?php require_once '../footer.php'")[0]
     # PHP reads this fragment from stdin at the site root. Resolve any
@@ -48,6 +48,8 @@ $figuresReady=$worksheetSourceReady=$pdfUploadReady=$draftReady=false; $rubricDr
 ?><!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/course/stemstudio.css"></head><body>"""
+    if worksheet:
+        setup = setup.replace('?><!doctype html>', '$worksheetSourceReady=true;\n?><!doctype html>')
     end = '<script type="module" src="/javascript/stemstudio.js"></script></body></html>'
     html = check_output([os.environ.get('PHP_BIN', 'php')], cwd=ROOT, input=(setup+template+end).encode())
     version = hashlib.sha256((ROOT / 'img/studio/catalog.json').read_bytes()).hexdigest()[:16]

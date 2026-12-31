@@ -1,5 +1,5 @@
 import {partCount} from './stemworksheet-parts.js?v=7';
-import {formatPrompt, keyDetails, points, pointsTotal} from './stemworksheet-pages.js?v=11';
+import {formatPrompt, keyDetails, points, pointsTotal} from './stemworksheet-pages.js?v=12';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -87,6 +87,35 @@ async function wordWriter(root) {
     return createWeavon(fetch(base + 'weavon_wasm.wasm'));
 }
 
+const mathSymbol = /\\(?:alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega|varepsilon|vartheta|varpi|varrho|varsigma|varphi|infty|circ|prime)(?![a-z])/gi;
+
+// A label like “f(x) = ____” puts the blank in the surrounding prose.
+// Writer inserts a missing operand in an equation ending in "=". Keep the
+// expression editable and put just that sign in the adjoining Word run.
+// Work on inline math nodes only, including ones inside tables and lists.
+function studentWordMath(_, node) {
+    if (node?.t !== 'Math' || node.c[0].t !== 'InlineMath') return node;
+    const tex = node.c[1].trimEnd();
+    if (!tex.endsWith('=')) return node;
+    const left = tex.slice(0, -1).trimEnd();
+    // A sign can itself be the argument of a command. Leave that syntax
+    // intact. Ignore spacing commands only when checking the last operand.
+    if (/\{[<>]\}$/.test(left)) return node;
+    // A final "=" can supply the second argument in \overset{?}=.
+    // Only detach it after a complete annotation. Count balanced groups
+    // so a nested accent inside the first argument cannot fool the check.
+    const incomplete = /\\(?:overset|underset|stackrel|[dt]?frac|binom)(?![a-zA-Z]|@@)/;
+    if (incomplete.test(left)) {
+        let groups = left.replace(/@/g, '?').replace(/\\[{}]|\s+/g, '');
+        for (let i = 0; i < 8 && groups.includes('{'); i++) groups = groups.replace(/\{[^{}]*\}/g, '@');
+        if (incomplete.test(groups)) return node;
+    }
+    const operand = left.replace(mathSymbol, ' x').replace(/\\[,;:! ]/g, '').trimEnd();
+    if (!/(?:[\p{L}\p{N})}\]'|!′″]|\\%|\\right\.)$/u.test(operand) || /\\[a-zA-Z]+$/.test(operand)) return node;
+    node.c[1] = left;
+    return {t: 'Span', c: [['', [], []], [node, {t: 'Str', c: '\u00a0='}]]};
+}
+
 // Convert only the student projection. Weavon preserves native Word math,
 // table cells and list structure. Inject actual Word page and response rules.
 export async function studentWord(sheet, root) {
@@ -142,7 +171,7 @@ export async function studentWord(sheet, root) {
             paragraph.append(img);
         }
     }
-    const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}));
+    const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}), studentWordMath);
     const flow = flowingRows(blocks, sheet.questions);
     blocks.forEach(block => block.remove());
     ending?.remove();
@@ -222,6 +251,37 @@ function keyMath(tex) {
     });
 }
 
+// In generated math, a comparison between two complete operands can look
+// like {x}{<}{5}. Writer keeps the operands in the same equation. Recognise
+// those groups for validation only. Do not treat a command argument such
+// as the denominator of \frac{x}{<} as an independent comparison.
+function comparisonLayout(layout) {
+    if (!/\{[<>]\}/.test(layout) || layout.includes('@') || layout.includes('{}')) return layout;
+    let reduced = layout.replace(mathSymbol, '@')
+        .replace(/\\(?:leq?|geq?|neq?)(?![a-zA-Z])/g, '=')
+        .replace(/\\(?:cdot|times|div|pm|angle)(?![a-zA-Z])/g, '*');
+    // Fold only complete atoms. Require both ends of an expression
+    // inside a group, and both arguments of a fraction. Leave unknown
+    // commands, empty operands and excessive nesting to the strict check.
+    for (let i = 0; i < 10; i++) {
+        const next = reduced
+            .replace(/\{\\(?:sin|cos|tan|log|ln)\}[_^]@@/g, '@')
+            .replace(/@(?:!|\\%)/g, '@')
+            .replace(/\{(?:[a-zA-Z]@?|\d+(?:\.\d+)?|[+-]?@+(?:[-+^_*]@+)*)\}/g, '@')
+            .replace(/\([+-]?@+(?:[-+^_*]@+)*\)|\|[+-]?@+(?:[-+^_*]@+)*\|/g, '@')
+            .replace(/\\(?:frac@@|sqrt(?:\[@\])?@|(?:sin|cos|tan|log|ln|overline|bar|hat|vec)@)/g, '@');
+        if (next === reduced) break;
+        reduced = next;
+    }
+    if (reduced.includes('\\')) return layout;
+    // A superscript can cause the source converter to close the left
+    // group after an operator or relation. Only accept this at row start
+    // with a complete expression on the right, never in a script.
+    return reduced
+        .replace(/^(?:\{@\^@[-+]\})*\{[+-]?@+(?:[-+^_*]@+)*\{([<>])\}\}(?=[+-]?@)/, '@$1')
+        .replace(/@\{([<>])\}(?=[+-]?@)/g, '@$1');
+}
+
 function unsupportedKeyMath(tex) {
     // The converter can silently omit tags, colours, table rules or
     // material inserted by a custom array column specification.
@@ -233,15 +293,17 @@ function unsupportedKeyMath(tex) {
     // A literal phrase such as \text{>5} stays together. A relation
     // by itself in the same command still needs operands in Writer.
     const layout = tex.replace(/\\(?:text[a-z]*|mbox|hbox)\s*\{([^{}]*)\}/g,
-        (all, phrase) => phrase.trim().length > 1 ? 'T' : all)
+        (all, phrase) => phrase.trim().length > 1 ? ' T ' : all)
         .replace(/\\\\\*?\s*(?:\[[^\]]*\])?/g, '&')
         .replace(/\\[gl]t(?![a-zA-Z])/g, token => token === '\\gt' ? '>' : '<')
+        // An invisible delimiter is still a group boundary in Word.
+        .replace(/\\left\./g, '(').replace(/\\right\./g, ')')
         .replace(/\\(?:quad|qquad|enspace|thinspace|displaystyle|textstyle|left|right)(?![a-zA-Z])/g, '')
         .replace(/\\[,;:! ]|\\hspace\*?\{[^{}]*\}|[\s~]+/g, '')
         .replace(/\\begin\{[dt]?array\}\{[lcr]+\}|\\begin\{[a-zA-Z]+\*?\}/g, '{')
-        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}')
-        .replace(/\{\}/g, '');
-    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(layout);
+        .replace(/\\end\{[a-zA-Z]+\*?\}/g, '}');
+    const checked = comparisonLayout(layout).replace(/\{\}/g, '');
+    return /\{\s*\}\s*[\^_]/.test(tex) || /(?:^|[&({\[])[=<>^_]|[=<>](?:[&})\]]|$)/.test(checked);
 }
 
 // Use the server's key projection for one version. Never include the

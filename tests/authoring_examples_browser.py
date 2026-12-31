@@ -209,7 +209,45 @@ def question(page, root, fixture, html, prompt, layout, case):
         assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
         page.locator('.sc-pieces').first.locator('button').last.press('Space')
         assert fields.evaluate_all("els => els.filter(e => e.value !== '-').length") == 1, case
-    if page.locator('.stem-chem[data-kind=matter-measure]').count():
+    if page.locator('.stem-chem[data-kind=sample-sort][data-display=evidence]').count():
+        page.locator('.sc-sample-card').last.press('Space')
+        categories, reasons = page.locator('.sc-atom-options').all()
+        categories.locator('button').first.press('Space')
+        assert categories.locator('.sc-sorted-names').first.inner_text() == 'Film', case
+        reasons.locator('button').last.press('Space')
+        changed = fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent.trim())")
+        assert changed == ['Film', 'Film'], case
+        categories.locator('button').first.press('Space')
+        assert fields.evaluate_all("els => els.filter(e => e.value !== '-').length") == 1, case
+    if page.locator('.stem-chem[data-kind=thermal-contact][data-display=compare]').count():
+        first = page.locator('.sc-compare-row').first.locator('button').first
+        first.press('Space')
+        assert fields.evaluate_all("els => els.filter(e => e.value !== '-').map(e => e.labels[0].textContent.trim())") == ['Greater mass'], case
+        first.press('Space')
+        assert fields.evaluate_all("els => els.every(e => e.value === '-')"), case
+    if page.locator('.stem-chem[data-kind=thermal-contact][data-display=flow]').count():
+        page.locator('.sc-flow button').nth(1).press('Space')
+        assert page.locator('.sc-direction').inner_text() == '←', case
+        assert page.locator('input:checked').evaluate("e => e.labels[0].textContent.trim()") == 'Brick to slate', case
+    if page.locator('.stem-chem[data-kind=thermal-measure]').count():
+        scale = page.locator('.sc-thermometer .sc-surface')
+        scale.press('ArrowRight')
+        page.locator('.sc-reading').last.press('Space')
+        scale.press('ArrowLeft')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['0.1', '-1'], case
+    if page.locator('.stem-chem[data-kind=heating-curve]').count():
+        page.locator('.sc-reading').nth(1).press('Space')
+        page.locator('.sc-thermometer .sc-surface').press('ArrowRight')
+        assert fields.nth(1).input_value() == '1' and fields.first.input_value() == '', case
+        assert page.locator('.sc-heating-guide').get_attribute('d').startswith('M'), case
+    if page.locator('.stem-chem[data-kind=density-reading]').count():
+        for digit in '4.20':
+            page.locator('.sc-keypad button').filter(has_text=digit).press('Space')
+        assert fields.input_value() == page.locator('.sc-density-value output').inner_text() == '4.20', case
+    if page.locator('.stem-chem[data-kind=matter-measure][data-display=mass-change]').count():
+        page.locator('.sc-beam .sc-surface').press('ArrowLeft')
+        assert fields.input_value() == '-0.01', case
+    if page.locator('.stem-chem[data-kind=matter-measure][data-display=syringe]').count():
         page.locator('.sc-trial .sc-surface').press('Home')
         assert page.locator('.sc-trial output').inner_text() == '12.0 mL' and not fields.first.input_value(), case
         page.locator('.sc-beam .sc-surface').press('ArrowRight')
@@ -448,6 +486,70 @@ def answer_controls(page, root, fixture, html, layout):
     assert not page.locator('.stem-position-grid input:checked').count()
 
 
+def math_entries(page, root, fixture, layout):
+    # Reopening a scored response adds both an editor and a mark inside the field.
+    answers = ['3', r'12\sqrt{11}-9\sqrt{5}', r'\frac{1311}{7}+\frac{126}{13}-\sqrt{8}', '1234567890' * 6]
+    prompts = ''.join(f'<p>Value {i} <span class="stem-entry"><input type="text" class="text ansgrn" '
+                      f'id="qn{i}" name="qn{i}" aria-label="Value {i}" data-mq="calculated" value=""></span></p>'
+                      for i in range(len(answers)))
+    fields, _ = mount(page, root, fixture, f'<div class="question">{prompts}</div>', layout, layout)
+    for path in ('mathquill/mathquill-basic.css', 'mathquill/mqeditor.css', 'assess2/vue/css/style.css'):
+        page.add_style_tag(url=(root / path).as_uri())
+    for path in ('javascript/jquery.min.js', 'mathquill/mathquill.min.js', 'mathquill/mqeditor.js'):
+        page.add_script_tag(path=root / path)
+    page.evaluate("MQeditor.setConfig({layoutstyle: 'under', layout: {flow: 'row', contents: [{b: '1'}]}})")
+    fields.evaluate_all('''(els, values) => els.forEach((el, i) => {
+        el.value = values[i];
+        MQeditor.toggleMQ(el, true, true);
+    })''', answers)
+    editors = page.locator('.stem-entry[data-stem] > .mq-editable-field.ansgrn')
+    assert editors.count() == len(answers)
+    assert editors.first.evaluate('el => parseFloat(getComputedStyle(el).paddingRight) >= 17'), layout
+    for width in (320, 390, 1280):
+        page.set_viewport_size({'width': width, 'height': 900})
+        page.evaluate('document.fonts.ready')
+        check_width(page, layout)
+        sizes = editors.evaluate_all('''els => els.map(el => {
+            const math = el.querySelector('.mq-root-block');
+            const pad = el.parentElement.querySelector('.stem-entry-pad');
+            const box = el.getBoundingClientRect();
+            return [math.scrollWidth - math.clientWidth, box.right, pad.getBoundingClientRect().top < box.bottom];
+        })''')
+        for i, (overflow, right, alongside) in enumerate(sizes):
+            assert right <= width + 1, (layout, width, i, right)
+            if i < len(answers) - 1 or width == 1280:
+                assert overflow <= 1, (layout, width, i, overflow)
+            if not i:
+                assert alongside, (layout, width, 'short answer controls wrapped')
+        if width == 320:
+            # Longer than the phone. Both ends must be reachable without changing the answer.
+            assert sizes[-1][0] > 0
+            editors.last.click()
+            math = editors.last.locator('.mq-root-block').element_handle()
+            page.keyboard.press('End')
+            page.wait_for_function('el => el.scrollLeft + el.clientWidth >= el.scrollWidth - 1', arg=math)
+            page.keyboard.press('Home')
+            page.wait_for_function('el => el.scrollLeft <= 1', arg=math)
+            page.keyboard.press('Tab')
+        assert page.evaluate('Array.from(new FormData(document.forms[0]).values())') == answers
+    # Less space than the initial editor width. The buttons can move down.
+    page.locator('.question').evaluate("el => el.style.width = '104px'")
+    assert editors.evaluate_all('''els => els.every(el => {
+        const box = el.parentElement.getBoundingClientRect();
+        return el.getBoundingClientRect().right <= box.right + 1 && el.scrollWidth <= el.clientWidth + 1;
+    })'''), layout
+    # Auto-sized tables use the intrinsic width of their cells.
+    page.set_viewport_size({'width': 320, 'height': 900})
+    editors.last.evaluate('''el => {
+        const question = el.closest('.question');
+        question.style.width = '';
+        const row = question.appendChild(document.createElement('table')).insertRow();
+        row.insertCell().textContent = 'Value';
+        row.insertCell().append(el.parentElement);
+    }''')
+    check_width(page, layout + ' table')
+
+
 def check_browser(root, examples):
     rendered = render(root, [*examples, ANSWERS])
     with sync_playwright() as p, TemporaryDirectory() as tmp:
@@ -461,6 +563,7 @@ def check_browser(root, examples):
         assert not errors, errors
         for layout in ('student', 'preview'):
             answer_controls(page, root, Path(tmp) / 'answers.html', rendered[ANSWERS[0]][layout], layout)
+            math_entries(page, root, Path(tmp) / 'math.html', layout)
             assert not errors, (layout, errors)
         for name, _, _, prompt in examples:
             for layout in ('student', 'preview'):

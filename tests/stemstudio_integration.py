@@ -80,7 +80,7 @@ def enter(page, origin):
     for asset in ('stemstudio.js', 'stemstudio-builder.js', 'stemstudio-session.js', 'stemstudio-recovery.js',
                   'stemstudio-navigation.js', 'stemstudio-figure-controls.js', 'stemstudio-figure-preview.js',
                   'stemworksheet.js', 'stemworksheet-media.js', 'stemworksheet-pages.js', 'stemworksheet-figures.js',
-                  'stemworksheet-parts.js', 'stemworksheet-navigation.js',
+                  'stemworksheet-parts.js', 'stemworksheet-navigation.js', 'stemworksheet-plots.js',
                   'stemstudio.css', 'stemstudio-draft.css', 'stemworksheet.css'):
         assert asset in loaded, asset
 

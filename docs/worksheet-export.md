@@ -17,6 +17,12 @@ Open the assignment in **Assessment Studio → Worksheet**. Only **Print student
 
 When the key says **One score for all parts**, follow the original question's scoring rule. Some questions allow partial credit. Others require every answer to be correct. The verSHion package keeps these parts together as one written response with a suggested answer for manual grading. Older saved worksheets keep their existing allocations. Use **Reload questions** to take a fresh copy from the assignment after saving any edits you want to keep.
 
+## Check blank graphs
+
+When you load questions, Studio can add a blank number line or graph to the shared directions. A pair of matching grids of the same kind stays together in one picture. Each version keeps its own scale, and the original answer fields and point values stay in place.
+
+Check the labels, bounds and exact-value blanks in each version. A fine scale may show fewer ticks than the on-screen control. Its picture description lists the printed spacing. An existing illustration or a second kind of graph can still require a separate paper graph. With illustrated opening or closing directions, Studio asks you to check all graphs manually. This keeps the directions intact in verSHion when you uncheck questions. Replace directions for dragging, tapping or typing with instructions your students can use on paper. For a graph with supplied points, a fitted line or linked controls, check that the necessary data is visible. A chemistry activity may also rely on an instrument that only appears on screen. Check the questions Studio names. Supply the missing graphs or readings on paper or leave those questions out. Saving the worksheet keeps your edits and the printable picture. Reloading questions creates a new copy from the assignment.
+
 ## Choose an output
 
 | Control | Result |
@@ -27,6 +33,8 @@ When the key says **One score for all parts**, follow the original question's sc
 | **Teacher files → Teacher key DOCX** | Downloads an editable answer key for the version on screen, even when **Print all versions** is checked. It contains the numbered answers, headings and point values. Use the student copy alongside it for the prompts and pictures. Keep files ending in `TEACHER KEY.docx` private. |
 | **Teacher files → Editable worksheet JSON** | Downloads a private `.worksheet.json` project with the versions, unchecked items, answer text, layout, pictures and available editing settings. |
 | **Teacher files → verSHion package** | Downloads a private `.parrot.json` file for the selected questions and the version shown. It includes a question bank, a test with ordered positions and the answers. |
+
+In a student Word file, a label like `f(x) = ____` keeps the function editable as an equation. The equals sign sits beside it as ordinary text so the blank works in LibreOffice Writer. Type your answer after the sign.
 
 Check the **TEACHER KEY** label, version and scores on the printed pages. If an equation cannot be converted reliably, Studio names the affected question. Check the equation in the print preview and use **Print teacher key / PDF** for layouts such as aligned equations and ruled arrays. Editing the downloaded answer key leaves the worksheet in Studio unchanged.
 

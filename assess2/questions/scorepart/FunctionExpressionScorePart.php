@@ -48,6 +48,7 @@ class FunctionExpressionScorePart implements ScorePart
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
 
+        $rawExpression = $givenans;
         $givenans = normalizemathunicode(trim($givenans, " \n\r\t\v\x00,"));
 
         $givenans = preg_replace_callback(
@@ -61,8 +62,21 @@ class FunctionExpressionScorePart implements ScorePart
             list($givenans, $answer) = scorenosolninf($qn, $givenans, $answer, $ansprompt);
         }
 
-        $scorePartResult->setLastAnswerAsGiven($givenans);
+        $scorePartResult->setLastAnswerAsGiven(
+            !$multi && $scoremethod === 'studiopolynomial' ? $rawExpression : $givenans
+        );
         if (isset($overridescore) && is_numeric($overridescore)) {
+            return $scorePartResult;
+        }
+
+        // Only new, single-field Studio substitutions opt in. Compare the
+        // polynomial coefficients before any sampling or rounding. Keep
+        // the original entry for validation, including trailing commas.
+        if (!$multi && $scoremethod === 'studiopolynomial') {
+            require_once __DIR__ . '/../../../assessment/StudioPolynomial.php';
+            $correct = is_string($rawExpression) && is_string($answer) && is_string($variables)
+                && \StudioPolynomial::equivalent($rawExpression, $answer, $variables);
+            $scorePartResult->setRawScore($correct ? 1 : 0);
             return $scorePartResult;
         }
 

@@ -1,0 +1,33 @@
+--- a/src/ai.rs
++++ b/src/ai.rs
+@@ -23,2 +23,3 @@
+ mod source_scope;
++include!("ai/worksheet-reference.rs");
+ mod directions;
+@@ -1718,2 +1719,11 @@
+         if cfg.native_tools {
++            #[cfg(not(target_arch = "wasm32"))]
++            if let Some(trace) = worksheet_reference::geometry(&r.items, i, q, source_box_review.as_ref(), &crop, cfg, page_no) {
++                slots.push(Slot::Done(trace));
++                redrawn += 1; continue;
++            }
++            #[cfg(not(target_arch = "wasm32"))]
++            if worksheet_reference::keep(&r.items, i, q, source_box_review.as_ref(), &crop, cfg) {
++                continue;
++            }
+             slots.push(Slot::Job(jobs.len()));
+@@ -1965,3 +1975,6 @@
+         std::thread::scope(|sc| {
+-            for _ in 0..FIGURE_PARALLEL.min(jobs.len()) {
++            let width = match crate::env_var("VERSHION_WORKSHEET_SINGLE_PAGE").as_deref() {
++                Ok("1") => 4, _ => FIGURE_PARALLEL,
++            };
++            for _ in 0..width.min(jobs.len()) {
+                 sc.spawn(|| loop {
+@@ -2520,2 +2533,6 @@
+     let (raw, rescaled) = normalize_page_boxes(raw, bytes);
++    #[cfg(not(target_arch = "wasm32"))]
++    let raw = worksheet_reference::include_bank(&raw, bytes).unwrap_or(raw);
++    #[cfg(not(target_arch = "wasm32"))]
++    let raw = worksheet_reference::group_panel(&raw, page_no).unwrap_or(raw);
+     let (raw, review) = review_source_figure_boxes(raw, bytes, mime, cfg, page_no).await;
