@@ -2957,6 +2957,13 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {
   padding-inline: 1rem;
 }
+/* At 360px a longer status can push the maximum below the score input.
+   Match the end padding until there is room for the usual inset. */
+@media (min-width: 360px) and (max-width: 374px) {
+  .gb-teacher .bigquestionwrap > .headerpane:first-child:has(> .gb-verdict) {
+    padding-inline-start: .5rem;
+  }
+}
 @media (max-width: 359px) {
   .gb-top > .gb-facts {
     line-height: 1.375;
