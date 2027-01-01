@@ -17,8 +17,10 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 $stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
 $from = $_GET['from'] ?? '';
+$roundSize = filter_input(INPUT_GET, 'of', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$waitingPath = "/course/report-ungraded.php?cid=$cid" . ($roundSize ? "&of=$roundSize" : '');
 if ($from=='waiting') {
-  $exitUrl = $GLOBALS['basesiteurl'] . "/course/report-ungraded.php?cid=$cid";
+  $exitUrl = $GLOBALS['basesiteurl'] . $waitingPath;
 } else if ($from=='isolate') {
   $exitUrl =  $GLOBALS['basesiteurl'] . "/course/isolateassessgrade.php?stu=$stu&cid=$cid&aid=$aid";
 } else if ($from=='gisolate') {
@@ -45,7 +47,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=CMzEGD8x" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BYuG2SVY" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -126,7 +128,7 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
   }
   if ($from=='waiting' || !empty($list)) {
     echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
-    echo "&gt; <a href=\"$imasroot/course/report-ungraded.php?cid=$cid\">"._('Grade work')."</a> &gt; ";
+    echo '&gt; <a id="gb-waiting-list" href="' . Sanitize::encodeStringForDisplay($imasroot . $waitingPath) . '">' . _('Grade work') . '</a> &gt; ';
   } else if ($stu>0) {
     echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
     echo "&gt; <a href=\"$imasroot/course/gradebook.php?stu=$stu&cid=$cid\">"._('Student Detail')."</a> &gt; ";
@@ -164,11 +166,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=BW1HOAJl"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=CncbllL1"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=CDQGSgQG"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=BW1HOAJl"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=Bt-CEyy2"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=CncbllL1"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

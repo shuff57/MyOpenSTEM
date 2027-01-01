@@ -15,6 +15,13 @@
             <p v-if="canEdit && waitingTotal > 1" class="gb-left">
               <span>{{ $t('gradebook-position', { done: waitingDone, total: waitingTotal }) }}</span>
               <span class="stem-bar" aria-hidden="true"><span :style="{ inlineSize: (100 * waitingDone / waitingTotal) + '%' }"></span></span>
+              <a
+                v-if="nextWaiting && stillWaiting.length"
+                class="gb-choose"
+                :href="canSkip ? waitingUrl : null"
+                :role="canSkip ? null : 'link'"
+                :aria-disabled="canSkip ? null : 'true'"
+              >{{ $t('gradebook-choose_student') }}</a>
             </p>
             <div v-else class="stem-stu-switch">
               <component :is="aData.prevstu ? 'a' : 'button'" class="abutton secondary" v-bind="stepTo(aData.prevstu)">
@@ -730,12 +737,18 @@
           <span role="status" class="stem-save-said gb-saved">
             <template v-if="saysGraded">
               <span class="stem-done-mark gb-tick" aria-hidden="true"></span>
-              <span>{{ $t('gradebook-saved_was', { name: justGraded.name, score: $points(justGraded.score, justGraded.points) }) }}</span>
-              <a :href="gradedUrl" class="gb-change">{{ $t('gradebook-change_score') }}</a>
+              <span id="gb-last-save">{{ $t('gradebook-saved_was', { name: justGraded.name, score: $points(justGraded.score, justGraded.points) }) }}</span>
+              <a :href="gradedUrl" class="gb-change" aria-describedby="gb-last-save">{{ $t('gradebook-change_score') }}</a>
             </template>
             <template v-else>
               <span v-if="justSaved && !dirty" class="stem-done-mark gb-tick" aria-hidden="true"></span>
-              <span>{{ barSays }}<template v-if="isSaving && savingFor >= 5">{{ ' ' }}<span aria-hidden="true">{{ $t('gradebook-waited', { n: savingFor }) }}</span></template></span>
+              <span>{{ barSays }}
+                <span v-if="isSaving && retryIn" class="sr-only">{{ $t('gradebook-retry_soon', { n: retryIn + savingFor }) }}</span>
+                <span v-if="isSaving && savingFor >= 5" class="gb-wait-time" aria-hidden="true">
+                  {{ $t('gradebook-waited', { n: savingFor }) }}
+                  <strong v-if="retryIn">{{ $t('gradebook-retry_in', { n: retryIn }) }}</strong>
+                </span>
+              </span>
             </template>
           </span>
           <span v-if="mainDo?.name" class="gb-nextname" aria-hidden="true">{{ $t('gradebook-grade_next', { name: mainDo.name }) }}</span>
@@ -952,7 +965,9 @@ export default {
       return document.getElementById('stem-crumb') !== null;
     },
     waitingUrl () {
-      return store.APIbase + '../course/report-ungraded.php?cid=' + store.cid;
+      // Choosing Save in the leave dialog can shrink the list after this URL is read.
+      const round = this.nextWaiting ? '&of=' + this.waitingTotal : '';
+      return store.APIbase + '../course/report-ungraded.php?cid=' + store.cid + round;
     },
     // from one student's work on this assignment to the next one's; grading has its own order
     stepsStudents () {
@@ -1007,6 +1022,9 @@ export default {
     nextName () {
       return this.nextWaiting ? this.nextWaiting.name : '';
     },
+    retryIn () {
+      return !store.leaving && this.savingFor >= 5 ? Math.max(0, RETRY_AFTER_S - this.savingFor) : 0;
+    },
     // the bar's filled button; Enter in a score box does the same
     mainDo () {
       const rest = { words: this.$t('gradebook-save'), off: true }; // nothing to save
@@ -1015,8 +1033,7 @@ export default {
         return this.savingFor >= RETRY_AFTER_S && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
           {
             words: this.$t('gradebook-saving'),
-            busy: true,
-            hint: this.savingFor >= 5 && !store.leaving ? this.$t('gradebook-retry_in', { n: RETRY_AFTER_S - this.savingFor }) : ''
+            busy: true
           };
       } else if (this.isFailed) {
         return { words: this.$t('gradebook-try_again'), act: () => this.submitChanges(false, this.wentTo), off: !this.canSave };
@@ -1919,6 +1936,19 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    dirty (changed) {
+      // The first answer has no round size in its URL. Once editing starts, either
+      // return link can save that answer, shrinking the list before it loads.
+      if (changed && this.nextWaiting) {
+        const list = document.getElementById('gb-waiting-list');
+        if (list) {
+          list.href = this.waitingUrl;
+        }
+        if (this.fromWaiting && this.hasExit) {
+          window.exiturl = this.waitingUrl;
+        }
+      }
+    },
     orderUnknown (unknown) {
       if (unknown) {
         this.$nextTick(() => this.$refs.refreshAttempts?.focus());
@@ -2431,8 +2461,22 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   gap: 0 1.5rem;
 }
 .gb-left > .stem-bar {
-  flex: 1 1 6rem;
-  min-inline-size: 6rem;
+  flex: 1 1 auto;
+  inline-size: 4.5rem;
+  min-inline-size: 2rem;
+}
+#app .gb-left .gb-choose {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  line-height: 1.2;
+}
+#app .gb-left .gb-choose[aria-disabled] {
+  color: var(--stem-muted);
+  text-decoration: none;
 }
 .gbmainview .gb-left {
   display: flex;
@@ -2830,6 +2874,16 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-savebar .gb-change {
   margin-inline-start: .5rem;
 }
+.gb-savebar .gb-saved:has(.gb-change) {
+  background: var(--stem-tint, #eaf1f7);
+  border-radius: .25rem;
+  box-shadow: 0 0 0 .25rem var(--stem-tint, #eaf1f7);
+}
+.gb-wait-time {
+  display: block;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
 .stem-paper-shell .midwrapper .gb-savebar > .gb-skip[aria-disabled] {
   color: var(--stem-muted, #6b675f);
   cursor: default;
@@ -2853,7 +2907,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
-  /* Reserve enough width for both the save action and its optional retry hint. */
+  /* Keep the action the same width during a save. */
   .gb-savebar > .primary {
     min-inline-size: 10rem;
   }
@@ -2939,7 +2993,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     margin-block: 0;
   }
   .gbmainview .gb-left {
+    inline-size: 100%;
     min-block-size: 0;
+    gap: .5rem;
+    font-size: .9375rem;
+  }
+  .gb-left > .stem-bar {
+    inline-size: 2rem;
+  }
+  /* Let the link use the space below the name, clear of the menu on the right. */
+  #app .gbmainview .gb-left .gb-choose {
+    order: -1;
+    margin-block: -.625rem;
   }
   .gb-top > .gb-facts {
     padding-block-end: 0;
@@ -2953,6 +3018,42 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gb-teacher .question .toppad > .introtext {
     padding: .5rem .75rem;
   }
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(.gb-wait-time) {
+    font-size: .9375rem;
+    line-height: 1.2;
+  }
+  .gb-wait-time {
+    font-size: .875rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 850px) {
+  .gb-savebar .gb-saved:has(.gb-wait-time) {
+    font-size: .9375rem;
+  }
+  .gb-savebar .gb-wait-time {
+    display: inline;
+    font-size: .875rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 767px) {
+  .gb-savebar > .gb-saved {
+    min-block-size: 3.875rem;
+    align-content: center;
+  }
+}
+@media (min-width: 360px) and (max-width: 640px) {
+  /* Keep the score example above the bar, even when it wraps to three lines. */
+  #app .gb-savebar {
+    row-gap: .25rem;
+    padding-block-start: .25rem;
+  }
+  #app .gb-savebar > .gb-nextname {
+    inset-block-start: .25rem;
+  }
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved,
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
+    min-block-size: 3.375rem;
+  }
 }
 .gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {
   padding-inline: 1rem;
@@ -2962,6 +3063,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 @media (min-width: 360px) and (max-width: 374px) {
   .gb-teacher .bigquestionwrap > .headerpane:first-child:has(> .gb-verdict) {
     padding-inline-start: .5rem;
+  }
+  .gbmainview .gb-inline-feedback {
+    gap: .375rem;
   }
 }
 @media (max-width: 359px) {

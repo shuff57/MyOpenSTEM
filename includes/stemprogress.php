@@ -399,7 +399,8 @@ function stemWaitingList($cid, $ungraded = null)
 function stemWaitingUrl($cid, $item)
 {
     return 'assess2/gbviewassess.php?cid=' . intval($cid) . '&aid=' . $item['aid'] . '&uid=' . $item['uid']
-        . '&from=waiting' . ($item['attempts'] > 1 ? '&av=' . $item['attempt'] : '');
+        . '&from=waiting' . ($item['attempts'] > 1 ? '&av=' . $item['attempt'] : '')
+        . (isset($item['roundSize']) ? '&of=' . intval($item['roundSize']) : '');
 }
 
 /**
@@ -428,7 +429,7 @@ function stemWaitingWhat($item)
 }
 
 /** The list on the "Grade work" page: per assignment one button and one row per student, whoever turned it in first on top */
-function stemWaitingHtml($list, $cid)
+function stemWaitingHtml($list, $cid, $roundSize = 0)
 {
     if (count($list) == 0) {
         return '<p class="stem-waiting-none">' . _('Nothing is waiting for you to grade.') . '</p><p><a class="abutton" href="gradebook.php?cid='
@@ -436,6 +437,9 @@ function stemWaitingHtml($list, $cid)
     }
     $byAid = [];
     foreach ($list as $item) {
+        if ($roundSize > count($list)) {
+            $item['roundSize'] = $roundSize;
+        }
         $byAid[$item['aid']][] = $item;
     }
     $asked = stemWaitingAsked($list);
