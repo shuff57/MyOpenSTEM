@@ -1,13 +1,30 @@
 <?php
 
-// Run from a configured install: php util/seedstemlibrary.php <owner-course-id>
 if (PHP_SAPI !== 'cli') {
     exit;
 }
 
 $courseId = filter_var($argv[1] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-if ($argc !== 2 || $courseId === false) {
-    fwrite(STDERR, "Usage: php util/seedstemlibrary.php <owner-course-id>\n");
+$fromStdin = ($argv[2] ?? '') === '--stdin';
+if (($argc !== 2 && !($argc === 3 && $fromStdin)) || $courseId === false) {
+    fwrite(STDERR, "Usage: php util/seedstemlibrary.php <owner-course-id> [--stdin]\n");
+    exit(1);
+}
+
+try {
+    $json = $fromStdin ? stream_get_contents(STDIN) :
+        file_get_contents(__DIR__ . '/stem-library-seeds/integrated-math-1-linear-functions.json');
+    if ($json === false) {
+        throw new RuntimeException('Could not read the question library package.');
+    }
+    $manifest = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+    $drafts = $manifest['drafts'] ?? null;
+    if (($manifest['format'] ?? null) !== 'myopenstem/book-library-seed' ||
+            ($manifest['version'] ?? null) !== 1 || !is_array($drafts) || !array_is_list($drafts) || !$drafts) {
+        throw new InvalidArgumentException('The question library package is invalid.');
+    }
+} catch (Throwable $error) {
+    fwrite(STDERR, $error->getMessage() . PHP_EOL);
     exit(1);
 }
 
@@ -30,15 +47,9 @@ try {
         throw new InvalidArgumentException('The owner course does not exist.');
     }
 
-    $filename = __DIR__ . '/stem-library-seeds/integrated-math-1-linear-functions.json';
-    $manifest = json_decode(file_get_contents($filename), true, 64, JSON_THROW_ON_ERROR);
-    if (($manifest['format'] ?? null) !== 'myopenstem/book-library-seed' ||
-            ($manifest['version'] ?? null) !== 1 || empty($manifest['drafts'])) {
-        throw new InvalidArgumentException('The seed manifest is invalid.');
-    }
     $entries = [];
-    foreach ($manifest['drafts'] as $draft) {
-        $entries = array_merge($entries, stemStudioLibraryEntries($DBH, stemStudioNormalizeDraft($draft), true));
+    foreach ($drafts as $draft) {
+        array_push($entries, ...stemStudioLibraryEntries($DBH, stemStudioNormalizeDraft($draft), true));
     }
     $result = stemStudioSaveLibrary($DBH, (int)$owner, $entries, true);
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;

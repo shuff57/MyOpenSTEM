@@ -14,6 +14,17 @@ docker compose --env-file /path/to/pilot.env -f deploy/nas/compose.yaml exec -T 
 
 The bootstrap reads a password of at least 12 characters from the file and creates the `pilotadmin` account. Sign in and open `/installexamples.php` to load the optional sample question library. For a code update, rebuild the app, then run `php upgrade.php` in the app container or open `/upgrade.php` as an administrator. Preserve the database and file volumes across updates.
 
+## Shared teacher question library
+
+From the deployment host, stream a reviewed question-bank package into the app after applying its database migrations. Keep the package outside the web root and use the same library owner course for each release. The command uses that course's owner as the library owner. Replace `123` with the course ID.
+
+```sh
+docker compose --env-file /path/to/pilot.env -f deploy/nas/compose.yaml exec -T --user www-data app \
+  php /var/www/html/util/seedstemlibrary.php 123 --stdin < /path/to/reviewed-package.json
+```
+
+The package format is `myopenstem/book-library-seed`, version `1`, with a `drafts` list of Assessment Studio drafts. Each draft specifies a book and chapter, and each question needs a section. Teachers can find the questions under **Add Questions → Change source → bookSHelf Question Libraries**. The import reports added and existing questions. Replaying the same package skips matching questions. Edited questions with different content are added as new entries so existing assignments can keep using the original question IDs.
+
 ## LeftHandDev sign-in
 
 Create a dedicated confidential client in the LeftHandDev Rauthy admin console. Use the authorization code flow, require S256 PKCE, enable the `openid` scope, and select RS256 for ID tokens. Set the redirect URI to `IMATHAS_URL` followed by `/lefthanddevcallback.php`. Use the HTTPS public URL for a live deployment.
