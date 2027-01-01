@@ -69,7 +69,7 @@
         </span>
         <span v-if="!canedit">)</span>
       </span>
-      <span v-if="showQuickScores" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
+      <span v-if="showQuickScores" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_action', { action: scoreAction }) }}</span>
       <strong v-if="hasBadScore" :id="'scorehelp' + qn" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
       <span v-else-if="canedit && partPoss.some((_, i) => aboveMaximum(i))" :id="'scorehelp' + qn" class="gb-high-score" role="status">{{ $t('gradebook-above_maximum') }}</span>
     </div>
@@ -222,7 +222,7 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter', 'scoreBlank'],
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter', 'scoreAction', 'scoreBlank'],
   components: {
     GbAllTries,
     GbPenalties,

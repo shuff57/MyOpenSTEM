@@ -794,8 +794,9 @@ gradebook-n_blank = { $n ->
    *[other] { $n } answers still need a score
     }
 gradebook-skip = Skip
-gradebook-enter_saves = Enter saves changes
-gradebook-save_comment = Ctrl or ⌘ + Enter saves without moving on
+gradebook-enter_action = Enter in score box: { $action }
+gradebook-enter_saves = Enter in score box saves changes
+gradebook-save_comment = In feedback, Ctrl or ⌘ + Enter saves without moving on
 gradebook-feedback_score = If you save feedback with no score, this answer will be graded at { $n }.
 gradebook-feedback_parts = Saving feedback marks the whole answer graded. Blank scores keep their current points.
 gradebook-or_type = or type a score
@@ -811,7 +812,7 @@ gradebook-undo_ask = { $n ->
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
 gradebook-waited = { $n } seconds so far.
-gradebook-retry_in = Retry in { $n } s if needed
+gradebook-retry_in = Retry in { $n } s if needed with “Try again”.
 gradebook-retry_soon = If saving takes { $n } seconds, you can choose Try again.
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->

@@ -1962,6 +1962,12 @@ def check_choose_waiting_student(browser):
             choose = page.locator(".gb-left").get_by_role("link", name="Choose student")
             choose.wait_for()
             assert overflow(page) <= 0 and choose.bounding_box()["height"] >= 44, width
+            for action in (choose, page.locator(".gb-skip")):
+                assert action.evaluate("""e => {
+                    const r = e.getBoundingClientRect(), style = getComputedStyle(e);
+                    return r.height >= 44 && r.width >= 44 && style.borderTopStyle === 'solid' &&
+                        parseFloat(style.borderTopWidth) >= 1;
+                }"""), (width, action.inner_text())
             assert choose.evaluate("""e => {
                 const r = e.getBoundingClientRect();
                 return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.x + r.width/2, y)));
@@ -2068,6 +2074,10 @@ def check_grading_stands_still(browser):
                     return link.top > words.bottom - 4 || link.left - words.right >= 4; }"""), (size, width, "the link runs into the words")
                 if size == "phone":
                     assert page.locator(".gb-change").bounding_box()["height"] >= 44, "Change this score is too low for a finger"
+                    receipt = page.locator(".gb-saved").bounding_box()
+                    card = page.locator("#qwrap1").bounding_box()
+                    assert receipt["x"] >= card["x"] - 1 and receipt["width"] <= card["width"] + 2, (width, card, receipt)
+                    assert receipt["y"] + receipt["height"] + 12 <= plainly[0] + 1, (width, receipt, plainly)
                     assert change.evaluate("""e => {
                         const r = e.getBoundingClientRect();
                         return [r.top + 2, r.bottom - 2].every(y =>
@@ -2089,6 +2099,8 @@ def check_grading_stands_still(browser):
                 go(page, there)
                 page.locator("#scorebox0").fill("7")
                 assert "Next: " in plain(page.locator(".gb-savebar")), "nothing says who comes next"
+                if size == "laptop":
+                    assert "Enter in score box: Save and next" in plain(page.locator("#qwrap1 .gb-enter:visible"))
                 at, stood = skip(page), places(page)
                 main = page.locator(".gb-savebar button.primary").bounding_box()
                 page.mouse.click(main["x"] + main["width"] / 2, main["y"] + main["height"] / 2)  # click() scrolls first
@@ -2101,6 +2113,8 @@ def check_grading_stands_still(browser):
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
                 assert "Retry in" in plain(bar.locator(".gb-saved")), "countdown should be beside the save message"
+                assert "Try again" in bar.locator(".gb-wait-time").inner_text(), "name the manual retry action"
+                assert "seconds so far" in bar.locator("button.primary").inner_text()
                 assert "you can choose Try again" in plain(bar.locator(".gb-saved .sr-only"))
                 assert not page.locator(".gb-left .gb-choose").get_attribute("href"), "the teacher can leave a pending save"
                 assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)

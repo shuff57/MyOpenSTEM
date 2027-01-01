@@ -645,6 +645,7 @@
                 :qdata = "qdata[curQver[qn]]"
                 :qn = "qn"
                 :says-enter = "saysEnter"
+                :score-action = "grading ? mainDo.words : ''"
                 :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />
@@ -726,7 +727,10 @@
             :disabled="mainDo.busy || mainDo.off || null"
             :aria-label="mainDo.name ? mainDo.words + ': ' + mainDo.name : null"
             @click="mainDo.act"
-          ><span>{{ mainDo.words }}<small v-if="mainDo.hint">{{ mainDo.hint }}</small></span></button>
+          ><span>{{ mainDo.words }}
+              <small v-if="mainDo.hint">{{ mainDo.hint }}</small>
+              <small v-else-if="isSaving && retryIn" aria-hidden="true">{{ $t('gradebook-waited', { n: savingFor }) }}</small>
+            </span></button>
           <a
             v-if="hasSkip"
             :href="canSkip ? nextUrl : null"
@@ -745,8 +749,8 @@
               <span>{{ barSays }}
                 <span v-if="isSaving && retryIn" class="sr-only">{{ $t('gradebook-retry_soon', { n: retryIn + savingFor }) }}</span>
                 <span v-if="isSaving && savingFor >= 5" class="gb-wait-time" aria-hidden="true">
-                  {{ $t('gradebook-waited', { n: savingFor }) }}
-                  <strong v-if="retryIn">{{ $t('gradebook-retry_in', { n: retryIn }) }}</strong>
+                  <template v-if="retryIn">{{ $t('gradebook-retry_in', { n: retryIn }) }}</template>
+                  <template v-else>{{ $t('gradebook-waited', { n: savingFor }) }}</template>
                 </span>
               </span>
             </template>
@@ -2465,18 +2469,27 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   inline-size: 4.5rem;
   min-inline-size: 2rem;
 }
-#app .gb-left .gb-choose {
+#app .gb-left .gb-choose,
+#app .gb-savebar > .gb-skip {
   display: inline-flex;
   align-items: center;
   min-block-size: 2.75rem;
-  padding: 0;
+  padding-inline: .625rem;
+  border: 1px solid var(--stem-field-border);
+  border-radius: var(--stem-radius);
+  background: var(--stem-surface);
   font-weight: 600;
-  text-decoration: underline;
+  text-decoration: none;
   line-height: 1.2;
 }
-#app .gb-left .gb-choose[aria-disabled] {
+#app :is(.gb-left .gb-choose, .gb-savebar > .gb-skip)[href]:hover {
+  background: var(--stem-tint);
+  text-decoration: underline;
+}
+#app :is(.gb-left .gb-choose, .gb-savebar > .gb-skip)[aria-disabled] {
+  border-color: var(--stem-border);
   color: var(--stem-muted);
-  text-decoration: none;
+  cursor: default;
 }
 .gbmainview .gb-left {
   display: flex;
@@ -2874,19 +2887,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-savebar .gb-change {
   margin-inline-start: .5rem;
 }
-.gb-savebar .gb-saved:has(.gb-change) {
-  background: var(--stem-tint, #eaf1f7);
-  border-radius: .25rem;
-  box-shadow: 0 0 0 .25rem var(--stem-tint, #eaf1f7);
+/* Keep the previous student's receipt inside the same gutter as the current work. */
+#app .gb-savebar > .gb-saved:has(.gb-change) {
+  box-sizing: border-box;
+  padding-inline: .5rem;
+  background: var(--stem-tint);
+  border-radius: var(--stem-radius);
+  box-shadow: inset .2rem 0 #297343;
 }
 .gb-wait-time {
   display: block;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-}
-.stem-paper-shell .midwrapper .gb-savebar > .gb-skip[aria-disabled] {
-  color: var(--stem-muted, #6b675f);
-  cursor: default;
 }
 /* the next one's name takes the words' place, which hold nothing then */
 .gb-savebar:has(> .gb-nextname) > .gb-saved:not(:has(> .gb-change)) {
@@ -2912,6 +2924,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     min-inline-size: 10rem;
   }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(> .gb-change) {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
     flex: 1 1 0;
     min-inline-size: 0;
     line-height: 1.35;
@@ -2951,6 +2966,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-savebar .gb-saved:has(> .gb-change) {
     font-size: .9375rem;
+    line-height: 1.2;
   }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
     display: flex;
@@ -2970,7 +2986,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-skip {
     margin: 0;
-    padding-inline: .75rem;
+  }
+  #app .gb-savebar:not(.gb-review-bar) {
+    row-gap: .75rem;
   }
 }
 .gb-after {
@@ -3004,7 +3022,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   /* Let the link use the space below the name, clear of the menu on the right. */
   #app .gbmainview .gb-left .gb-choose {
     order: -1;
-    margin-block: -.625rem;
+    margin-block: -.375rem;
   }
   .gb-top > .gb-facts {
     padding-block-end: 0;
