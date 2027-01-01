@@ -509,6 +509,16 @@ def check_teacher_results(browser):
     assert counts == ["4 of 8 finished", "0 of 8 finished", "6 of 8 finished", "5 of 8 finished"], counts
     with_results = ["Results" in text for text in page.locator(".stem-counts").all_inner_texts()]
     assert with_results == [True, False, True, False], "keep the grading action when answers are waiting"
+    # The title link covers Results too. The label must stay inside its hit area.
+    assert page.locator(".stem-work-results").count() == 2
+    for label in page.locator(".stem-work-results").all():
+        label.scroll_into_view_if_needed()
+        assert label.evaluate("""e => {
+            const box = e.getBoundingClientRect();
+            const title = e.closest('.stem-work').querySelector('.title b a');
+            return getComputedStyle(e).textDecorationLine.includes('underline') &&
+                document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === title;
+        }"""), "Results is outside the assignment link"
     assert [" ".join(text.split()) for text in page.locator(".stem-work-grade").all_inner_texts()] == ["4 to grade"], \
         "what waits is not beside its assignment"
     page.locator("#centercontent").get_by_role("link", name="Slope and intercept quiz", exact=True).click()
@@ -4008,6 +4018,7 @@ def check_create_assignment(browser):
             context, page = open_page(browser, size, "nalvarez")
             go(page, "/course/course.php?cid=2&folder=0")
             page.get_by_role("link", name="New assignment").first.click()
+            assert page.locator(".stem-steps li:first-child strong").first.inner_text() == "Name"
             page.get_by_label("Assignment name").fill("Friday practice")
             box = page.get_by_role("button", name="Next: pick questions").first.bounding_box()
             assert box["y"] + box["height"] <= SIZES[size][1], "%s: the next step is off the screen %s" % (size, box)
@@ -4094,6 +4105,9 @@ def check_create_assignment(browser):
             assert done.get_by_role("link", name="Add students").is_visible(), said
             assert overflow(page) <= 0, size
             assert "assigned to this class" in said and "No students yet" in said, said
+            assert "3 questions." in said, said
+            new_work = page.locator("#headercourse").get_by_role("link", name="New assignment")
+            assert new_work.is_visible() and "primary" not in new_work.get_attribute("class"), size
             change = done.get_by_role("link", name="Change due date")
             assert change.evaluate("a => a.getClientRects().length === 1")
             assert change.bounding_box()["height"] >= (44 if size == "phone" else 32)

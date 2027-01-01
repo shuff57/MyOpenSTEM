@@ -230,7 +230,7 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
         } else {
             echo '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * count($groups['finished']) / $size) . '%"></span></div>'
                 . '<span class="stem-counts">' . stemFinishedMark($groups) . stemFinishedWords($groups)
-                . ($begun && empty($groups['grade']) ? ' · ' . _('Results') : '') . '</span>';
+                . ($begun && empty($groups['grade']) ? ' · <span class="stem-work-results">' . _('Results') . '</span>' : '') . '</span>';
         }
         if (count($groups['grade']) > 0) {
             $stemWaitingNow = $stemWaitingNow ?? stemWaitingList($cid);

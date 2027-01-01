@@ -913,7 +913,7 @@ function stemHelpRule()
 function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
 {
     global $DBH;
-    $stm = $DBH->prepare('SELECT a.name,a.startdate,a.enddate,a.date_by_lti,i.id AS itemid FROM imas_assessments AS a
+    $stm = $DBH->prepare('SELECT a.name,a.itemorder,a.startdate,a.enddate,a.date_by_lti,i.id AS itemid FROM imas_assessments AS a
         JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype=\'Assessment\' WHERE a.id=? AND a.courseid=? AND a.avail=1');
     $stm->execute([$aid, $cid]);
     $row = $stm->fetch(PDO::FETCH_ASSOC);
@@ -927,10 +927,13 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
         $due = ($row['enddate'] < 2000000000 ? sprintf(_('Due %s.'), stemDate($row['enddate'])) : _('No due date.'))
             . ' <a class="stem-change-due" href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
     }
+    // Count the questions each student receives, including draws from pools.
+    $count = stemQuestionCount($row['itemorder']);
+    $summary = trim(sprintf(ngettext('%d question.', '%d questions.', $count), $count) . ' ' . $due);
     // The assignment is published even if nobody has joined the class yet.
-    $said = $noStudents ? [sprintf(_('%s is ready and assigned to this class.'), $name), $due,
+    $said = $noStudents ? [sprintf(_('%s is ready and assigned to this class.'), $name), $summary,
         _('No students yet.') . ' ' . _('Students will see it once you add them.')]
-        : [trim(sprintf(_('%s is assigned.'), $name) . ' ' . $due)];
+        : [sprintf(_('%s is assigned.'), $name) . ' ' . $summary];
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
         $said[] = sprintf(_('Students will first see it %s.'), stemDate($row['startdate']));
     }
