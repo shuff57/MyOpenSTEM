@@ -1039,10 +1039,17 @@ def check_change_given_score(browser):
         book = more.get_by_role("link", name="Open gradebook")
         assert book.is_visible() and book.bounding_box()["height"] >= 44 and overflow(page) <= 0, size
         assert book.bounding_box()["y"] < more.locator("#grade-search").bounding_box()["y"], size
+        if size == "phone":
+            search = more.get_by_role("button", name="Find work").bounding_box()
+            assert search["y"] + search["height"] - more.bounding_box()["y"] <= SIZES[size][1], search
+            options = more.locator("fieldset label").all()
+            assert len(options) == 6 and all(opt.bounding_box()["height"] >= 44 for opt in options)
         book.click()
         page.wait_for_url("**/gradebook.php?cid=1")
+        assert overflow(page) <= 0, size
         page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Devon Brooks").click()
         page.wait_for_url("**/gradebook.php?cid=1&stu=6*")
+        assert overflow(page) <= 0, size
         page.locator("#myTable tbody th").get_by_role("link", name="Linear equations practice").click()
         page.wait_for_url("**/gbviewassess.php?*")
         second = page.locator("#scorebox1")
