@@ -2325,6 +2325,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-inline-size: 3.5em;
   padding-inline: 1.4rem .25rem;
   border-color: transparent !important; /* over the green or red edge of .ansgrn and .ansred */
+  color: inherit;
   background-color: transparent;
   background-position: left center; /* the check or cross comes first */
   font-size: 1rem;
@@ -2419,6 +2420,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 #app .gb-questions .question li:has(> input:checked, > label input:checked) {
   border-radius: var(--stem-radius, 6px);
+  color: var(--stem-ink, #182438);
   background: var(--stem-tint, #e6edf4);
 }
 .gb-practice-note {

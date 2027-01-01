@@ -5180,7 +5180,9 @@ def check_high_contrast(browser):
         go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=9&from=waiting&of=4&was=2-7-0-0")
         page.locator(".gb-change").wait_for()
         assert page.locator('link[href*="highcontrast_dark.css"]').count()
-        for selector in (".gb-choose", ".gb-skip", ".gb-change", "#gb-last-save", ".gb-answername + .introtext"):
+
+        def assert_legible(selector):
+            page.locator(selector).first.wait_for()
             contrast = page.locator(selector).first.evaluate("""el => {
                 const light = rgb => {
                     const [r,g,b] = rgb.match(/[0-9.]+/g).map(Number).map(n => n / 255)
@@ -5193,6 +5195,21 @@ def check_high_contrast(browser):
                 return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
             }""")
             assert contrast >= 4.5, (selector, contrast)
+
+        for selector in (".gb-choose", ".gb-skip", ".gb-change", "#gb-last-save", ".gb-answername + .introtext"):
+            assert_legible(selector)
+
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
+        page.locator(".gb-questions .headerpane").first.wait_for()
+        for group in page.locator(".gb-rightall").all():
+            group.click()
+        folded = page.locator('.gb-unfold[aria-expanded="false"]:visible')
+        for _ in range(folded.count()):
+            folded.first.click()
+        typed = "#questionwrap1 input[type=text][id^=qn]:disabled"
+        assert page.locator(typed).first.input_value()
+        assert_legible(typed)
+        assert_legible("#qwrap4 .gb-picked")
         context.close()
     finally:
         restore()
