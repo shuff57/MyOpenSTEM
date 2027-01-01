@@ -794,7 +794,7 @@ gradebook-n_blank = { $n ->
    *[other] { $n } answers still need a score
     }
 gradebook-skip = Skip
-gradebook-enter_saves = Press Enter to save
+gradebook-enter_saves = Enter saves changes
 gradebook-save_comment = Ctrl or ⌘ + Enter saves without moving on
 gradebook-feedback_score = If you save feedback with no score, this answer will be graded at { $n }.
 gradebook-feedback_parts = Saving feedback marks the whole answer graded. Blank scores keep their current points.
