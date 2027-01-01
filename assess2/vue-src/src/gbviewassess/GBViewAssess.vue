@@ -645,7 +645,7 @@
                 :qdata = "qdata[curQver[qn]]"
                 :qn = "qn"
                 :says-enter = "saysEnter"
-                :score-action = "grading ? mainDo.words : ''"
+                :score-action = "scoreAction"
                 :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />
@@ -1029,10 +1029,14 @@ export default {
     retryIn () {
       return !store.leaving && this.savingFor >= 5 ? Math.max(0, RETRY_AFTER_S - this.savingFor) : 0;
     },
+    // Keep the same space for the shortcut while Saving or Try again replaces the button label.
+    scoreAction () {
+      const saveNext = this.nextWaiting ? 'gradebook-save_next' : 'gradebook-savenext';
+      return this.$t(this.nextUrl && (this.needsScore || !this.blanks.length) ? saveNext : 'gradebook-save');
+    },
     // the bar's filled button; Enter in a score box does the same
     mainDo () {
       const rest = { words: this.$t('gradebook-save'), off: true }; // nothing to save
-      const saveNext = this.nextWaiting ? 'gradebook-save_next' : 'gradebook-savenext';
       if (this.isSaving) {
         return this.savingFor >= RETRY_AFTER_S && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
           {
@@ -1045,7 +1049,7 @@ export default {
         return this.dirty ? { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave } : rest;
       } else if (this.needsScore) {
         return {
-          words: this.$t(this.nextUrl ? saveNext : 'gradebook-save'),
+          words: this.scoreAction,
           off: true,
           hint: this.saysGraded ? this.$t('gradebook-give_score') : ''
         };
@@ -1053,7 +1057,7 @@ export default {
         return { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave };
       } else if (this.dirty) {
         return this.nextUrl ?
-          { words: this.$t(saveNext), name: this.nextName, act: () => this.submitChanges(false, this.nextUrl), off: !this.canSave } :
+          { words: this.scoreAction, name: this.nextName, act: () => this.submitChanges(false, this.nextUrl), off: !this.canSave } :
           { words: this.$t('gradebook-save'), act: () => this.submitChanges(false), off: !this.canSave };
       } else if (this.nextUrl) {
         return { words: this.nextName ? this.$t('gradebook-grade_next', { name: this.nextName }) : this.$t('gradebook-next_student'), act: () => { window.location = this.nextUrl; }, off: !this.canSubmit };
@@ -2474,7 +2478,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   display: inline-flex;
   align-items: center;
   min-block-size: 2.75rem;
-  padding-inline: .625rem;
+  box-sizing: border-box;
+  padding: 0 .625rem;
+  color: var(--stem-action);
   border: 1px solid var(--stem-field-border);
   border-radius: var(--stem-radius);
   background: var(--stem-surface);
@@ -2892,8 +2898,12 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   box-sizing: border-box;
   padding-inline: .5rem;
   background: var(--stem-tint);
+  color: var(--stem-ink);
   border-radius: var(--stem-radius);
   box-shadow: inset .2rem 0 #297343;
+}
+#app .gb-savebar .gb-change {
+  color: var(--stem-action);
 }
 .gb-wait-time {
   display: block;
@@ -2919,6 +2929,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
+  #app .gb-savebar > .gb-saved:has(.gb-change) {
+    padding-block: .375rem;
+  }
   /* Keep the action the same width during a save. */
   .gb-savebar > .primary {
     min-inline-size: 10rem;
@@ -2926,7 +2939,6 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(> .gb-change) {
     display: flex;
     align-items: center;
-    min-block-size: 2.75rem;
     flex: 1 1 0;
     min-inline-size: 0;
     line-height: 1.35;
@@ -2989,6 +3001,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   #app .gb-savebar:not(.gb-review-bar) {
     row-gap: .75rem;
+    padding-block: .25rem;
   }
 }
 .gb-after {
@@ -3022,7 +3035,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   /* Let the link use the space below the name, clear of the menu on the right. */
   #app .gbmainview .gb-left .gb-choose {
     order: -1;
-    margin-block: -.375rem;
+    margin-block: -.5rem -.25rem;
   }
   .gb-top > .gb-facts {
     padding-block-end: 0;
@@ -3030,8 +3043,18 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gb-teacher .scrollpane .questionwrap {
     margin: .75rem;
   }
+  /* Allow room for the outlined student picker and the full score warning. */
+  .gb-questions.gb-teacher .bigquestionwrap:has(.gb-quick) .questionpane > .question {
+    margin-block: .5rem;
+  }
+  .gb-questions.gb-teacher .bigquestionwrap:has(.gb-quick) .scoredetails {
+    padding-block-start: .25rem;
+  }
   .gb-teacher .question .toppad > div.gb-answername {
     margin-block-start: .5rem;
+  }
+  .gb-teacher .bigquestionwrap:has(.gb-quick) .question .toppad > div.gb-answername {
+    margin-block-start: .25rem;
   }
   .gb-teacher .question .toppad > .introtext {
     padding: .5rem .75rem;
@@ -3116,6 +3139,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-teacher .scrollpane .questionwrap {
     margin: .5rem;
+  }
+  .gb-teacher .bigquestionwrap:has(.gb-quick) .scrollpane .questionwrap {
+    margin-block: .375rem;
   }
   .gb-teacher .question .toppad > div.gb-answername {
     margin-block-start: .25rem;

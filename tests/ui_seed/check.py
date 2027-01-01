@@ -2072,11 +2072,12 @@ def check_grading_stands_still(browser):
                 assert change.evaluate("""e => { const a = document.createRange(); a.selectNodeContents(e.previousElementSibling);
                     const words = [...a.getClientRects()].pop(), link = e.getClientRects()[0];
                     return link.top > words.bottom - 4 || link.left - words.right >= 4; }"""), (size, width, "the link runs into the words")
+                receipt = page.locator(".gb-saved").bounding_box()
+                card = page.locator("#qwrap1").bounding_box()
+                assert receipt["x"] >= card["x"] - 1 and receipt["width"] <= card["width"] + 2, (width, card, receipt)
+                assert receipt["x"] + receipt["width"] <= card["x"] + card["width"] + 1, (width, card, receipt)
                 if size == "phone":
                     assert page.locator(".gb-change").bounding_box()["height"] >= 44, "Change this score is too low for a finger"
-                    receipt = page.locator(".gb-saved").bounding_box()
-                    card = page.locator("#qwrap1").bounding_box()
-                    assert receipt["x"] >= card["x"] - 1 and receipt["width"] <= card["width"] + 2, (width, card, receipt)
                     assert receipt["y"] + receipt["height"] + 12 <= plainly[0] + 1, (width, receipt, plainly)
                     assert change.evaluate("""e => {
                         const r = e.getBoundingClientRect();
