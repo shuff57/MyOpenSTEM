@@ -42,7 +42,7 @@ body.stem-enrollment {
 }
 
 .stem-enrollment .enrollment-hint {
-    margin-block-start: -.3rem;
+    margin-block-start: .2rem;
     color: var(--stem-quiet);
     font-size: .9375rem;
 }

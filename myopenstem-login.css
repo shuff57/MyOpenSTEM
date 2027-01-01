@@ -91,8 +91,21 @@ body:has(.stem-login) {
     padding-block: clamp(1.25rem, 4vw, 2rem);
 }
 
+.stem-login-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .125rem .875rem;
+    margin-block-end: 1rem;
+}
+
+.stem-login-title span {
+    color: var(--stem-quiet);
+    font-size: .9375rem;
+}
+
 .stem-login-panel h1 {
-    margin: 0 0 1rem;
+    margin: 0;
     font-size: 2.5rem;
     letter-spacing: -.025em;
     line-height: 1.15;

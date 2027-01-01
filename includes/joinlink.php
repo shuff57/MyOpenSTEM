@@ -124,13 +124,13 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
     $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint() : '');
     $note = $atKey ? 'cid-compare' : 'cid-note';
     return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
-        . ($hint === '' ? '' : '<span class="enrollment-hint" id="' . $note . '">' . $hint . '</span>')
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
-        . $mark($hint === '' ? '' : $note, !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
+        . $mark($hint === '' ? '' : $note, !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '')
+        . ($hint === '' ? '' : '<span class="enrollment-hint" id="' . $note . '">' . $hint . '</span>') . '</div>'
         . '<div class="enrollment-field stem-join-key-field"><label for="ekey">' . _('Class key') . '</label>'
-        . ($atKey ? '' : '<span class="enrollment-hint" id="key-note">' . _('The word your teacher gave you, if any.') . '</span>')
         . '<input type="text" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="'
-        . Sanitize::encodeStringForDisplay($key, true) . '"' . $mark($atKey ? '' : 'key-note', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
+        . Sanitize::encodeStringForDisplay($key, true) . '"' . $mark($atKey ? '' : 'key-note', $atKey) . '>'
+        . ($atKey ? $wrong : '<span class="enrollment-hint" id="key-note">' . _('Leave blank if your teacher gave you only a number.') . '</span>') . '</div>'
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class code? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
@@ -140,7 +140,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
 function stemJoinHint()
 {
-    return sprintf(_('Paste the link or enter your class number. If you have a class key (secret word), add it after a dash. For example, %1$s or just %2$s.'),
+    return sprintf(_('Paste a link or type the number. Add a key (secret word) below or after a dash. For example, %1$s or just %2$s.'),
         '<span class="nowrap">12-sunny</span>', '12');
 }
 
