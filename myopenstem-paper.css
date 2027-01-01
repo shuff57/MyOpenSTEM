@@ -1416,6 +1416,15 @@ body.stem-paper-shell .mainbody form.stem-add-students textarea.stem-names-over 
 .stem-signins td { font: 1rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; overflow-wrap: anywhere; }
 .stem-signins td.pii-security { white-space: nowrap; }
 .stem-added-actions { margin-block-end: .75rem; }
+.stem-paper-shell .midwrapper label.stem-card-privacy {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--stem-control-height);
+    box-sizing: border-box;
+    gap: .25rem;
+    font-weight: 400;
+    cursor: pointer;
+}
 .stem-long-list { max-block-size: min(50vh, 28rem); margin-block-end: 1rem; overflow: auto; }
 .stem-paper-shell .stem-long-list table { margin-block-end: 0; overflow: visible; }
 .stem-long-list thead { position: sticky; inset-block-start: 0; }

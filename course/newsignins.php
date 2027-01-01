@@ -52,6 +52,7 @@ if ($done) {
             . Sanitize::encodeStringForDisplay($s['first'] . ' ' . $s['last']) . '</span></li>';
     }
     echo '</ul><p>' . _('They choose their own password after they sign in. Their work and scores stay as they are.') . '</p>';
+    echo stemHideSignInsOption();
     echo '<p class="stem-stack stem-add-do"><button type="submit" class="primary">' . ngettext('Make a new password', 'Make new passwords', $count)
         . '</button> <a href="listusers.php?cid=' . $cid . '">' . _('Cancel') . '</a></p></form>';
 }
