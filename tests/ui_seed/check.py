@@ -507,6 +507,8 @@ def check_teacher_results(browser):
     counts = [text.replace(" \u00b7 Results", "") for text in page.locator(".stem-counts").all_inner_texts()]
     # open now first, then what comes later, then past due, each in the class's own order
     assert counts == ["4 of 8 finished", "0 of 8 finished", "6 of 8 finished", "5 of 8 finished"], counts
+    with_results = ["Results" in text for text in page.locator(".stem-counts").all_inner_texts()]
+    assert with_results == [True, False, True, False], "keep the grading action when answers are waiting"
     assert [" ".join(text.split()) for text in page.locator(".stem-work-grade").all_inner_texts()] == ["4 to grade"], \
         "what waits is not beside its assignment"
     page.locator("#centercontent").get_by_role("link", name="Slope and intercept quiz", exact=True).click()
@@ -1363,6 +1365,7 @@ def check_quiz_after_deadline(browser):
             else:
                 row = page.locator("li.stem-card", has_text=title)
             assert "Not turned in" in row.inner_text() and not row.get_by_role("link", name="Practice " + title, exact=True).count()
+            assert "extension" not in row.inner_text() and "Check LatePass" not in row.inner_text()
             action = "Open quiz before practice " if "gradebook" in path else "Open quiz "
             assert row.get_by_role("link", name=action + title, exact=True).is_visible() and overflow(page) <= 0
             if "gradebook" in path:
@@ -8803,6 +8806,44 @@ def check_practice_said_on_the_card(browser):
         assert card.count() == 1 and "Practice doesn’t change your grade" in card.inner_text(), (path, card.all_inner_texts())
         assert "extension" in card.inner_text(), (path, card.inner_text())
     context.close()
+
+
+def check_missed_work_options(browser):
+    """Offer a LatePass check before practice, including after a personal deadline. Just looking must spend nothing."""
+    try:
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=4",
+                 "UPDATE imas_assessments SET allowlate=11,enddate=UNIX_TIMESTAMP()-3600 WHERE id=2")
+        context, page = open_page(browser, "phone", "jprice")
+        paths = ("/index.php", "/course/course.php?cid=1")
+        card = page.locator(".stem-missed li", has_text="Explain your reasoning")
+        check = card.get_by_role("link", name=re.compile("^Check LatePass"))
+        for path in paths:
+            go(page, path)
+            assert "practice can block your LatePass" in card.inner_text(), path
+            assert check.is_visible() and check.bounding_box()["height"] >= 44 and overflow(page) <= 0
+            assert card.locator(".stem-card-main").inner_text().startswith("Check LatePass")
+            assert card.get_by_role("link", name=re.compile("^Practice")).is_visible()
+            assert card.get_by_role("link", name=re.compile("^Ask for more time")).is_visible()
+            check.tap()
+            page.wait_for_url("**/course/redeemlatepass.php?cid=1&aid=2")
+            assert page.locator("form [name=confirm]").count() and page.get_by_role("button", name="Use LatePass").is_visible()
+            assert database(ask="SELECT latepass FROM imas_students WHERE courseid=1 AND userid=4") == [[3]]
+            assert database(ask="SELECT COUNT(*) FROM imas_exceptions WHERE userid=4 AND itemtype='A' AND assessmentid=2") == [[0]]
+        database("INSERT INTO imas_exceptions (userid,assessmentid,itemtype,startdate,enddate)"
+                 " VALUES (4,2,'A',0,UNIX_TIMESTAMP()+3600)")
+        go(page, paths[0])
+        assert not card.count() and page.locator(".stem-todo-work", has_text="Explain your reasoning").is_visible()
+        database("UPDATE imas_exceptions SET enddate=UNIX_TIMESTAMP()-60 WHERE userid=4 AND assessmentid=2 AND itemtype='A'")
+        go(page, paths[0])
+        assert check.is_visible(), "no LatePass choice after the personal deadline"
+        database("UPDATE imas_courses SET msgset=2 WHERE id=1", "UPDATE imas_students SET latepass=0 WHERE userid=4 AND courseid=1")
+        for path in paths:
+            go(page, path)
+            assert "Ask your teacher for an extension" in card.inner_text() and not check.count()
+            assert not card.locator("a[href*='msgs/']").count() and overflow(page) <= 0
+        context.close()
+    finally:
+        restore()
 
 
 def check_phone_results_have_both_buttons(browser):

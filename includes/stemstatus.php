@@ -332,7 +332,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
         }
         $exception = $GLOBALS['exceptions'][$itemid] ?? null;
         if ($exception !== null) {
-            list($useexception) = $exceptionfuncs->getCanUseAssessException($exception, $line);
+            list($useexception, , $line['latepass']) = $exceptionfuncs->getCanUseAssessException($exception, $line);
             if ($useexception) {
                 $line['startdate'] = $exception['startdate'];
                 $line['enddate'] = $exception['enddate'];
@@ -388,6 +388,8 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
                 'kind' => stemWorkKind($line),
                 // loadassess offers turn-in instead of practice while an unsubmitted quiz exists.
                 'pending' => $pending ? $st : null,
+                'latepass' => !$pending && !$preview && !isset($_SESSION['stuview']) && empty($line['outofattempts'])
+                    && ($line['latepass'] ?? $exceptionfuncs->getCanUseAssessLatePass($line)),
                 'practice' => $line['ver'] > 1 && $line['reviewdate'] > $now,
                 'url' => ($line['ver'] > 1 && ($pending || $line['reviewdate'] > $now)) ? "assess2/?cid=$courseid&aid={$line['id']}" : ''];
         }
@@ -643,7 +645,7 @@ function stemAskUrl($cid, $name, $root)
         . '&title=' . rawurlencode(sprintf(_('Can I still turn in %s?'), $name));
 }
 
-/** Not something to do: opening a past-due assignment only starts a practice copy, and the link says so. */
+/** Missed work may still have a saved quiz, an extension option or practice. */
 function stemMissedList($missed, $root, $classes = [])
 {
     if (!$missed) {
@@ -674,10 +676,15 @@ function stemMissedRows($missed, $root, $classes)
         }
         $meta[] = sprintf(_('Was due %s'), stemDate($m['enddate']));
         $does = [];
+        // A GET checks the details. Only the confirmation form can spend a LatePass.
+        $checkPass = !empty($m['latepass']);
+        if ($checkPass) {
+            $does[] = [$root . 'course/redeemlatepass.php?cid=' . intval($m['cid']) . '&aid=' . intval($m['aid']), _('Check LatePass')];
+        }
         $ask = stemAskUrl($m['cid'], $m['name'], $root);
         if ($ask !== '') {
             $does[] = [$ask, _('Ask for more time')];
-        } else {
+        } else if (!$checkPass && (empty($m['url']) || !empty($m['pending']))) {
             $meta[] = _('Ask your teacher for more time');
         }
         if (!empty($m['pending'])) {
@@ -685,12 +692,16 @@ function stemMissedRows($missed, $root, $classes)
             $does[] = [$root . $m['url'], _('Open quiz')];
         } else if (!empty($m['url'])) {
             $does[] = [$root . $m['url'], _('Practice')];
-            if ($ask !== '') {
+            if ($checkPass) {
+                $meta[] = _('Starting practice can block your LatePass');
+            } else if ($ask === '') {
+                $meta[] = _('Ask your teacher for an extension to turn this in');
+            } else {
                 $meta[] = _('You need an extension to turn this in');
             }
             $meta[] = _('Practice doesn’t change your grade');
         }
-        $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', count($does) - 1);
+        $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', $checkPass ? 0 : count($does) - 1);
     }
     return $out . '</ul>';
 }
