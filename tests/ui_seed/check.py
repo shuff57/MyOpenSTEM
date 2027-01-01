@@ -2180,6 +2180,9 @@ def check_nobody_in_the_class(browser):
             page.get_by_role("link", name="Add students").click()
             page.wait_for_url("**/addstudents.php**")
             go(page, "/course/report-ungraded.php?cid=1")
+            page.get_by_text("Change a score already given").click()
+            assert page.locator(".stem-grade-more a[href*='gradebook.php']").count() == 0, size
+            assert page.get_by_role("button", name="Find work").is_visible(), size
             page.locator(".midwrapper").get_by_role("link", name="Back to Gradebook").click()
             page.wait_for_url("**/gradebook.php?cid=1**")
             context.close()

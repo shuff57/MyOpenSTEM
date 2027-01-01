@@ -165,11 +165,14 @@ require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
-echo stemWaitingHtml(stemWaitingList($cid), $cid);
+$waiting = stemWaitingList($cid);
+echo stemWaitingHtml($waiting, $cid);
 
 echo '<details class="stem-grade-more"><summary>'._('Change a score already given').'</summary>';
-echo '<p>' . _('Choose a student, then open their assignment.') . '</p>';
-echo '<a class="abutton" href="gradebook.php?cid=' . intval($cid) . '">' . _('Open gradebook') . '</a>';
+echo '<p>' . _('In the gradebook, choose a student, then open their assignment.') . '</p>';
+if ($waiting) { // An empty queue already offers Back to Gradebook just above.
+    echo '<a class="abutton" href="gradebook.php?cid=' . intval($cid) . '">' . _('Open gradebook') . '</a>';
+}
 echo '<h2>' . _('Or search for work') . '</h2>';
 echo '<form id="grade-search" class="stem-grade-search" method="post">';
 echo '<div class="stem-gradebook-filters">';
