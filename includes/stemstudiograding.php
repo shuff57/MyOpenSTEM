@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../assess2/AssessRecord.php';
 require_once __DIR__ . '/../assess2/AssessInfo.php';
 require_once __DIR__ . '/stemstudiorubrics.php';
+require_once __DIR__ . '/stemstudiodecisiongrading.php';
 
 function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn, int $part, bool $scored = true): ?array {
     $stored = $record->getStudioQuestionVersion($qn, $scored);
@@ -143,8 +144,10 @@ GUIDANCE;
 When a criterion names a specific rule, theorem, reason or method, award it only if the response relies on that one or an equivalent. A response that cites a different or invalid rule, even while stating the same conclusion, earns no credit for that criterion. Score each criterion independently and do not give credit for a conclusion that rests on invalid reasoning.
 GUIDANCE;
     }
-    $reply = stemStudioModel($instruction, ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['html']), 0, 6500),
-        'response' => $context['response'], 'rubric' => $criteria], 'grade', $schema);
+    $input = ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['html']), 0, 6500),
+        'response' => $context['response'], 'rubric' => $criteria];
+    $decision = stemStudioDecisionGrade($input);
+    $reply = $decision ?? stemStudioModel($instruction, $input, 'grade', $schema);
     $entries = $reply['criteria'] ?? null;
     if (!is_array($entries) || !array_is_list($entries) || count($entries) !== count($criteria)) {
         throw new RuntimeException(_('The proposed rubric scores were incomplete. Try again.'));
@@ -163,12 +166,13 @@ GUIDANCE;
     }
     $points = min($context['points'], round($context['points'] * $total / array_sum(array_column($criteria, 'max')), 6));
     $feedback = stemStudioText($reply['feedback'] ?? '', 2000, true);
+    $rubricSource = match ($rubric['scope']) {
+        'part' => _('Part rubric'),
+        'question' => _('Question rubric'),
+        default => _('Assignment rubric'),
+    };
     return ['points' => $points, 'maxPoints' => $context['points'], 'feedback' => $feedback, 'criteria' => $breakdown,
-        'rubricSource' => match ($rubric['scope']) {
-            'part' => _('Part rubric'),
-            'question' => _('Question rubric'),
-            default => _('Assignment rubric'),
-        }];
+        'rubricSource' => $decision === null ? $rubricSource : sprintf(_('%s · Decision model'), $rubricSource)];
 }
 
 function stemStudioGradeContext(PDO $db, AssessInfo $info, int $uid, int $qn, int $part, ?string $responseHash): array {

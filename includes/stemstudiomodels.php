@@ -82,6 +82,15 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
         // and its crops immediately even if the proxy ignores 100-continue.
         $headers[]='Expect:';
         $protocols=str_starts_with($url,'https:') ? CURLPROTO_HTTPS : CURLPROTO_HTTP;
+    } elseif ($provider === 'decision' && $path === '/decisions') {
+        $url = 'https://api.cheaperinference.com/v1' . $path;
+        $keyPath = $CFG['GEN']['stem_ai_decision_grading']['key_file'] ?? '';
+        $key = is_string($keyPath) && is_file($keyPath) ? trim((string)@file_get_contents($keyPath, false, null, 0, 1025)) : '';
+        if (!preg_match('/^[!-~]{1,1024}$/D', $key)) {
+            throw new RuntimeException(_('The site administrator can check the decision model API key.'));
+        }
+        $headers[] = 'Authorization: Bearer ' . $key;
+        $protocols = CURLPROTO_HTTPS;
     } elseif ($provider === 'claude') {
         $url = 'https://api.anthropic.com' . $path;
         $key = trim((string)file_get_contents($CFG['GEN']['stem_ai_claude_key_file'], false, null, 0, 1024));
