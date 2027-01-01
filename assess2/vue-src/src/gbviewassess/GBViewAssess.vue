@@ -3030,11 +3030,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 @media (min-width: 360px) and (max-width: 640px) {
   /* Keep the score example above the bar, even when it wraps to three lines. */
-  .stem-paper-shell .midwrapper .gb-savebar {
+  #app .gb-savebar {
     row-gap: .25rem;
     padding-block-start: .25rem;
   }
-  .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
+  #app .gb-savebar > .gb-nextname {
     inset-block-start: .25rem;
   }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved,
@@ -3050,6 +3050,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 @media (min-width: 360px) and (max-width: 374px) {
   .gb-teacher .bigquestionwrap > .headerpane:first-child:has(> .gb-verdict) {
     padding-inline-start: .5rem;
+  }
+  .gbmainview .gb-inline-feedback {
+    gap: .375rem;
   }
 }
 @media (max-width: 359px) {
