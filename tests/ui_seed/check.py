@@ -1370,6 +1370,15 @@ def check_quiz_after_deadline(browser):
             assert row.get_by_role("link", name=action + title, exact=True).is_visible() and overflow(page) <= 0
             if "gradebook" in path:
                 assert "Turn it in first." in row.inner_text() and "Practice doesn’t change your grade." in row.inner_text()
+        # Even with passes available, the card should lead to the saved quiz.
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=4",
+                 "UPDATE imas_assessments SET allowlate=11 WHERE id=3")
+        go(page, "/index.php")
+        pending = page.locator(".stem-missed li", has_text=title)
+        assert pending.get_by_role("link", name="Open quiz " + title, exact=True).is_visible()
+        assert pending.locator("a[href*='redeemlatepass']").count() == 0
+        database("UPDATE imas_students SET latepass=0 WHERE courseid=1 AND userid=4",
+                 "UPDATE imas_assessments SET allowlate=1 WHERE id=3")
         # With practice closed, the same page still offers the existing turn-in control.
         database("UPDATE imas_assessments SET reviewdate=0 WHERE id=3")
         go(page, "/course/gradebook.php?cid=1")
@@ -8853,6 +8862,34 @@ def check_missed_work_options(browser):
             go(page, path)
             assert "Ask your teacher for an extension" in card.inner_text() and not check.count()
             assert not card.locator("a[href*='msgs/']").count() and overflow(page) <= 0
+        context.close()
+    finally:
+        restore()
+
+
+def check_missed_work_limits(browser):
+    """A pass cannot restart a timer or move a deadline beyond the end of class."""
+    try:
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=4",
+                 "UPDATE imas_assessments SET ver=1,timelimit=60,allowlate=11,enddate=UNIX_TIMESTAMP()-3600 WHERE id=2",
+                 "INSERT INTO imas_assessment_sessions (userid,assessmentid,agroupid,lti_sourcedid,questions,seeds,scores,"
+                 "attempts,lastanswers,reattempting,starttime,endtime,timeontask,bestseeds,bestscores,bestattempts,"
+                 "bestlastanswers,reviewseeds,reviewscores,reviewattempts,reviewlastanswers,reviewreattempting,feedback,ver) "
+                 "VALUES (4,2,0,'','6','1','-1','0','','',UNIX_TIMESTAMP()-7200,0,'0','1','-1','0','','','','','','','',1)")
+        context, page = open_page(browser, "phone", "jprice")
+        path = "/course/course.php?cid=1"
+        card = page.locator(".stem-missed li", has_text="Explain your reasoning")
+        check = card.locator("a[href*='redeemlatepass']")
+        go(page, path)
+        assert card.is_visible() and not check.count(), "an expired timer offers a pass"
+        database("UPDATE imas_assessments SET timelimit=0 WHERE id=2")
+        go(page, path)
+        assert check.is_visible(), "the same work without a timer can still be extended"
+        database("UPDATE imas_courses SET enddate=UNIX_TIMESTAMP()-1800 WHERE id=1")
+        for end in ("UNIX_TIMESTAMP()-3600", "2000000000"):
+            database("UPDATE imas_assessments SET enddate=" + end + " WHERE id=2")
+            go(page, path)
+            assert card.is_visible() and not check.count(), "no extension is possible after the class ends"
         context.close()
     finally:
         restore()

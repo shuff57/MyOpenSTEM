@@ -391,7 +391,8 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
                 'pending' => $pending ? $st : null,
                 'practice' => $line['ver'] > 1 && $line['reviewdate'] > $now,
                 'url' => ($line['ver'] > 1 && ($pending || $line['reviewdate'] > $now)) ? "assess2/?cid=$courseid&aid={$line['id']}" : ''];
-            if (!$pending && !$preview && !isset($_SESSION['stuview']) && $stu['latepass'] > 0
+            // The class end caps every extension, including work with no assignment deadline.
+            if (!$pending && !$preview && !isset($_SESSION['stuview']) && $now < $stu['enddate'] && $stu['latepass'] > 0
                 && !empty($line['allowlate']) && empty($line['outofattempts'])) {
                 $passCandidates[$line['id']] = array_key_last($missed);
             }
