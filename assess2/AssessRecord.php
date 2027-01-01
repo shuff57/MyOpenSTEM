@@ -2641,6 +2641,7 @@ class AssessRecord
             'errors' => _('Unable to load question data')
         ];
     }
+    $assignedQuestionSetId = (int)$qsettings['questionsetid'];
     $showscores = ($force_scores || ($this->assess_info->getSetting('showscores') === 'during'));
     // see if there is autosaved answers to redisplay
     if ($this->inGb) {
@@ -2880,13 +2881,14 @@ class AssessRecord
     if ($this->dispqn !== null) {
       $questionParams->setDisplayQuestionNumber($this->dispqn);
     }
-    if (!$this->inGb && in_array($questionParams->getQuestionData()['qtype'] ?? '', ['essay', 'conditional', 'multipart'], true)) {
-      $this->studioRubricOverrides ??= stemStudioSettings($this->DBH, $this->curAid)['document']['rubricOverrides'];
-      $override = $this->studioRubricOverrides[$qver['qid']] ?? [];
-      $questionParams->setResponseChecklist(
-        ($override['questionSetId'] ?? null) === (int)$qsettings['questionsetid']
-          ? array_intersect_key($override, ['checklist' => true, 'partChecklists' => true]) : []
-      );
+    if (!$this->inGb) {
+      $qid = $qver['qid'];
+      $questionParams->setResponseChecklistSource(function () use ($qid, $assignedQuestionSetId): array {
+        $this->studioRubricOverrides ??= stemStudioSettings($this->DBH, $this->curAid)['document']['rubricOverrides'];
+        $override = $this->studioRubricOverrides[$qid] ?? [];
+        return ($override['questionSetId'] ?? null) === $assignedQuestionSetId
+          ? array_intersect_key($override, ['checklist' => true, 'partChecklists' => true]) : [];
+      });
     }
     $questionGenerator = new QuestionGenerator($this->DBH,
         $GLOBALS['RND'], $questionParams);

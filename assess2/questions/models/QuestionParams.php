@@ -15,7 +15,7 @@ class QuestionParams
     private $questionId = 0; // imas_questions.id
     private ?float $pointsPossible = null;
     private ?array $partPointWeights = null;
-    private ?array $responseChecklist = null;
+    private ?\Closure $responseChecklistSource = null;
     private $questionSeed;      // Orig: $seed
     private $questionData;      // Obtained from imas_questionset; optional
 
@@ -64,19 +64,20 @@ class QuestionParams
         return $this;
     }
 
-    public function setResponseChecklist(array $checklist): self
+    public function setResponseChecklistSource(\Closure $source): self
     {
-        $this->responseChecklist = $checklist;
+        $this->responseChecklistSource = $source;
         return $this;
     }
 
     // Null disables the checklist outside the assessment player; empty text uses the default.
     public function getResponseChecklist(int $part): ?string
     {
-        if ($this->responseChecklist === null) {
+        if ($this->responseChecklistSource === null) {
             return null;
         }
-        return $this->responseChecklist['partChecklists'][$part] ?? $this->responseChecklist['checklist'] ?? '';
+        $checklist = ($this->responseChecklistSource)();
+        return $checklist['partChecklists'][$part] ?? $checklist['checklist'] ?? '';
     }
 
     /**

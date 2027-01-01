@@ -85,7 +85,7 @@ $partGuidance = stemStudioValidateRubricOverrides([4 => [
 ]], $partQuestion);
 $params = new IMathAS\assess2\questions\models\QuestionParams();
 rubricCheck($params->getResponseChecklist(0) === null, 'Standalone rendering omits the student checklist');
-$params->setResponseChecklist($partGuidance[4]);
+$params->setResponseChecklistSource(static fn() => $partGuidance[4]);
 rubricCheck($params->getResponseChecklist(1) === 'Use the chart.' &&
     $params->getResponseChecklist(0) === 'Explain your reasoning.', 'A part checklist takes precedence');
 try {

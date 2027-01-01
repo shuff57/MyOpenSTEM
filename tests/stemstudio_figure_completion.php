@@ -63,10 +63,10 @@ function completionEmbed(array $row, string $answer, string $full, float $earned
 
 // Provide only course settings and one unattempted question. AssessRecord
 // owns scoring, version state, retry eligibility, metadata and rendering.
-function completionFixture(array $row, int $points=100, array $weights=[1]): AssessRecord {
+function completionFixture(array $row, int $points=100, array $weights=[1], ?array $accessibleRow=null): AssessRecord {
     global $DBH;
-    $info = new class($row,$points) {
-        public function __construct(public array $row, public int $points) {}
+    $info = new class($row,$points,$accessibleRow) {
+        public function __construct(public array $row, public int $points, public ?array $accessibleRow) {}
         public function getSetting($key) {
             return ['id'=>10, 'submitby'=>'by_question', 'showscores'=>'during', 'scoresingb'=>'immediately',
                 'original_enddate'=>2000000000, 'earlybonus'=>[0,0], 'retake_penalty'=>['penalty'=>0,'n'=>1],
@@ -77,7 +77,7 @@ function completionFixture(array $row, int $points=100, array $weights=[1]): Ass
                 'withdrawn'=>0, 'points_possible'=>$this->points, 'retry_penalty'=>0, 'retry_penalty_after'=>1];
         }
         public function getQuestionSetting($id, $key) { return $this->getQuestionSettings($id)[$key] ?? 0; }
-        public function getQuestionSetData($id) { return $this->row; }
+        public function getQuestionSetData($id) { return $id === 1 ? $this->row : $this->accessibleRow; }
         public function getLatePenaltyParams() { return []; }
     };
     $record = new AssessRecord($DBH, $info);
@@ -160,6 +160,7 @@ $scatter = stemStudioScatterQuestion(['prompt'=>'Plot the pairs.', 'parts'=>[
     ['points'=>6],['points'=>1,'prompt'=>'Give the line of fit.']]],
     ['line'=>'y=x','heading'=>'Plot the pairs.', 'labels'=>'ABCDEF', 'targets'=>$targets,
         'graph'=>['x'=>$axis,'y'=>$axis,'locks'=>array_fill(0,6,[null,null]),'scatter'=>true,'connect'=>false]],7);
+$DBH->exec('CREATE TABLE imas_stemstudio (assessmentid INTEGER, ownerid INTEGER, kind TEXT, revision INTEGER, document TEXT)');
 foreach (range(1,6) as $n) {
     $answer = implode(';',array_map(static fn($i)=>$i<=$n ? "$i,$i" : '-',range(1,6)));
     $record = completionFixture(completionRow($scatter),7,[6,1]);
@@ -170,4 +171,21 @@ foreach (range(1,6) as $n) {
         $result['parts'][0]['score']==$n && $result['parts'][1]['req_manual'],
         "Expected $n of six plot points with the line awaiting review");
 }
+
+$original = completionRow(['type' => 'number', 'prompt' => 'Read the graph.', 'number' => '4']);
+$original['a11yalt'] = 2;
+$original['a11yalttype'] = 1;
+$alternate = completionRow(['type' => 'essay', 'prompt' => 'Explain using the graph description.']);
+$alternate['id'] = 2;
+$saveSettings = $DBH->prepare('INSERT INTO imas_stemstudio VALUES (10, 0, ?, 1, ?)');
+$saveSettings->execute(['settings', json_encode(['rubricOverrides' => [1 => [
+    'questionSetId' => 1, 'checklist' => 'Use a detail from the description.', 'rubric' => 'Private key | 2',
+]]], JSON_THROW_ON_ERROR)]);
+$_SESSION['userprefs']['graphdisp'] = 0;
+$GLOBALS['useeditor'] = 'noinit';
+$record = completionFixture($original, 2, [], $alternate);
+$render = $record->getQuestionHtml(0);
+completionCheck($render['useda11yalt'] && str_contains($render['html'], 'Use a detail from the description.') &&
+    !str_contains($render['html'], 'Private key'), 'The accessible response uses the assigned question’s public checklist');
+
 echo "$checks figure completion, retry and answer release checks passed\n";
