@@ -47,6 +47,7 @@ class AssessRecord
   private $new_excusals = [];
   private $include_errors = false;
   private $drillLastOutcome = array();
+  private ?array $studioRubricOverrides = null;
 
   /**
    * Construct object
@@ -2878,6 +2879,14 @@ class AssessRecord
         ->setShowGbDetails($force_answers);
     if ($this->dispqn !== null) {
       $questionParams->setDisplayQuestionNumber($this->dispqn);
+    }
+    if (!$this->inGb && in_array($questionParams->getQuestionData()['qtype'] ?? '', ['essay', 'conditional', 'multipart'], true)) {
+      $this->studioRubricOverrides ??= stemStudioSettings($this->DBH, $this->curAid)['document']['rubricOverrides'];
+      $override = $this->studioRubricOverrides[$qver['qid']] ?? [];
+      $questionParams->setResponseChecklist(
+        ($override['questionSetId'] ?? null) === (int)$qsettings['questionsetid']
+          ? array_intersect_key($override, ['checklist' => true, 'partChecklists' => true]) : []
+      );
     }
     $questionGenerator = new QuestionGenerator($this->DBH,
         $GLOBALS['RND'], $questionParams);

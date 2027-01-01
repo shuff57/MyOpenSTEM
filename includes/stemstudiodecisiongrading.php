@@ -76,28 +76,19 @@ function stemStudioDecisionGradeReply(array $request, array $reply, array $rubri
     }
 
     $entries = [];
-    $met = 0;
     foreach ($rubric as $index => $criterion) {
         $full = $probabilities['full_' . $index];
         $zero = $probabilities['zero_' . $index];
         if ($full >= $accept && $zero <= $reject) {
             $score = $criterion['max'];
-            $evidence = _('Criterion met.');
-            $met++;
         } elseif ($zero >= $accept && $full <= $reject) {
             $score = 0;
-            $evidence = _('Criterion not met.');
         } else {
             // Partial credit or uncertainty needs the grader that can explain it.
             return null;
         }
-        $entries[] = ['index' => $index, 'score' => $score, 'evidence' => $evidence];
+        $entries[] = ['index' => $index, 'score' => $score];
     }
 
-    $feedback = match ($met) {
-        count($rubric) => _('Your response met all the rubric criteria for this part.'),
-        0 => _('Add an explanation or evidence that addresses what this part asks for.'),
-        default => _('Your response met some of the rubric criteria. Explain your reasoning for the parts of the prompt that still need support.'),
-    };
-    return ['criteria' => $entries, 'feedback' => $feedback];
+    return $entries;
 }

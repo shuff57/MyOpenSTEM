@@ -54,9 +54,8 @@ checkDecisionGrade(stemStudioDecisionGrade(array_replace($input, ['response' => 
 $clear = ['enough_context' => 0.9, 'full_0' => 0.9, 'zero_0' => 0.1, 'full_1' => 0, 'zero_1' => 1];
 $modelReply = decisionPredicates(array_reverse($clear, true));
 $grade = stemStudioDecisionGrade($input);
-checkDecisionGrade(array_column($grade['criteria'], 'index') === [0, 1], 'Answers match by criterion identifier, not response order');
-checkDecisionGrade(array_column($grade['criteria'], 'score') === [1, 0], 'A clear result yields its rubric weights');
-checkDecisionGrade($grade['feedback'] !== '', 'Provides editable feedback for review');
+checkDecisionGrade($grade === [['index' => 0, 'score' => 1], ['index' => 1, 'score' => 0]],
+    'Matches by criterion identifier and returns fixed scores for the feedback writer');
 checkDecisionGrade(count($sent) === 1, 'All criteria go in one request');
 [$provider, $path, $request, $timeout] = $sent[0];
 checkDecisionGrade($provider === 'decision' && $path === '/decisions' && $timeout === 3, 'Uses the bounded Decisions request');

@@ -33,7 +33,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=100"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=101"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -535,8 +535,9 @@ require_once '../header.php';
             </label>
             <p>AI grading uses this rubric for written responses without a question or part rubric. Enter one criterion per line as Criterion | points, or paste a point-based OGRE rubric.</p>
             <details id="studio-rubric-overrides" class="studio-rubric-settings">
-                <summary>Rubrics by question and part</summary>
+                <summary>Rubrics and student checklists by question and part</summary>
                 <p>Leave a part rubric blank to use the question rubric. Leave both blank to use the assignment rubric. Criterion points are scaled to the part’s maximum score.</p>
+                <p>Students see the checklist before they answer. Enter one item per line and leave out solutions. A blank part checklist uses the question checklist or the default writing guidance.</p>
                 <div id="studio-rubric-questions"></div>
             </details>
             <p>When you request a suggestion, the response text and rubric are sent to the configured model. You choose which suggestions to apply.</p>
