@@ -23,12 +23,14 @@ def check_cards(browser, size, replace):
 
         hide = page.get_by_label("Hide sign-in details on screen")
         hide.check()
+        assert hide.locator("..").bounding_box()["height"] >= 44
         with page.expect_navigation() as navigation:
             page.get_by_role("button", name=action, exact=True).click()
         # Already hidden in the server response, before scripts have a chance to run.
         assert 'id="stem-signin-list" hidden' in navigation.value.text()
         table = page.locator("#stem-signin-list table")
         assert hide.is_checked() and table.is_hidden() and overflow(page) <= 0
+        assert hide.locator("..").bounding_box()["height"] >= 44
         assert page.locator(".stem-cards").is_hidden()
         page.locator(".stem-signins-next").click()
         page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()

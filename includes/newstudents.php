@@ -153,7 +153,7 @@ function stemCreateStudents($cid, $people)
 // The teacher may already be sharing the screen when the one-time list first arrives.
 function stemHideSignInsOption()
 {
-    return '<label><input type="checkbox" name="hidecards" value="1" autocomplete="off"'
+    return '<label class="stem-card-privacy"><input type="checkbox" name="hidecards" value="1" autocomplete="off"'
         . (($_POST['hidecards'] ?? '') === '1' ? ' checked' : '') . '> ' . _('Hide sign-in details on screen') . '</label>';
 }
 
