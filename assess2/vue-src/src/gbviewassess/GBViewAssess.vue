@@ -645,7 +645,7 @@
                 :qdata = "qdata[curQver[qn]]"
                 :qn = "qn"
                 :says-enter = "saysEnter"
-                :score-action = "scoreAction"
+                :score-action = "needsScore ? '' : scoreAction"
                 :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />

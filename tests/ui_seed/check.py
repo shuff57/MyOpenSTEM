@@ -2061,6 +2061,8 @@ def check_grading_stands_still(browser):
                 page.locator(".gb-skip").wait_for()
                 page.wait_for_timeout(300)
                 plainly = places(page)
+                if size == "laptop":
+                    assert "Enter in score box saves changes" in plain(page.locator("#qwrap1 .gb-enter:visible"))
                 go(page, there + "&was=2-7-0-0")
                 page.get_by_role("link", name="Change this score").wait_for()
                 page.wait_for_timeout(300)

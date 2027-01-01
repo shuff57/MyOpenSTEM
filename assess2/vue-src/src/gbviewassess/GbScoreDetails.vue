@@ -69,7 +69,9 @@
         </span>
         <span v-if="!canedit">)</span>
       </span>
-      <span v-if="showQuickScores" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_action', { action: scoreAction }) }}</span>
+      <span v-if="showQuickScores" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">
+        {{ scoreAction ? $t('gradebook-enter_action', { action: scoreAction }) : $t('gradebook-enter_saves') }}
+      </span>
       <strong v-if="hasBadScore" :id="'scorehelp' + qn" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
       <span v-else-if="canedit && partPoss.some((_, i) => aboveMaximum(i))" :id="'scorehelp' + qn" class="gb-high-score" role="status">{{ $t('gradebook-above_maximum') }}</span>
     </div>
