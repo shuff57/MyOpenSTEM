@@ -165,25 +165,31 @@ require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
-echo stemWaitingHtml(stemWaitingList($cid), $cid);
+$waiting = stemWaitingList($cid);
+echo stemWaitingHtml($waiting, $cid);
 
 echo '<details class="stem-grade-more"><summary>'._('Change a score already given').'</summary>';
-echo '<form id="grade-search" class="cpmid stem-grade-search" method="post">';
+echo '<p>' . _('In the gradebook, choose a student, then open their assignment.') . '</p>';
+if ($waiting) { // An empty queue already offers Back to Gradebook just above.
+    echo '<a class="abutton" href="gradebook.php?cid=' . intval($cid) . '">' . _('Open gradebook') . '</a>';
+}
+echo '<h2>' . _('Or search for work') . '</h2>';
+echo '<form id="grade-search" class="stem-grade-search" method="post">';
 echo '<div class="stem-gradebook-filters">';
-echo '<label>'._('Gradebook category');
+echo '<label>'._('Category');
 echo ' <select name="cat">';
 echo ' <option value="all" selected>' . _('All categories') . '</option>';
 echo ' <option value="0">' . _('Default') . '</option>';
 foreach ($gbcats as $id=>$cat) {
     echo '<option value="'.intval($id).'">'.Sanitize::encodeStringForDisplay($cat).'</option>';
 }
-echo '</select></label><label>' . _('Which dates');
+echo '</select></label><label>' . _('Dates');
 echo ' <select name="avail">';
 echo ' <option value="0">' . _('Past due') . '</option>';
 echo ' <option value="1" selected>' . _('All dates') . '</option>';
 echo '</select></label></div>';
 echo '<fieldset><legend>'._('Find work with').'</legend>';
-echo '<label><input type="radio" name="feature" value="mg" checked> ' . _('A question you still have to grade') . '</label>';
+echo '<label><input type="radio" name="feature" value="mg" checked> ' . _('A question to grade') . '</label>';
 echo '<label><input type="radio" name="feature" value="zero"> ' . _('A score of 0') . '</label>';
 echo '<label><input type="radio" name="feature" value="nofb"> ' . _('No comment from you') . '</label>';
 echo '<label><input type="radio" name="feature" value="work"> ' . _('Work shown, and no comment on the assignment') . '</label>';

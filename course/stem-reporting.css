@@ -295,6 +295,24 @@ body.stem-reporting {
         flex-direction: column;
     }
 
+    .stem-reporting .stem-grade-search .stem-gradebook-filters {
+        align-items: end;
+    }
+
+    .stem-reporting .stem-grade-search .stem-gradebook-filters label {
+        flex-basis: 8.75rem;
+        min-inline-size: 0;
+    }
+
+    /* Keep each choice on its own line despite the phone defaults for radio labels. */
+    .stem-reporting #grade-search fieldset label {
+        display: flex;
+        box-sizing: border-box;
+        align-items: center;
+        padding-block: .25rem;
+        line-height: 1.4;
+    }
+
     .stem-reporting .stem-calendar-event-fields {
         overflow: visible;
     }

@@ -1029,6 +1029,37 @@ def check_grading_list(browser):
     context.close()
 
 
+def check_change_given_score(browser):
+    """A teacher who knows the student can reach a scored question without guessing a search filter."""
+    for size in SIZES:
+        context, page = open_page(browser, size, "rrivera")
+        go(page, "/course/report-ungraded.php?cid=1")
+        page.get_by_text("Change a score already given").click()
+        more = page.locator(".stem-grade-more")
+        book = more.get_by_role("link", name="Open gradebook")
+        assert book.is_visible() and book.bounding_box()["height"] >= 44 and overflow(page) <= 0, size
+        assert book.bounding_box()["y"] < more.locator("#grade-search").bounding_box()["y"], size
+        if size == "phone":
+            search = more.get_by_role("button", name="Find work").bounding_box()
+            assert search["y"] + search["height"] - more.bounding_box()["y"] <= SIZES[size][1], search
+            options = more.locator("fieldset label").all()
+            assert len(options) == 6 and all(opt.bounding_box()["height"] >= 44 for opt in options)
+            boxes = [opt.bounding_box() for opt in options]
+            assert all(a["y"] + a["height"] <= b["y"] for a, b in zip(boxes, boxes[1:])), boxes
+        book.click()
+        page.wait_for_url("**/gradebook.php?cid=1")
+        assert overflow(page) <= 0, size
+        page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Devon Brooks").click()
+        page.wait_for_url("**/gradebook.php?cid=1&stu=6*")
+        assert overflow(page) <= 0, size
+        page.locator("#myTable tbody th").get_by_role("link", name="Linear equations practice").click()
+        page.wait_for_url("**/gbviewassess.php?*")
+        second = page.locator("#scorebox1")
+        second.wait_for()
+        assert second.is_editable() and float(second.input_value()) == 0, size
+        context.close()
+
+
 def check_practice_beside_feedback(browser):
     """A quiz never turned in, with a comment on it and LatePasses left, offers the comment and the practice.
 
@@ -2149,6 +2180,9 @@ def check_nobody_in_the_class(browser):
             page.get_by_role("link", name="Add students").click()
             page.wait_for_url("**/addstudents.php**")
             go(page, "/course/report-ungraded.php?cid=1")
+            page.get_by_text("Change a score already given").click()
+            assert page.locator(".stem-grade-more a[href*='gradebook.php']").count() == 0, size
+            assert page.get_by_role("button", name="Find work").is_visible(), size
             page.locator(".midwrapper").get_by_role("link", name="Back to Gradebook").click()
             page.wait_for_url("**/gradebook.php?cid=1**")
             context.close()
