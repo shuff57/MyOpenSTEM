@@ -25,6 +25,8 @@ docker compose --env-file /path/to/pilot.env -f deploy/nas/compose.yaml exec -T 
 
 The package format is `myopenstem/book-library-seed`, version `1`, with a `drafts` list of Assessment Studio drafts. Each draft specifies a book and chapter, and each question needs a section. Teachers can find the questions under **Add Questions → Change source → bookSHelf Question Libraries**. The import reports added and existing questions. Replaying the same package skips matching questions. Edited questions with different content are added as new entries so existing assignments can keep using the original question IDs.
 
+For reviewed `.imas` chapter packages from the MyOpenSTEM book authoring tools, run `php util/publishstemlibrary.php 123 /path/to/chapter.imas` in a configured app container. The command accepts several chapter files and publishes them in one transaction. Mount them outside the web root. It retains the book, chapter, section, question code and license, and gives each published revision its own question ID. A rerun skips questions with matching content. Existing course or review records keep their original IDs and permissions.
+
 ## LeftHandDev sign-in
 
 Create a dedicated confidential client in the LeftHandDev Rauthy admin console. Use the authorization code flow, require S256 PKCE, enable the `openid` scope, and select RS256 for ID tokens. Set the redirect URI to `IMATHAS_URL` followed by `/lefthanddevcallback.php`. Use the HTTPS public URL for a live deployment.
