@@ -6,6 +6,7 @@ require_once __DIR__ . '/stemstudiofigures.php';
 require_once __DIR__ . '/stemstudioactivities.php';
 require_once __DIR__ . '/stemstudiotarget.php';
 require_once __DIR__ . '/stemstudiogrid.php';
+require_once __DIR__ . '/stemstudiotriangle.php';
 require_once __DIR__ . '/worksheetpractice.php';
 require_once __DIR__ . '/stemstudiooptional.php';
 require_once __DIR__ . '/stemstudiobalancefields.php';
@@ -481,6 +482,8 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
         $q=stemStudioTargetQuestion($item);
     } elseif (($item['type'] ?? '') === 'figuregrid') {
         $q=stemStudioGridQuestion($item);
+    } elseif (($item['type'] ?? '') === 'figuretriangle') {
+        $q=stemStudioTriangleQuestion($item);
     } elseif (in_array($item['type'] ?? '', ['figureviews','plantcell'], true)) {
         $q = stemStudioActivityQuestion($item);
     } elseif (($item['type'] ?? '') === 'plot') {
@@ -992,6 +995,8 @@ function stemStudioCheckScoring(PDO $db, array $item, array $question, ?array $p
         }
     } elseif (($item['type'] ?? '') === 'figuregrid') {
         $item=['type'=>'widget','blankanswer'=>implode(',',$item['solution'])];
+    } elseif (($item['type'] ?? '') === 'figuretriangle') {
+        $item=['type'=>'widget','blankanswer'=>$item['solution']['offset'].','.$item['solution']['height']];
     } elseif (($item['type'] ?? '') === 'plantcell') {
         $item = ['type'=>'widget','blankanswer'=>implode(',',stemStudioPlantTargets($item))];
     } elseif (($item['type'] ?? '') === 'figureviews') {

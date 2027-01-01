@@ -2,10 +2,10 @@
 
 import {worksheetStudio} from './stemworksheet.js?v=33';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity,reviewActivityPictures,startActivityPreview} from './stemstudio-activities.js?v=9';
+import {activityTools,isActivity,reviewActivityPictures,startActivityPreview} from './stemstudio-activities.js?v=10';
 import {awaitsApproval,choiceFields,clearWorksheetCheck,partLimit,progressText,reviewMessage,reviewSummary} from './stemstudio-review.js?v=3';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=15';
+import {draftSession} from './stemstudio-session.js?v=16';
 import {draftRecovery} from './stemstudio-recovery.js?v=5';
 import {builder} from './stemstudio-builder.js?v=50';
 import {draftChecks} from './stemstudio-checks.js?v=4';
@@ -42,8 +42,8 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         editAt({index:to});
     }});
     const editor = builder({root, byId, navigation, node, field, button, state, run, api, message, invalidateDraft, renderDraft:editAt, cropSources, importMeter:()=>counter});
-    const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
-    const session=draftSession({state,navigation,cropSources,byId,node,button,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,
+    const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft,refreshPreview:()=>session.preview()});
+    const session=draftSession({state,navigation,cropSources,byId,node,button,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,triangleSettingsValid,
         onApprovalIssues:showApprovalIssues,
         onSaveIssue:error=>{
             reportSaveIssue(error);
@@ -413,7 +413,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             invalidateDraft();
             editAt({...target, control:'[data-question-type]'});
         }
-        if (isActivity(item)) node('strong',item.type === 'plantcell' ? 'Identify plant structures' : item.type === 'figuretarget' ? 'Mark a location' : item.type === 'figuregrid' ? 'Make a shape on a grid' : 'Compare figures',controls);
+        if (isActivity(item)) node('strong',item.type === 'plantcell' ? 'Identify plant structures' : item.type === 'figuretarget' ? 'Mark a location' : item.type === 'figuregrid' ? 'Make a shape on a grid' : item.type === 'figuretriangle' ? 'Construct a triangle' : 'Compare figures',controls);
         else if (pooled && item.type==='number') node('strong','Numeric answer',controls);
         else field(controls, 'Type', item.type, changeType, {choices: part ?
             Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot', 'table'].includes(key))) : types}).dataset.questionType = '';
@@ -555,6 +555,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             move.setAttribute('aria-haspopup','dialog');
         }
         if (!part) button('Duplicate',actions,()=>{
+            if (!triangleSettingsValid(card)) return;
             const duplicate=copy(item);
             if (duplicate.worksheetImport) duplicate.approved=false;
             if (cropSources.has(item)) cropSources.set(duplicate,cropSources.get(item));
@@ -563,6 +564,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             editAt({index:index+1});
         }).disabled=siblings.length>=100;
         const remove = button(part ? 'Remove part' : 'Remove question', actions, () => {
+            if (!triangleSettingsValid(card)) return;
             siblings.splice(index, 1);
             invalidateDraft();
             editAt(destination(Math.min(index, siblings.length-1)));
@@ -665,9 +667,9 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         window.rendermathnode?.(rendered);
         // The live view and the checked draft each need their own answer field.
         const source = student && state.draft.questions[index];
-        if (source?.type === 'figuregrid') {
+        if (['figuregrid','figuretriangle'].includes(source?.type)) {
             startActivityPreview(rendered, source).catch(() => {
-                node('p', 'Static preview. Choose Try as a student in the grid editor to practice.', card);
+                node('p', 'Static preview. Choose Try as a student in the activity editor to practice.', card);
             });
         }
         // Graph scripts draw on page load; these were added afterwards, once the card is on the page.
@@ -1628,7 +1630,16 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+(draft.questions.length===1?' question imported. ':' questions imported. ')+reviewSummary(draft.questions);
         });
     };
+    function triangleSettingsValid(container=byId('draft-questions')) {
+        const invalid=container.querySelector('.studio-triangle-editor[data-unsaved-settings] [aria-invalid=true]');
+        if (!invalid) return true;
+        invalid.focus();
+        invalid.reportValidity();
+        return false;
+    }
+
     async function checkDraft(save, field) {
+        if (!triangleSettingsValid()) return;
         if (state.busy) return;
         const origin = byId(save ? 'save-draft' : 'check');
         checked.clear();
@@ -1694,7 +1705,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     };
     byId('library-form').onsubmit = event => {
         event.preventDefault();
-        if (byId('save-library').disabled) return;
+        if (byId('save-library').disabled || !triangleSettingsValid()) return;
         run('Saving to your book library…', async () => {
             const {added, existing} = await api('saveLibrary', {draft: state.draft,
                 picturesReviewed:byId('activity-pictures-checked')?.checked});
@@ -1711,7 +1722,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         showChecks(checks, state.requireWrittenRubrics);
         return 'Review the revised questions.';
     });
-    byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
+    byId('publish').onclick = () => triangleSettingsValid() && run('Adding questions to the assessment…', async () => {
         const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft,
             picturesReviewed:byId('activity-pictures-checked')?.checked});
         state.draft = saved.document;

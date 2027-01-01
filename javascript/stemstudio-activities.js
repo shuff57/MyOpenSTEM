@@ -1,10 +1,12 @@
 // Figure Studio exports data only. The server compiles the answer key and controls.
 import '../assessment/libs/figuregrid.js?v=5';
 import {gridEditor,validGrid} from './stemstudio-grid.js?v=1';
+import '../assessment/libs/figuretriangle.js?v=1';
+import {triangleEditor,validTriangle} from './stemstudio-triangle.js?v=1';
 const parts = {vacuole:'Central vacuole',chloroplast:'Chloroplast',nucleus:'Nucleus',
     mitochondrion:'Mitochondrion',cytoplasm:'Cytoplasm',membrane:'Cell membrane',wall:'Cell wall'};
 const text = (s, max) => typeof s === 'string' && s.trim() && s.length <= max;
-export const isActivity = item => ['plantcell','figureviews','figuretarget','figuregrid'].includes(item?.type);
+export const isActivity = item => ['plantcell','figureviews','figuretarget','figuregrid','figuretriangle'].includes(item?.type);
 
 // A target's grading coordinates belong to its exact pixels. Never silently
 // replace a saved picture to remove labels. Detect original catalog images
@@ -156,11 +158,22 @@ function checkedGrid(input) {
     return item;
 }
 
+function checkedTriangle(input) {
+    const fields=['format','type','title','prompt','points','triangle','solution','criteria','partial'];
+    if (Object.hasOwn(input,'showMeasurements')) fields.push('showMeasurements');
+    if (input.format!=='figure-activity-3' || input.points!==1 || !text(input.title,254) ||
+        !text(input.prompt,2000) || !hasFields(input,fields) || !validTriangle(input))
+        throw Error('Check the starting triangle, model answer, measurements and tolerances.');
+    const {format,...item}=input;
+    return item;
+}
+
 export async function readActivity(file, api) {
     if (file.size > 44000000) throw Error('Choose an activity smaller than 44 MB.');
     let input;
     try { input = JSON.parse(await file.text()); } catch { throw Error('Choose a Figure Studio activity JSON file.'); }
     if (input?.type === 'figuregrid') return checkedGrid(input);
+    if (input?.type === 'figuretriangle') return checkedTriangle(input);
     // Older importers must reject custom scoring rules they cannot preserve.
     const v2 = input?.format === 'figure-activity-2';
     const extended = v2 && ((input.type==='plantcell' && Object.hasOwn(input,'partWeights')) ||
@@ -210,7 +223,7 @@ export async function readActivity(file, api) {
     return item;
 }
 
-export function activityTools({byId, node, button, field, api, run, editor, state, invalidateDraft}) {
+export function activityTools({byId, node, button, field, api, run, editor, state, invalidateDraft, refreshPreview}) {
     const file = byId('activity-file');
     byId('activity').onclick = () => file.click();
     file.onchange = () => {
@@ -223,7 +236,18 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
             return 'Activity added to your draft. Check the question, answer choices and credit before assigning.';
         });
     };
+    const triangleEditors=new WeakMap();
     return function editActivity(item, card, promptInput) {
+        if (item.type==='figuretriangle') {
+            const existing=triangleEditors.get(item);
+            if (existing) {
+                card.append(existing.root);
+                return existing;
+            }
+            const view=triangleEditor(card,item,invalidateDraft,refreshPreview);
+            triangleEditors.set(item,view);
+            return view;
+        }
         if (item.type==='figuretarget') return editor.editTarget(item,card);
         if (item.type==='figuregrid') {
             if (!validGrid(item)) {
@@ -373,7 +397,7 @@ function loadPlant() {
 // The HTML sanitizer removes generated IDs. Give this rendering its own
 // IDs rather than binding to another preview's answer field on the page.
 let previewNumber = 0;
-export async function startActivityPreview(rendered, {type, slider, count, grid, showMeasurements}) {
+export async function startActivityPreview(rendered, {type, slider, count, grid, triangle, showMeasurements}) {
     const answer = rendered.querySelector('input[name="qn0"]');
     const id = 'studio_activity_' + (++previewNumber);
     let host, start;
@@ -383,6 +407,13 @@ export async function startActivityPreview(rendered, {type, slider, count, grid,
             answer.removeAttribute('name');
             window.FigureGrid.attach(host,answer,grid,showMeasurements);
             if (host.querySelector('.fg-board')) host.dataset.ready = '1';
+        };
+    } else if (type === 'figuretriangle') {
+        host = answer?.closest('p')?.previousElementSibling;
+        start = () => {
+            answer.removeAttribute('name');
+            window.FigureTriangle.attach(host,answer,{...triangle,showMeasurements:showMeasurements ?? true});
+            if (host.querySelector('.ft-construction')) host.dataset.ready = '1';
         };
     } else if (type === 'figuretarget') {
         host = rendered.querySelector('.question > div > img')?.parentElement;
