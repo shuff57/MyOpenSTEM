@@ -1,8 +1,10 @@
 // Figure Studio exports data only. The server compiles the answer key and controls.
+import '../assessment/libs/figuregrid.js?v=5';
+import {gridEditor,validGrid} from './stemstudio-grid.js?v=1';
 const parts = {vacuole:'Central vacuole',chloroplast:'Chloroplast',nucleus:'Nucleus',
     mitochondrion:'Mitochondrion',cytoplasm:'Cytoplasm',membrane:'Cell membrane',wall:'Cell wall'};
 const text = (s, max) => typeof s === 'string' && s.trim() && s.length <= max;
-export const isActivity = item => ['plantcell','figureviews','figuretarget'].includes(item?.type);
+export const isActivity = item => ['plantcell','figureviews','figuretarget','figuregrid'].includes(item?.type);
 
 // A target's grading coordinates belong to its exact pixels. Never silently
 // replace a saved picture to remove labels. Detect original catalog images
@@ -145,10 +147,20 @@ async function uploadPng(image, api) {
     return id;
 }
 
+function checkedGrid(input) {
+    const fields=['format','type','title','prompt','points','grid','solution','criteria','partial','showMeasurements'];
+    if (input.format!=='figure-activity-4' || input.points!==1 || !text(input.title,254) ||
+        !text(input.prompt,2000) || !hasFields(input,fields) || !validGrid(input))
+        throw Error('Check the grid outlines, measurements, weights and tolerances.');
+    const {format,...item}=input;
+    return item;
+}
+
 export async function readActivity(file, api) {
     if (file.size > 44000000) throw Error('Choose an activity smaller than 44 MB.');
     let input;
     try { input = JSON.parse(await file.text()); } catch { throw Error('Choose a Figure Studio activity JSON file.'); }
+    if (input?.type === 'figuregrid') return checkedGrid(input);
     // Older importers must reject custom scoring rules they cannot preserve.
     const v2 = input?.format === 'figure-activity-2';
     const extended = v2 && ((input.type==='plantcell' && Object.hasOwn(input,'partWeights')) ||
@@ -211,8 +223,15 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
             return 'Activity added to your draft. Check the question, answer choices and credit before assigning.';
         });
     };
-    return function editActivity(item, card) {
+    return function editActivity(item, card, promptInput) {
         if (item.type==='figuretarget') return editor.editTarget(item,card);
+        if (item.type==='figuregrid') {
+            if (!validGrid(item)) {
+                node('p','This grid is incomplete. Reimport a valid activity.',card).className='studio-error';
+                return;
+            }
+            return gridEditor(card,item,invalidateDraft,promptInput);
+        }
         // Opening a malformed saved draft must not silently change its answer key.
         if (item.type==='plantcell' && Object.hasOwn(item,'partWeights') && !shareTargets(item)) {
             const warning=node('div',null,card);
@@ -220,7 +239,7 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
             button('Reset grading shares',warning,()=>{
                 delete item.partWeights;
                 warning.remove();
-                editActivity(item,card);
+                editActivity(item,card,promptInput);
                 invalidateDraft();
             });
             return;
@@ -354,11 +373,18 @@ function loadPlant() {
 // The HTML sanitizer removes generated IDs. Give this rendering its own
 // IDs rather than binding to another preview's answer field on the page.
 let previewNumber = 0;
-export async function startActivityPreview(rendered, {type, slider, count}) {
+export async function startActivityPreview(rendered, {type, slider, count, grid, showMeasurements}) {
     const answer = rendered.querySelector('input[name="qn0"]');
     const id = 'studio_activity_' + (++previewNumber);
     let host, start;
-    if (type === 'figuretarget') {
+    if (type === 'figuregrid') {
+        host = answer?.closest('p')?.previousElementSibling;
+        start = () => {
+            answer.removeAttribute('name');
+            window.FigureGrid.attach(host,answer,grid,showMeasurements);
+            if (host.querySelector('.fg-board')) host.dataset.ready = '1';
+        };
+    } else if (type === 'figuretarget') {
         host = rendered.querySelector('.question > div > img')?.parentElement;
         await import('../assessment/libs/figuretarget.js?v=1');
         start = () => window.figuretargetStart(id,id);

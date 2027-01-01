@@ -1,5 +1,5 @@
 import {zoomControl} from './stemstudio-figure-preview.js?v=2';
-import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=8';
+import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=9';
 
 // Only the server stores a durable copy. Keep undo history private to this tab.
 export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue, onApprovalIssues}) {
@@ -174,6 +174,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                 }
                 else {
                     renderEngineCheck(content,check,{student:true,index:active});
+                    if (item.type==='figuregrid') return;
                     if (isActivity(item)) {
                         try {
                             await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length});

@@ -9,6 +9,16 @@ const file = data => new Blob([JSON.stringify(data)]);
 const base = {title:'Leaf cell',prompt:'Choose a part',format:'figure-activity-1',type:'plantcell',
     targets:['nucleus'],partial:false};
 const unexpected = () => assert.fail('No upload expected');
+const grid={type:'figuregrid',format:'figure-activity-4',title:'Garden',prompt:'Reshape the bed',points:1,
+    grid:[3,7,8,13,13,3],solution:[3,8,8,13,13,3],partial:true,showMeasurements:false,
+    criteria:[{measure:'area',weight:3,tolerance:0},{measure:'perimeter',weight:1,tolerance:0}]};
+const {format:gridFormat,...gridItem}=grid;
+assert.deepEqual(await readActivity(file(grid),unexpected),gridItem);
+for (const patch of [{grid:[1,2,3,2]},{solution:[3,8,8,13,13,9]},{solution:[2,8,8,4,0,1]},
+    {format:'figure-activity-3'},{criteria:[grid.criteria[0],grid.criteria[0]]},{criteria:[{...grid.criteria[0],weight:0}]},
+    {criteria:[{...grid.criteria[0],tolerance:0.5}]},{showMeasurements:null},{points:2},{answerSeal:'bad'}])
+    await assert.rejects(readActivity(file({...grid,...patch}),unexpected),/grid outlines/);
+
 const cell=await readActivity(file({...base,verified:true,control:'not allowed'}),unexpected);
 assert.deepEqual(cell,{title:base.title,prompt:base.prompt,points:1,type:'plantcell',targets:base.targets,partial:false});
 const weighted={...base,targets:['nucleus','chloroplast'],partial:true,partWeights:{chloroplast:3,nucleus:1}};
