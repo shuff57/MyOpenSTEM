@@ -507,6 +507,12 @@ def check_teacher_results(browser):
     counts = [text.replace(" \u00b7 Results", "") for text in page.locator(".stem-counts").all_inner_texts()]
     # open now first, then what comes later, then past due, each in the class's own order
     assert counts == ["4 of 8 finished", "0 of 8 finished", "6 of 8 finished", "5 of 8 finished"], counts
+    finished = page.locator(".stem-counts", has_text="6 of 8 finished")
+    assert "Results" in finished.inner_text()
+    finished.click()
+    page.wait_for_url("**/isolateassessgrade.php?cid=1&aid=1")
+    page.locator(".stem-who").wait_for()
+    go(page, "/course/course.php?cid=1")
     assert [" ".join(text.split()) for text in page.locator(".stem-work-grade").all_inner_texts()] == ["4 to grade"], \
         "what waits is not beside its assignment"
     page.locator("#centercontent").get_by_role("link", name="Slope and intercept quiz", exact=True).click()
@@ -861,6 +867,8 @@ def check_may_need_help(browser):
     assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
     rule = page.locator("details.stem-help-rule")
     assert not rule.locator("p").is_visible(), "the listing rule is open before anyone asks: " + path
+    rule.locator("summary").click()
+    assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
@@ -4627,6 +4635,7 @@ def check_join_focus(browser):
         assert page.locator(".stem-workspace-brand[aria-current=location]").is_visible()
         assert page.locator(".breadcrumb a[href='index.php']").count() == 0
         assert "12-sunny or just 12" in page.locator("#cid-note").inner_text()
+        assert "secret word" in page.locator("#cid-note").inner_text() and "dash" in page.locator("#cid-note").inner_text()
         if page.locator("select#courseselect").count() == 0:
             assert page.locator("#cid:focus").count() == 1
         database("INSERT INTO imas_tutors (userid,courseid,section,hidefromcourselist) SELECT id,2,'',1 FROM imas_users WHERE SID='kmorgan'")
@@ -8789,6 +8798,7 @@ def check_practice_said_on_the_card(browser):
         go(page, path)
         card = page.locator(".midwrapper li", has=page.get_by_role("link", name=re.compile("^Practice")))
         assert card.count() == 1 and "Practice doesn’t change your grade" in card.inner_text(), (path, card.all_inner_texts())
+        assert "extension" in card.inner_text(), (path, card.inner_text())
     context.close()
 
 

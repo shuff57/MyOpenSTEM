@@ -897,8 +897,8 @@ function stemHelpCount($n)
 /** What puts a student on that list */
 function stemHelpRule()
 {
-    return _('Two or more past-due assignments missing or not finished (one, if nothing is graded yet), or under 60% of the points on finished, graded work.')
-        . ' ' . _('Most urgent first.')
+    return _('Students with more overdue assignments come first. Ties go to the lower average on finished, graded work.')
+        . ' ' . _('The list includes students with two or more overdue assignments (one if nothing is graded yet) or less than 60% of the points on finished, graded work.')
         . ' ' . _('The percent in the gradebook also counts work that is not finished or graded, so it can be lower.');
 }
 

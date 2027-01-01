@@ -685,6 +685,9 @@ function stemMissedRows($missed, $root, $classes)
             $does[] = [$root . $m['url'], _('Open quiz')];
         } else if (!empty($m['url'])) {
             $does[] = [$root . $m['url'], _('Practice')];
+            if ($ask !== '') {
+                $meta[] = _('You need an extension to turn this in');
+            }
             $meta[] = _('Practice doesn’t change your grade');
         }
         $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', count($does) - 1);
