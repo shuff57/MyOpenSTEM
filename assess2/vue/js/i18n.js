@@ -814,7 +814,7 @@ gradebook-undo_ask = { $n ->
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
 gradebook-waited = { $n } seconds so far.
-gradebook-retry_in = Retry in { $n } s if needed with “Try again”.
+gradebook-retry_in = Retry in { $n } s if needed. Choose “Try again”.
 gradebook-retry_soon = If saving takes { $n } seconds, you can choose Try again.
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->
