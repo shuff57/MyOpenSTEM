@@ -2681,24 +2681,42 @@ class AssessRecord
 
     list($stuanswers, $stuanswersval) = $this->getStuanswers($ver, $tryToShow);
     list($scorenonzero, $scoreiscorrect) = $this->getScoreIsCorrect($ver);
-    // If the student saved an edit and then put the exact checked answer back, resume
-    // that check. Otherwise the player treats the restored value as a new response.
-    // Compare text exactly (a choice index can also be an integer). Only touch this
-    // display copy, leaving the draft, entered work, score and attempt history intact.
+    // A saved edit can sit on top of a checked answer. If it matches, resume that check;
+    // otherwise the player treats the restored value as a new response. If it differs,
+    // keep showing the edit and tell the player what was checked, so that putting it
+    // back is no change there either. Neither touches the draft, entered work, score
+    // or attempt history.
     $restoredCheck = false;
+    $checkedType = null;
     $savedAnswer = $autosave['stuans'][0] ?? null;
     $lastAnswer = $stuanswers[$qn + 1] ?? null;
     if (!$clearans && $ver === 'last' && $tryToShow === 'last' && $numPartsAutosave === 1 &&
-        is_scalar($savedAnswer) && is_scalar($lastAnswer) && (string)$savedAnswer !== '' &&
-        (string)$savedAnswer === (string)$lastAnswer && empty($qver['useda11yalt']) &&
+        is_scalar($savedAnswer) && is_scalar($lastAnswer) && empty($qver['useda11yalt']) &&
         empty($qsettings['jump_to_answer']) && empty($qsettings['showwork']) &&
         $this->assess_info->getSetting('submitby') === 'by_question' &&
         $this->assess_info->getSetting('displaymethod') === 'skip' &&
         $this->assess_info->getSetting('showscores') === 'during') {
       $type = $this->assess_info->getQuestionSetData($qsettings['questionsetid'])['qtype'] ?? '';
       if (in_array($type, ['number', 'string', 'calculated', 'numfunc', 'choices', 'multans'], true)) {
-        unset($autosave['stuans'][0]);
-        $restoredCheck = true;
+        // Compare text exactly (a choice index can also be an integer).
+        $saved = (string)$savedAnswer;
+        $last = (string)$lastAnswer;
+        // Timed homework stays as it was: time running out sends what differs from the
+        // checked answer, and would leave an older saved edit to be scored instead.
+        $timed = !empty($this->assess_info->getSetting('timelimit'));
+        if ($type === 'multans' && !$timed) {
+          // A draft lists the ticked boxes as shown on screen; a checked answer is sorted.
+          $saved = explode('|', $saved);
+          $last = explode('|', $last);
+          sort($saved);
+          sort($last);
+        }
+        if ($saved === $last) {
+          unset($autosave['stuans'][0]);
+          $restoredCheck = true;
+        } else if (!$timed) {
+          $checkedType = $type;
+        }
       }
     }
     $autosaves = [];
@@ -2905,8 +2923,35 @@ class AssessRecord
     if ($usedAutosave || $restoredCheck) {
       $out['autosave_timeactive'] = $autosave['timeactive'];
     }
+    // After the render, which records the order the choices are shown in.
+    if ($checkedType !== null) {
+      $boxes = $this->checkedBoxValues($qn, $checkedType, (string)$lastAnswer);
+      if ($boxes) {
+        $out['checked_boxes'] = $boxes;
+      }
+    }
     return $out;
 
+  }
+
+  /**
+   * What a single-part question's inputs held for a checked answer, by input name.
+   * Choice answers are stored by their place in the question, and shown shuffled.
+   */
+  private function checkedBoxValues($qn, $type, $answer) {
+    if ($type !== 'choices' && $type !== 'multans') {
+      return ["qn$qn" => $answer];
+    }
+    $shown = array_map('strval', $_SESSION['choicemap'][$this->curAid][$qn] ?? []);
+    $boxes = [];
+    foreach ($type === 'multans' ? explode('|', $answer) : [$answer] as $choice) {
+      $i = array_search($choice, $shown, true);
+      if ($i === false) {
+        return [];
+      }
+      $boxes[$type === 'multans' ? "qn{$qn}[$i]" : "qn$qn"] = (string)$i;
+    }
+    return $boxes;
   }
 
   private function parseScripts($html) {
