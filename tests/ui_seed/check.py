@@ -698,6 +698,8 @@ def check_teacher_screens_lead(browser):
         trouble = page.locator(".stem-trouble")
         assert trouble.locator("li").count() == 8 and trouble.locator("li:visible").count() == 5
         assert trouble.locator("h3:visible").count() == 2, "each question group should name its assignment"
+        for name in ("Match slope", "Sign of the slope"):
+            assert "Option selected" in trouble.locator("li", has_text=name).inner_text(), (size, name)
         assert trouble.locator("li").first.locator("span").first.inner_text().startswith("Question ")
         assert page.locator(".stem-gb-key").is_visible()
         first = trouble.locator("li").first
@@ -885,6 +887,7 @@ def check_may_need_help(browser):
     rule.locator("summary").click()
     assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
+    assert "no scores on finished work" in rows[0] and "no scores on finished work" not in rows[1], rows
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
     path = "/course/gradebook.php?cid=1"
@@ -1590,6 +1593,10 @@ def check_own_feedback(browser):
         # what to look at again comes first, with the teacher's words before the way to the answer and one filled button
         assert [plain(head).strip() for head in page.locator(".gb-group").all()] == ["To look at again (1)", "Right (4)"], size
         note, key = page.locator("#qwrap4 .gb-teachersaid"), page.locator("#qwrap4 .keybtn")
+        assert "Teacher feedback on this assignment" in plain(page.locator("#fblbltop")), size
+        assert "Teacher feedback on question 4" in plain(note), size
+        practice = page.locator("#qwrap4 .gb-practice")
+        assert note.bounding_box()["y"] < practice.bounding_box()["y"] < key.bounding_box()["y"], size
         assert note.bounding_box()["y"] < key.bounding_box()["y"], size + ": the answer is offered before the hint"
         assert note.bounding_box()["y"] < page.locator("#questionwrap3").bounding_box()["y"], size + ": the note is below all the choices"
         if size == "phone":
