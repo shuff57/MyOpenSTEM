@@ -1,5 +1,5 @@
 import {zoomControl} from './stemstudio-figure-preview.js?v=2';
-import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=8';
+import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=9';
 
 // Only the server stores a durable copy. Keep undo history private to this tab.
 export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue, onApprovalIssues}) {
@@ -176,7 +176,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                     renderEngineCheck(content,check,{student:true,index:active});
                     if (isActivity(item)) {
                         try {
-                            await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length});
+                            await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length,grid:item.grid,show:item.showMeasurements});
                         } catch {
                             if (ticket!==request) return;
                             const where = item.type==='figuretarget' ? 'Edit target areas, then Try as student' : 'Try as student';

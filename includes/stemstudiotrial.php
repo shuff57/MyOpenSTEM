@@ -4,7 +4,7 @@ require_once __DIR__.'/stemstudioauthor.php';
 require_once __DIR__.'/../assess2/AssessStandalone.php';
 // As with the engine itself, register these native macros once on this
 // endpoint. A trial may then restore its request state between attempts.
-loadlibrary('figurepoints,figureline,figuretarget,plantcell,figureviews,stemstudioquantity,units');
+loadlibrary('figurepoints,figureline,figuregrid,figuretarget,plantcell,figureviews,stemstudioquantity,units');
 
 // The only permitted inputs are the answer boxes the native engine built for
 // this question. A checkbox group travels as a dense list of selected values.
@@ -116,7 +116,7 @@ function stemStudioTrial(PDO $db,array $item,array $responses,bool $canGradeAxes
         throw new InvalidArgumentException(_('Use the answer fields in the current preview.'));
     $pooled=array_key_exists('bestOf',$item);
     $basic=['number','string','numfunc','chemeqn','choices','multans','matching','essay'];
-    $supported=[...$basic,'plot','multipart','table','figuretarget','plantcell','figureviews'];
+    $supported=[...$basic,'plot','multipart','table','figuregrid','figuretarget','plantcell','figureviews'];
     $unsupported=_('Trial scoring is unavailable for this question type.');
     if (!in_array($item['type']??null,$supported,true)) throw new InvalidArgumentException($unsupported);
     if ($item['type']==='multipart') {

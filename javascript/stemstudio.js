@@ -2,10 +2,10 @@
 
 import {worksheetStudio} from './stemworksheet.js?v=33';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=8';
+import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=9';
 import {awaitsApproval,choiceFields,clearWorksheetCheck,partLimit,progressText,reviewMessage,reviewSummary} from './stemstudio-review.js?v=3';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=14';
+import {draftSession} from './stemstudio-session.js?v=15';
 import {draftRecovery} from './stemstudio-recovery.js?v=5';
 import {builder} from './stemstudio-builder.js?v=50';
 import {draftChecks} from './stemstudio-checks.js?v=4';
@@ -413,7 +413,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             invalidateDraft();
             editAt({...target, control:'[data-question-type]'});
         }
-        if (isActivity(item)) node('strong',item.type === 'plantcell' ? 'Identify plant structures' : item.type === 'figuretarget' ? 'Mark a location' : 'Compare figures',controls);
+        if (isActivity(item)) node('strong',item.type === 'plantcell' ? 'Identify plant structures' : item.type === 'figuretarget' ? 'Mark a location' : item.type === 'figuregrid' ? 'Make a shape on a grid' : 'Compare figures',controls);
         else if (pooled && item.type==='number') node('strong','Numeric answer',controls);
         else field(controls, 'Type', item.type, changeType, {choices: part ?
             Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot', 'table'].includes(key))) : types}).dataset.questionType = '';
@@ -479,7 +479,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
                 {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
             if (!item.figure && !item.diagram && !item.bestOf && chartable.includes(item.type)) editChart(item, options);
         }
-        if (isActivity(item)) editActivity(item,card);
+        if (isActivity(item)) editActivity(item,card,prompt);
         else if (!part) editor.figureEditor(item,card);
         if (item.type==='multipart' && (item.bestOf || (item.parts?.length>=2 && item.parts.length<=6 && item.parts.every(p=>p.type==='number')))) {
             optionalScoring(item, card, {node,field,invalidateDraft,renderDraft});

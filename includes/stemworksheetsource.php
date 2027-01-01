@@ -240,7 +240,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $issue = '';
     if (($scripts && (!$pie || !str_contains($html, 'worksheet-pie'))) || str_contains($html, 'worksheet-unsupported') ||
         in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
-        preg_match('/\b(?:plantcellsetup|figureviewssetup|figuretargetsetup|loadlibrary\(["\'](?:figuretarget|figureviews|plantcell)["\'])/i', $control) ||
+        preg_match('/\b(?:plantcellsetup|figureviewssetup|figuretargetsetup|figuregridsetup|loadlibrary\(["\'](?:figuregrid|figuretarget|figureviews|plantcell)["\'])/i', $control) ||
         (str_contains($raw, 'studio-chart') && !preg_match('~<(?:img|table)\b~i', $html))) {
         $issue = 'interactive';
     }
