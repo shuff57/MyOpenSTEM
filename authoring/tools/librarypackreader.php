@@ -28,9 +28,14 @@ function loadImportParser(): void {
     $writer = importerFunction($source, $tokens, 'writeq');
     // Return each row at the database boundary. No question or workspace
     // bytes enter the PHP source, only function definitions from importlib.php.
-    $questions = str_replace($writer, 'function writeq($qd, $rights, $qn) { return $qd; }', $questions, $count);
+    $questions = str_replace($writer, '', $questions, $count);
     if ($count !== 1 || str_contains($libs . $questions, '$DBH')) {
         throw new RuntimeException('cannot isolate the offline import parser');
     }
+    $questions = str_replace('writeq(', 'captureLibraryQuestion(', $questions);
     eval($libs . "\n" . $questions);
+}
+
+function captureLibraryQuestion(array $question, $rights, $number): array {
+    return $question;
 }

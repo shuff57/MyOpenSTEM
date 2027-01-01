@@ -71,7 +71,7 @@ function publishStemLibraryPacks(PDO $db, int $courseId, array $files): array {
             'solutionopts', 'extref', 'license', 'ancestorauthors', 'otherattribution'];
         $columns = implode(',', $fields);
         $placeholders = implode(',', array_fill(0, count($fields), '?'));
-        $find = $db->prepare("SELECT id,ownerid,userights,deleted,$columns FROM imas_questionset WHERE uniqueid=?");
+        $find = $db->prepare("SELECT id,ownerid,userights,deleted,$columns FROM imas_questionset WHERE uniqueid=? FOR UPDATE");
         $add = $db->prepare("INSERT INTO imas_questionset
             (uniqueid,adddate,lastmoddate,ownerid,userights,isrand,ancestors,$columns)
             VALUES (?,?,?,?,2,?,'',$placeholders)");
