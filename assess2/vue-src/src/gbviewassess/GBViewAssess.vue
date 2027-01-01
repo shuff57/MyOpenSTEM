@@ -2744,6 +2744,12 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     padding-inline: .25rem;
     white-space: nowrap;
   }
+  /* Longer translated labels can use two lines instead of widening the page. */
+  #app .gbmainview .gb-quick button:lang(de) {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   /* the dots stand beside the name; the count, or the steps between students, take the next line */
   .stem-paper-shell .gbmainview .gb-head {
     padding-inline-end: 0;
@@ -2930,7 +2936,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
   #app .gb-savebar > .gb-saved:has(.gb-change) {
-    padding-block: .375rem;
+    min-block-size: 2.75rem;
   }
   /* Keep the action the same width during a save. */
   .gb-savebar > .primary {
@@ -2975,6 +2981,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     padding: 0;
     padding-inline-start: .5rem;
     text-align: center;
+  }
+  #app .gb-savebar .gb-change:lang(de) {
+    min-inline-size: 5.75rem;
   }
   .gb-savebar .gb-saved:has(> .gb-change) {
     font-size: .9375rem;
@@ -3044,6 +3053,9 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     margin: .75rem;
   }
   /* Allow room for the outlined student picker and the full score warning. */
+  .gb-teacher .bigquestionwrap:has(.gb-quick) .scrollpane .questionwrap {
+    margin-block: .375rem;
+  }
   .gb-questions.gb-teacher .bigquestionwrap:has(.gb-quick) .questionpane > .question {
     margin-block: .5rem;
   }
@@ -3077,7 +3089,8 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
 }
 @media (min-width: 641px) and (max-width: 767px) {
-  .gb-savebar > .gb-saved {
+  #app .gb-savebar > .gb-saved,
+  #app .gb-savebar > .gb-saved:has(.gb-change) {
     min-block-size: 3.875rem;
     align-content: center;
   }
@@ -3139,9 +3152,6 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-teacher .scrollpane .questionwrap {
     margin: .5rem;
-  }
-  .gb-teacher .bigquestionwrap:has(.gb-quick) .scrollpane .questionwrap {
-    margin-block: .375rem;
   }
   .gb-teacher .question .toppad > div.gb-answername {
     margin-block-start: .25rem;
