@@ -2,7 +2,7 @@
 
 import {worksheetStudio} from './stemworksheet.js?v=33';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=9';
+import {activityTools,isActivity,reviewActivityPictures,startActivityPreview} from './stemstudio-activities.js?v=9';
 import {awaitsApproval,choiceFields,clearWorksheetCheck,partLimit,progressText,reviewMessage,reviewSummary} from './stemstudio-review.js?v=3';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=15';
@@ -663,6 +663,13 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         if (Number.isInteger(index)) rendered.querySelector('.question[role="region"]')?.setAttribute('aria-label','Question '+(index+1));
         renderWorksheetTex?.(rendered);
         window.rendermathnode?.(rendered);
+        // The live view and the checked draft each need their own answer field.
+        const source = student && state.draft.questions[index];
+        if (source?.type === 'figuregrid') {
+            startActivityPreview(rendered, source).catch(() => {
+                node('p', 'Static preview. Choose Try as a student in the grid editor to practice.', card);
+            });
+        }
         // Graph scripts draw on page load; these were added afterwards, once the card is on the page.
         requestAnimationFrame(() => {
             window.drawPics?.(rendered);

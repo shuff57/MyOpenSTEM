@@ -373,14 +373,15 @@ function loadPlant() {
 // The HTML sanitizer removes generated IDs. Give this rendering its own
 // IDs rather than binding to another preview's answer field on the page.
 let previewNumber = 0;
-export async function startActivityPreview(rendered, {type, slider, count, grid, show}) {
+export async function startActivityPreview(rendered, {type, slider, count, grid, showMeasurements}) {
     const answer = rendered.querySelector('input[name="qn0"]');
     const id = 'studio_activity_' + (++previewNumber);
     let host, start;
     if (type === 'figuregrid') {
         host = answer?.closest('p')?.previousElementSibling;
         start = () => {
-            window.FigureGrid.attach(host,answer,grid,show);
+            answer.removeAttribute('name');
+            window.FigureGrid.attach(host,answer,grid,showMeasurements);
             if (host.querySelector('.fg-board')) host.dataset.ready = '1';
         };
     } else if (type === 'figuretarget') {

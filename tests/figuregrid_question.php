@@ -136,5 +136,10 @@ foreach ([['measure'=>'length'],['measure'=>[]],['measure'=>'Area'],['weight'=>0
     rejectGrid(['criteria'=>[$badRule+$area]]+$item);
 foreach ([['prompt'=>' '],['worksheetImport'=>true],['diagram'=>['id'=>'circle']],['pin'=>true],
     ['figure'=>'circle'],['variants'=>'a,1'],['bestOf'=>1]] as $badItem) rejectGrid($badItem+$item);
+require_once __DIR__.'/../includes/stemstudiotrial.php';
+foreach (['3,7,8,13,13,3'=>0.25,'3,8,8,13,13,3'=>1.0,'0,6,6,11,10,0'=>0.0] as $response=>$expected) {
+    $trial=stemStudioTrial($DBH,$item,['qn0'=>$response],true);
+    gridAssert($trial['parts'][0]['credit']===$expected,'Unexpected grid trial credit');
+}
 gridAssert(!preg_match('/Caught error|Warning|Notice|Deprecated/',$engineNoise),substr($engineNoise,0,500));
 echo "$checks grid grading, privacy and compiler checks passed\n";

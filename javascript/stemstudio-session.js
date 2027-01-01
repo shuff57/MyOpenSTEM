@@ -174,9 +174,10 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                 }
                 else {
                     renderEngineCheck(content,check,{student:true,index:active});
+                    if (item.type==='figuregrid') return;
                     if (isActivity(item)) {
                         try {
-                            await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length,grid:item.grid,show:item.showMeasurements});
+                            await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length});
                         } catch {
                             if (ticket!==request) return;
                             const where = item.type==='figuretarget' ? 'Edit target areas, then Try as student' : 'Try as student';
