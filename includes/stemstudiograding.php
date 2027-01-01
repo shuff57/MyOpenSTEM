@@ -144,7 +144,7 @@ GUIDANCE;
 When a criterion names a specific rule, theorem, reason or method, award it only if the response relies on that one or an equivalent. A response that cites a different or invalid rule, even while stating the same conclusion, earns no credit for that criterion. Score each criterion independently and do not give credit for a conclusion that rests on invalid reasoning.
 GUIDANCE;
     }
-    $input = ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['html']), 0, 6500),
+    $input = ['part' => $part + 1, 'question' => mb_substr(stemStudioRubricQuestionText($render['html'], [$part]), 0, 6500),
         'response' => $context['response'], 'rubric' => $criteria];
     $decision = stemStudioDecisionGrade($input);
     $reply = $decision ?? stemStudioModel($instruction, $input, 'grade', $schema);

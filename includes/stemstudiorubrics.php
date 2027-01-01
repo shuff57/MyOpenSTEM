@@ -234,9 +234,9 @@ function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = n
     return $questions;
 }
 
-function stemStudioRubricDraftExample(array $render, array $parts, array $weights, float $points): array {
+function stemStudioRubricQuestionText(string $html, array $parts): string {
     $doc = new DOMDocument();
-    $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' . $render['html'] . '</body></html>',
+    $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>',
         LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($doc);
     foreach ($xpath->query('//*[@data-studio-sketch-root]') as $board) {
@@ -256,6 +256,10 @@ function stemStudioRubricDraftExample(array $render, array $parts, array $weight
             $input->parentNode->replaceChild($doc->createTextNode(' [Written answer for part ' . ($part + 1) . '] '), $input);
         }
     }
+    return stemStudioPlain($doc->saveHTML());
+}
+
+function stemStudioRubricDraftExample(array $render, array $parts, array $weights, float $points): array {
     $partDetails = [];
     $totalWeight = array_sum($weights);
     foreach ($parts as $part) {
@@ -264,7 +268,7 @@ function stemStudioRubricDraftExample(array $render, array $parts, array $weight
             'maximum_points' => $totalWeight > 0 ? round($points * ($weights[$part] ?? 0) / $totalWeight, 4) : $points,
             'teacher_answer' => is_string($answer) ? mb_substr(stemStudioPlain($answer), 0, 1200) : ''];
     }
-    return ['question' => mb_substr(stemStudioPlain($doc->saveHTML()), 0, 7000), 'written_parts' => $partDetails];
+    return ['question' => mb_substr(stemStudioRubricQuestionText($render['html'], $parts), 0, 7000), 'written_parts' => $partDetails];
 }
 
 function stemStudioDraftRubrics(PDO $db, AssessInfo $info, int $qid, int $questionSetId): array {
