@@ -764,6 +764,7 @@ gradebook-correct_answer = Correct answer:
 gradebook-no_credit = No credit
 gradebook-half_credit = Half credit
 gradebook-position = {$done} of {$total} graded
+gradebook-choose_student = Choose student
 gradebook-all_graded = That was the last one waiting.
 gradebook-score_so_far = {$score} so far
 gradebook-look_again = To look at again ({$n})
@@ -810,6 +811,7 @@ gradebook-undo_ask = { $n ->
     }
 gradebook-waited = { $n } seconds so far.
 gradebook-retry_in = Retry in { $n } s if needed
+gradebook-retry_soon = If saving takes { $n } seconds, you can choose Try again.
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->
    [one] Saving { $name }’s score

@@ -1935,6 +1935,87 @@ def check_grading_reach(browser):
         context.close()
 
 
+def check_choose_waiting_student(browser):
+    """The progress row opens the grading list and protects a score in progress."""
+    for size, width in (("phone", 320), ("phone", 390), ("laptop", 1280)):
+        context, page = open_page(browser, size, "rrivera")
+        try:
+            page.set_viewport_size({"width": width, "height": SIZES[size][1]})
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=11&from=waiting&of=4")
+            choose = page.locator(".gb-left").get_by_role("link", name="Choose student")
+            choose.wait_for()
+            assert overflow(page) <= 0 and choose.bounding_box()["height"] >= 44, width
+            assert choose.evaluate("""e => {
+                const r = e.getBoundingClientRect();
+                return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.x + r.width/2, y)));
+            }"""), width
+            page.locator("#scorebox0").fill("7")
+            choose.click()
+            page.get_by_role("dialog").get_by_role("button", name="Stay", exact=True).click()
+            assert page.locator("#scorebox0").input_value() == "7"
+            choose.click()
+            page.get_by_role("dialog").get_by_role("button", name="Leave without saving").click()
+            page.wait_for_url("**/course/report-ungraded.php?cid=1&of=4")
+            rows = page.locator(".stem-waiting li")
+            assert rows.count() == 4, width
+            rows.filter(has_text="Priya Nair").get_by_role("link").first.click()
+            page.wait_for_url("**/gbviewassess.php?*uid=7&from=waiting*")
+            page.locator(".gb-head h1").filter(has_text="Priya Nair").wait_for()
+            assert "Priya Nair" in plain(page.locator("h1"))
+
+            # Two already graded and four still waiting. Either list route should keep the total.
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&from=waiting&of=6")
+            choose.wait_for()
+            assert "2 of 6 graded" in plain(page.locator(".gb-left"))
+            choose.click()
+            page.wait_for_url("**/course/report-ungraded.php?cid=1&of=6")
+            assert "of=6" in page.locator(".stem-waiting-head a.abutton").first.get_attribute("href")
+            rows.filter(has_text="Noah Kim").get_by_role("link").first.click()
+            page.locator(".gb-head h1").filter(has_text="Noah Kim").wait_for()
+            assert "2 of 6 graded" in plain(page.locator(".gb-left"))
+        finally:
+            context.close()
+
+
+def check_save_when_choosing_student(browser):
+    """Saving while leaving the first student keeps that grade in the round's progress."""
+    def check_return(via, save_first):
+        context, page = open_page(browser, "phone", "rrivera")
+        try:
+            go(page, "/course/report-ungraded.php?cid=1")
+            page.locator(".stem-waiting a", has_text="Noah Kim").click()
+            page.locator("#scorebox0").fill("7")
+            if save_first:
+                save_here(page)
+                page.locator(".gb-saved", has_text=SAVED).wait_for()
+            if via == "choose":
+                page.get_by_role("link", name="Choose student").click()
+            elif via == "breadcrumb":
+                page.locator(".breadcrumb a", has_text="Grade work").click()
+            else:
+                page.locator(".gb-more-top > summary").click()
+                page.locator(".gb-more-top").get_by_role("button", name="Back to Grade work").click()
+            if not save_first:
+                page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+            page.wait_for_url("**/course/report-ungraded.php?cid=1&of=4")
+            assert record(2, 11)[0] == 7 and page.locator(".stem-waiting li").count() == 3
+            page.locator(".stem-waiting a", has_text="Priya Nair").click()
+            page.locator(".gb-head h1").filter(has_text="Priya Nair").wait_for()
+            assert "1 of 4 graded" in plain(page.locator(".gb-left"))
+            assert page.locator(".breadcrumb a", has_text="Grade work").get_attribute("href").endswith("cid=1&of=4")
+            assert page.evaluate("window.exiturl").endswith("cid=1&of=4")
+        finally:
+            context.close()
+
+    try:
+        for route in ("choose", "breadcrumb", "menu"):
+            for save_first in (False, True):
+                restore()
+                check_return(route, save_first)
+    finally:
+        restore()
+
+
 def check_grading_stands_still(browser):
     """What a grader presses stays where it was: the note about the last save, and a slow save, take room that was there.
     From the first moment of a save the bar names whose score it is.
@@ -2002,6 +2083,9 @@ def check_grading_stands_still(browser):
                 page.clock.run_for(5000)
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
+                assert "Retry in" in plain(bar.locator(".gb-saved")), "countdown should be beside the save message"
+                assert "you can choose Try again" in plain(bar.locator(".gb-saved .sr-only"))
+                assert not page.locator(".gb-left .gb-choose").get_attribute("href"), "the teacher can leave a pending save"
                 assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)
                 assert page.get_by_role("button", name="Try again").count() == 0
                 page.clock.run_for(5000)
