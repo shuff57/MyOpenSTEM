@@ -1979,22 +1979,39 @@ def check_choose_waiting_student(browser):
 
 def check_save_when_choosing_student(browser):
     """Saving while leaving the first student keeps that grade in the round's progress."""
-    try:
-        restore()
+    def check_return(via, save_first):
         context, page = open_page(browser, "phone", "rrivera")
-        go(page, "/course/report-ungraded.php?cid=1")
-        page.locator(".stem-waiting a", has_text="Noah Kim").click()
-        page.locator("#scorebox0").fill("7")
-        page.get_by_role("link", name="Choose student").click()
-        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
-        page.wait_for_url("**/course/report-ungraded.php?cid=1&of=4")
-        assert record(2, 11)[0] == 7 and page.locator(".stem-waiting li").count() == 3
-        page.locator(".stem-waiting a", has_text="Priya Nair").click()
-        page.locator(".gb-head h1").filter(has_text="Priya Nair").wait_for()
-        assert "1 of 4 graded" in plain(page.locator(".gb-left"))
-        assert page.locator(".breadcrumb a", has_text="Grade work").get_attribute("href").endswith("cid=1&of=4")
-        assert page.evaluate("window.exiturl").endswith("cid=1&of=4")
-        context.close()
+        try:
+            go(page, "/course/report-ungraded.php?cid=1")
+            page.locator(".stem-waiting a", has_text="Noah Kim").click()
+            page.locator("#scorebox0").fill("7")
+            if save_first:
+                save_here(page)
+                page.locator(".gb-saved", has_text=SAVED).wait_for()
+            if via == "choose":
+                page.get_by_role("link", name="Choose student").click()
+            elif via == "breadcrumb":
+                page.locator(".breadcrumb a", has_text="Grade work").click()
+            else:
+                page.locator(".gb-more-top > summary").click()
+                page.locator(".gb-more-top").get_by_role("button", name="Back to Grade work").click()
+            if not save_first:
+                page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+            page.wait_for_url("**/course/report-ungraded.php?cid=1&of=4")
+            assert record(2, 11)[0] == 7 and page.locator(".stem-waiting li").count() == 3
+            page.locator(".stem-waiting a", has_text="Priya Nair").click()
+            page.locator(".gb-head h1").filter(has_text="Priya Nair").wait_for()
+            assert "1 of 4 graded" in plain(page.locator(".gb-left"))
+            assert page.locator(".breadcrumb a", has_text="Grade work").get_attribute("href").endswith("cid=1&of=4")
+            assert page.evaluate("window.exiturl").endswith("cid=1&of=4")
+        finally:
+            context.close()
+
+    try:
+        for route in ("choose", "breadcrumb", "menu"):
+            for save_first in (False, True):
+                restore()
+                check_return(route, save_first)
     finally:
         restore()
 

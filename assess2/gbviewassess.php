@@ -128,7 +128,7 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
   }
   if ($from=='waiting' || !empty($list)) {
     echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
-    echo '&gt; <a href="' . Sanitize::encodeStringForDisplay($imasroot . $waitingPath) . '">' . _('Grade work') . '</a> &gt; ';
+    echo '&gt; <a id="gb-waiting-list" href="' . Sanitize::encodeStringForDisplay($imasroot . $waitingPath) . '">' . _('Grade work') . '</a> &gt; ';
   } else if ($stu>0) {
     echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
     echo "&gt; <a href=\"$imasroot/course/gradebook.php?stu=$stu&cid=$cid\">"._('Student Detail')."</a> &gt; ";

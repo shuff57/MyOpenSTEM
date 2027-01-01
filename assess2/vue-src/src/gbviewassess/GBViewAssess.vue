@@ -1936,6 +1936,19 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    dirty (changed) {
+      // The first answer has no round size in its URL. Once editing starts, either
+      // return link can save that answer, shrinking the list before it loads.
+      if (changed && this.nextWaiting) {
+        const list = document.getElementById('gb-waiting-list');
+        if (list) {
+          list.href = this.waitingUrl;
+        }
+        if (this.fromWaiting && this.hasExit) {
+          window.exiturl = this.waitingUrl;
+        }
+      }
+    },
     orderUnknown (unknown) {
       if (unknown) {
         this.$nextTick(() => this.$refs.refreshAttempts?.focus());
