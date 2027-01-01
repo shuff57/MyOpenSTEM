@@ -8829,14 +8829,26 @@ def check_missed_work_options(browser):
             assert page.locator("form [name=confirm]").count() and page.get_by_role("button", name="Use LatePass").is_visible()
             assert database(ask="SELECT latepass FROM imas_students WHERE courseid=1 AND userid=4") == [[3]]
             assert database(ask="SELECT COUNT(*) FROM imas_exceptions WHERE userid=4 AND itemtype='A' AND assessmentid=2") == [[0]]
+        # The pass confirmation page refuses a pass that can no longer improve the score.
+        database("UPDATE imas_assessments SET exceptionpenalty=100,exceptionpenaltyinterval=0 WHERE id=2")
+        go(page, paths[0])
+        assert not check.count() and "extension" in card.inner_text()
         database("INSERT INTO imas_exceptions (userid,assessmentid,itemtype,startdate,enddate)"
                  " VALUES (4,2,'A',0,UNIX_TIMESTAMP()+3600)")
         go(page, paths[0])
         assert not card.count() and page.locator(".stem-todo-work", has_text="Explain your reasoning").is_visible()
-        database("UPDATE imas_exceptions SET enddate=UNIX_TIMESTAMP()-60 WHERE userid=4 AND assessmentid=2 AND itemtype='A'")
+        database("UPDATE imas_assessments SET exceptionpenalty=0 WHERE id=2",
+                 "UPDATE imas_exceptions SET enddate=UNIX_TIMESTAMP()-60 WHERE userid=4 AND assessmentid=2 AND itemtype='A'")
         go(page, paths[0])
         assert check.is_visible(), "no LatePass choice after the personal deadline"
-        database("UPDATE imas_courses SET msgset=2 WHERE id=1", "UPDATE imas_students SET latepass=0 WHERE userid=4 AND courseid=1")
+        database("UPDATE imas_courses SET msgset=2 WHERE id=1")
+        go(page, paths[0])
+        assert check.is_visible() and "Ask your teacher" in card.inner_text()
+        database("UPDATE imas_exceptions SET exceptionpenalty=100,exceptionpenaltyinterval=0 "
+                 "WHERE userid=4 AND assessmentid=2 AND itemtype='A'")
+        go(page, paths[0])
+        assert not check.count() and "Ask your teacher for an extension" in card.inner_text()
+        database("UPDATE imas_students SET latepass=0 WHERE userid=4 AND courseid=1")
         for path in paths:
             go(page, path)
             assert "Ask your teacher for an extension" in card.inner_text() and not check.count()

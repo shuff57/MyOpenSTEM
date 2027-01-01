@@ -224,7 +224,7 @@ function stemNamesForm($cid, $typed = '', $cancel = '', $alreadyHere = false)
     return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students"' . ($alreadyHere ? ' data-already-here' : '') . '>'
         . '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">'
         . '<label for="names">' . _('Type or paste your students’ names') . '</label>'
-        . '<p id="nameshelp">' . _('One student per line. If you put the last name first, follow it with a comma.') . '</p>'
+        . '<p id="nameshelp">' . _('First and last names, one student per line. Use a comma if the last name comes first.') . '</p>'
         . '<p class="noticetext stem-names-unread" role="alert" data-type="' . _('That file can’t be read here. In your spreadsheet, choose Save as or Download and pick CSV, then use that file.')
         . '" data-columns="' . _('That file has several columns, and none is named First name or Last name. Name two of them First name and Last name, then use it again.')
         . '" data-large="' . _('That file is too large for a class list.') . '" hidden></p>'
