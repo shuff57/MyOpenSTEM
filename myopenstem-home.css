@@ -279,7 +279,6 @@ body:has(.stem-home) {
     flex-flow: row nowrap;
     inline-size: auto;
     margin-block-end: 0;
-    margin-inline-end: calc(1rem + 1px);
 }
 
 @media (max-width: 480px) {

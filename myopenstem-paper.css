@@ -1269,6 +1269,14 @@ body.stem-guide {
     flex: 1 1 100%;
 }
 
+/* The assignment title already links the whole row to Results. */
+.stem-work-results {
+    color: var(--stem-action);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: .16em;
+}
+
 /* as tall as a finger in a line of 24 px, so that row is no taller than the others */
 .stem-paper-shell .midwrapper .stem-work-grade {
     position: relative;

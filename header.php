@@ -272,7 +272,7 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=123101">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=010201">';
     echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=123004">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
