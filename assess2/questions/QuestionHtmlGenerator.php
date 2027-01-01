@@ -627,6 +627,9 @@ class QuestionHtmlGenerator
                   $questionColor = '';
                 }
                 $answerBoxParams = new AnswerBoxParams();
+                if ($anstype === 'essay') {
+                    $varsForAnswerBoxGenerator['responseChecklist'] = $this->questionParams->getResponseChecklist($atIdx);
+                }
                 $answerBoxParams
                     ->setQuestionWriterVars($questionWriterVars)
                     ->setVarsForAnswerBoxGenerator($varsForAnswerBoxGenerator)
@@ -740,6 +743,9 @@ class QuestionHtmlGenerator
             }
 
             $answerBoxParams = new AnswerBoxParams();
+            if ($quesData['qtype'] === 'essay') {
+                $varsForAnswerBoxGenerator['responseChecklist'] = $this->questionParams->getResponseChecklist(0);
+            }
             $answerBoxParams
                 ->setQuestionWriterVars($questionWriterVars)
                 ->setVarsForAnswerBoxGenerator($varsForAnswerBoxGenerator)

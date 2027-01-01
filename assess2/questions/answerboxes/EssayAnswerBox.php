@@ -99,10 +99,26 @@ class EssayAnswerBox implements AnswerBox
         } else {
             $arialabel = $this->answerBoxParams->getQuestionIdentifierString() .
                 (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : '');
+            $checklist = $this->answerBoxParams->getVarsForAnswerBoxGenerator()['responseChecklist'] ?? null;
+            $describedBy = '';
+            if ($checklist !== null) {
+                $items = $checklist !== '' ? explode("\n", $checklist) : [
+                    _('Answer what this part asks.'),
+                    _('Include any reasoning, work, or evidence the prompt asks for.'),
+                ];
+                $id = 'qnchecklist' . $qn;
+                $out .= '<div class="response-checklist" id="' . $id . '"><strong>' .
+                    _('Response checklist') . '</strong><ul>';
+                foreach ($items as $item) {
+                    $out .= '<li>' . htmlspecialchars($item, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</li>';
+                }
+                $out .= '</ul></div>';
+                $describedBy = ' aria-describedby="' . $id . '"';
+            }
 
             if ($rows < 2) {
                 $out .= "<input type=\"text\" class=\"text $colorbox\" size=\"$cols\" name=\"qn$qn\" id=\"qn$qn\" value=\"" . Sanitize::encodeStringForDisplay($la) . "\" ";
-                $out .= 'aria-label="' . $arialabel . '" />';
+                $out .= 'aria-label="' . $arialabel . '"' . $describedBy . ' />';
             } else {
                 if ($colorbox != '') {$out .= '<div class="' . $colorbox . '">';}
                 $out .= "<textarea rows=\"$rows\" name=\"qn$qn\" id=\"qn$qn\" ";
@@ -114,7 +130,7 @@ class EssayAnswerBox implements AnswerBox
                 } else {
                     $out .= "cols=\"$cols\" ";
                 }
-                $out .= 'aria-label="' . $arialabel . '" ';
+                $out .= 'aria-label="' . $arialabel . '"' . $describedBy;
                 $out .= sprintf(">%s</textarea>\n", Sanitize::encodeStringForDisplay($la, $useeditor));
                 if ($colorbox != '') {$out .= '</div>';}
             }

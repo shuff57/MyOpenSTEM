@@ -1084,27 +1084,37 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         const list = byId('rubric-questions');
         list.replaceChildren();
         if (!questions.length) node('p', 'Add a written question to set a question or part rubric.', list);
-        state.rubricEditors = questions.map(({qid, questionSetId, label, parts}) => {
+        state.rubricEditors = questions.map(({qid, questionSetId, label, parts, responseParts = []}) => {
             const stored = overridesByQuestion[qid];
             const overrides = stored?.questionSetId === questionSetId ? stored : {};
             const row = node('details', null, list);
             row.className = 'studio-rubric-question';
             node('summary', label, row);
             const controls = node('div', null, row);
-            const editor = (label, value) => {
+            const editor = (label, value, limit = 3000) => {
                 const input = field(row, label, value, null, {rows: 3});
-                input.maxLength = 3000;
+                input.maxLength = limit;
                 return input;
             };
             const rubric = editor('Question rubric', overrides.rubric);
-            const partEditors = parts.map(part => [part, editor(`Part ${part + 1} rubric`, overrides.parts?.[part])]);
+            const checklist = responseParts.length
+                ? editor('Student checklist', overrides.checklist, 1200) : null;
+            const partEditors = [];
+            const partChecklists = [];
+            for (const part of parts) {
+                partEditors.push([part, editor(`Part ${part + 1} rubric`, overrides.parts?.[part])]);
+                if (responseParts.includes(part)) {
+                    partChecklists.push([part, editor(`Part ${part + 1} student checklist`, overrides.partChecklists?.[part], 1200)]);
+                }
+            }
             const targets = parts.length ? new Map(partEditors) : new Map([[0, rubric]]);
-            addRubricDraftTools(controls, qid, questionSetId, targets, parts.length > 0);
-            return {qid, questionSetId, rubric, partEditors};
+            const checklistTargets = new Map(parts.length ? partChecklists : (checklist ? [[0, checklist]] : []));
+            addRubricDraftTools(controls, qid, questionSetId, targets, checklistTargets, parts.length > 0);
+            return {qid, questionSetId, rubric, partEditors, checklist, partChecklists};
         });
     }
 
-    function addRubricDraftTools(controls, qid, questionSetId, targets, byPart) {
+    function addRubricDraftTools(controls, qid, questionSetId, targets, checklistTargets, byPart) {
         const actions = node('div', null, controls);
         actions.className = 'studio-actions';
         const status = node('p', null, controls);
@@ -1112,13 +1122,14 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         status.id = `studio-rubric-draft-status-${qid}`;
         status.setAttribute('role', 'status');
         const suggestions = node('div', null, controls);
-        const draftButton = button(root.dataset.rubricDraftLabel, actions, () => run('Drafting rubrics…', async () => {
+        const draftButton = button(checklistTargets.size ? 'Draft rubrics and checklists' : root.dataset.rubricDraftLabel,
+            actions, () => run('Drafting rubrics…', async () => {
             const {rubrics} = await api('draftRubrics', {qid, questionSetId});
             if (!Array.isArray(rubrics) || rubrics.length !== targets.size || rubrics.some(draft => !targets.has(draft.part))) {
                 throw new Error('The written parts changed. Reload the assignment to draft rubrics for the current parts.');
             }
             suggestions.replaceChildren();
-            for (const {part, text} of rubrics) {
+            for (const {part, text, checklist} of rubrics) {
                 const label = byPart ? `Part ${part + 1}` : 'Question';
                 const draft = node('div', null, suggestions);
                 draft.className = 'studio-rubric-draft';
@@ -1126,10 +1137,23 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
                 node('pre', text, draft);
                 button(`Use ${label.toLowerCase()} draft`, draft, () => {
                     targets.get(part).value = text;
-                    draft.remove();
+                    draft.hidden = true;
                     status.textContent = `${label} draft added to the editor. Save AI settings when you are ready.`;
                     targets.get(part).focus();
                 });
+                if (checklist && checklistTargets.has(part)) {
+                    const studentDraft = node('div', null, suggestions);
+                    studentDraft.className = 'studio-rubric-draft';
+                    node('strong', `${label} student checklist draft`, studentDraft);
+                    node('pre', checklist, studentDraft);
+                    button('Use student checklist', studentDraft, () => {
+                        const editor = checklistTargets.get(part);
+                        editor.value = checklist;
+                        studentDraft.remove();
+                        status.textContent = 'Checklist added to the editor. Review it before saving.';
+                        editor.focus();
+                    });
+                }
             }
             return 'Review the drafts and choose which ones to use.';
         }, `rubric-draft-status-${qid}`));
@@ -1138,11 +1162,16 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
     function readRubricOverrides(base = {}) {
         const overrides = {...base};
-        for (const {qid, questionSetId, rubric, partEditors} of state.rubricEditors) {
+        for (const {qid, questionSetId, rubric, partEditors, checklist, partChecklists} of state.rubricEditors) {
             const text = rubric.value.trim();
             const parts = Object.fromEntries(partEditors.map(([part, input]) => [part, input.value.trim()]).filter(([, value]) => value));
-            if (text || Object.keys(parts).length) overrides[qid] = {questionSetId, rubric: text, parts};
-            else delete overrides[qid];
+            const questionChecklist = checklist?.value.trim() ?? '';
+            const partGuidance = Object.fromEntries(partChecklists.map(([part, input]) => [part, input.value.trim()]).filter(([, value]) => value));
+            if (text || Object.keys(parts).length || questionChecklist || Object.keys(partGuidance).length) {
+                overrides[qid] = {questionSetId, rubric: text, parts, checklist: questionChecklist, partChecklists: partGuidance};
+            } else {
+                delete overrides[qid];
+            }
         }
         return overrides;
     }
@@ -1769,10 +1798,12 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             state.gradingEnabled = saved.document.grading;
             state.rubricOverrides = saved.document.rubricOverrides;
             event.target.elements.rubric.value = saved.document.rubric;
-            for (const {qid, rubric, partEditors} of state.rubricEditors ?? []) {
+            for (const {qid, rubric, partEditors, checklist, partChecklists} of state.rubricEditors ?? []) {
                 const stored = state.rubricOverrides[qid];
                 rubric.value = stored?.rubric ?? '';
                 for (const [part, input] of partEditors) input.value = stored?.parts?.[part] ?? '';
+                if (checklist) checklist.value = stored?.checklist ?? '';
+                for (const [part, input] of partChecklists) input.value = stored?.partChecklists?.[part] ?? '';
             }
             state.grades = [];
             byId('grade-items').replaceChildren();

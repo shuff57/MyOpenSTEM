@@ -247,6 +247,8 @@ verifyStudio(isset(stemStudioCheckDraft($DBH, ['questions' => [$essay]], true)[0
 $rubricExample = stemStudioRubricDraftExample($written, [1], $written['weights'], 5);
 verifyStudio(str_contains($rubricExample['question'], '[Written answer for part 2]') &&
     str_contains($rubricExample['question'], '[Figure: Displacement versus distance.'), 'Drafting examples identify the written answer and describe the figure');
+verifyStudio(str_contains(stemStudioRubricQuestionText($written['html'], [1]), 'Crests at 1 m and 5 m reach 3 cm.'),
+    'Grading input preserves the data in the wave figure description');
 verifyStudio($rubricExample['written_parts'][0]['maximum_points'] === 3.0, 'Drafting examples carry the written part value');
 $drafts = [
     ['part' => 2, 'criteria' => [['criterion' => 'Compare the crest positions', 'points' => 2]]],

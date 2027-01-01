@@ -5,6 +5,10 @@ require_once __DIR__.'/../includes/sanitize.php';
 require_once __DIR__.'/../includes/stemstudio.php';
 require_once __DIR__.'/../includes/stemstudiorubrics.php';
 require_once __DIR__.'/../assess2/AssessInfo.php';
+require_once __DIR__.'/../assess2/questions/models/QuestionParams.php';
+require_once __DIR__.'/../assess2/questions/answerboxes/AnswerBoxParams.php';
+require_once __DIR__.'/../assess2/questions/answerboxes/AnswerBoxFactory.php';
+require_once __DIR__.'/../assess2/questions/answerboxhelpers.php';
 $DBH=new PDO('sqlite::memory:');
 $myrights=40;
 $_SESSION=['graphdisp'=>1,'mathdisp'=>9,'userprefs'=>['graphdisp'=>1,'drawentry'=>1]];
@@ -55,6 +59,56 @@ $info->order=[1,2,3];
 $info->rows=[1=>$numeric,2=>$essay,3=>$written];
 $questions=stemStudioRubricQuestions($DBH,$info);
 rubricCheck(array_keys($questions)===[2,3],'Only written responses require rubrics');
+rubricCheck($questions[2]['responseParts']===[0], 'A written question offers a student checklist');
+$info->order[] = 4;
+$info->rows[4] = rubricRow(['type' => 'multipart', 'points' => 4, 'prompt' => 'Find a value and explain it.', 'parts' => [
+    ['type' => 'number', 'prompt' => 'State the value.', 'number' => '4', 'points' => 1],
+    ['type' => 'essay', 'prompt' => 'Explain how you found it.', 'points' => 3],
+]]);
+$mixed = stemStudioRubricQuestions($DBH, $info)[4] ?? [];
+rubricCheck(($mixed['responseParts'] ?? []) === [1], 'Only the essay part of a mixed question offers a checklist');
+$info->order = [1,2,3];
+$separate = stemStudioValidateRubricOverrides([2 => [
+    'questionSetId' => 2, 'rubric' => 'Private scoring detail | 2',
+    'checklist' => " Show your reasoning.\r\n\r\nUse evidence. ",
+]], $questions);
+rubricCheck($separate[2]['checklist'] === "Show your reasoning.\nUse evidence." &&
+    $separate[2]['rubric'] === 'Private scoring detail | 2', 'Public checklist and private rubric are saved independently');
+$guidanceOnly = stemStudioValidateRubricOverrides([2 => [
+    'questionSetId' => 2, 'checklist' => 'Show your reasoning.',
+]], $questions);
+rubricCheck($guidanceOnly[2]['rubric'] === '' && $guidanceOnly[2]['checklist'] === 'Show your reasoning.',
+    'A student checklist works without an AI grading rubric');
+$partQuestion = [4 => ['questionSetId' => 4, 'label' => 'Mixed question', 'parts' => [1, 2], 'responseParts' => [1]]];
+$partGuidance = stemStudioValidateRubricOverrides([4 => [
+    'questionSetId' => 4, 'checklist' => 'Explain your reasoning.', 'partChecklists' => [1 => 'Use the chart.'],
+]], $partQuestion);
+$params = new IMathAS\assess2\questions\models\QuestionParams();
+rubricCheck($params->getResponseChecklist(0) === null, 'Standalone rendering omits the student checklist');
+$params->setResponseChecklistSource(static fn() => $partGuidance[4]);
+rubricCheck($params->getResponseChecklist(1) === 'Use the chart.' &&
+    $params->getResponseChecklist(0) === 'Explain your reasoning.', 'A part checklist takes precedence');
+try {
+    stemStudioValidateRubricOverrides([4 => ['questionSetId' => 4, 'partChecklists' => [2 => 'Explain.']]], $partQuestion);
+    throw new RuntimeException('An unsupported drawing part accepted a written checklist');
+} catch (InvalidArgumentException) {
+    ++$checks;
+}
+$essayParams = (new IMathAS\assess2\questions\answerboxes\AnswerBoxParams())
+    ->setAnswerType('essay')->setQuestionNumber(2)->setIsMultiPartQuestion(false)
+    ->setQuestionWriterVars([])->setStudentLastAnswers('')->setVarsForAnswerBoxGenerator(['responseChecklist' => 'Explain < or >.']);
+$box = IMathAS\assess2\questions\answerboxes\AnswerBoxFactory::getAnswerBoxGenerator($essayParams);
+$box->generate();
+$html = $box->getAnswerBox();
+rubricCheck(str_contains($html, '<li>Explain &lt; or &gt;.</li>') &&
+    str_contains($html, 'aria-describedby="qnchecklist2"'), 'The checklist is escaped and associated with the essay input');
+$essayParams->setVarsForAnswerBoxGenerator(['responseChecklist' => '']);
+$box->generate();
+rubricCheck(str_contains($box->getAnswerBox(), 'Answer what this part asks.'), 'Existing responses receive a short default checklist');
+$draft = stemStudioFormatRubricDrafts([['part' => 1, 'criteria' => [['criterion' => 'Uses evidence', 'points' => 2]],
+    'checklist' => "Make a claim.\nSupport it with an observation."]], [1], [1]);
+rubricCheck($draft === [['part' => 0, 'text' => 'Uses evidence | 2',
+    'checklist' => "Make a claim.\nSupport it with an observation."]], 'The model drafts an independently reviewable checklist');
 rubricCheck(stemStudioRubricQuestions($DBH,$info,1)===[],'No request to draft a numeric rubric');
 $settings=['rubric'=>'','rubricOverrides'=>[]];
 foreach ([2,3] as $id) {
