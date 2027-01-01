@@ -140,7 +140,8 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
 function stemJoinHint()
 {
-    return _('For example, 12-sunny or just 12.');
+    return sprintf(_('Paste the link or enter your class number. If you have a class key (secret word), add it after a dash. For example, %1$s or just %2$s.'),
+        '<span class="nowrap">12-sunny</span>', '12');
 }
 
 /** What a student does, for the teacher to paste into a message */

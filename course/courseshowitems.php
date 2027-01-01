@@ -229,7 +229,8 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
             echo '<span class="stem-counts">' . _('No students yet') . '</span>';
         } else {
             echo '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * count($groups['finished']) / $size) . '%"></span></div>'
-                . '<span class="stem-counts">' . stemFinishedMark($groups) . stemFinishedWords($groups) . '</span>';
+                . '<span class="stem-counts">' . stemFinishedMark($groups) . stemFinishedWords($groups)
+                . ($begun && empty($groups['grade']) ? ' · ' . _('Results') : '') . '</span>';
         }
         if (count($groups['grade']) > 0) {
             $stemWaitingNow = $stemWaitingNow ?? stemWaitingList($cid);
