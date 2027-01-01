@@ -166,7 +166,9 @@ echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 $waiting = stemWaitingList($cid);
-echo stemWaitingHtml($waiting, $cid);
+// Carry the round size when a teacher chooses another student partway through grading.
+$roundSize = filter_input(INPUT_GET, 'of', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+echo stemWaitingHtml($waiting, $cid, $roundSize);
 
 echo '<details class="stem-grade-more"><summary>'._('Change a score already given').'</summary>';
 echo '<p>' . _('In the gradebook, choose a student, then open their assignment.') . '</p>';

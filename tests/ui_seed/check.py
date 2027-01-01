@@ -1960,7 +1960,19 @@ def check_choose_waiting_student(browser):
             assert rows.count() == 4, width
             rows.filter(has_text="Priya Nair").get_by_role("link").first.click()
             page.wait_for_url("**/gbviewassess.php?*uid=7&from=waiting*")
+            page.locator(".gb-head h1").filter(has_text="Priya Nair").wait_for()
             assert "Priya Nair" in plain(page.locator("h1"))
+
+            # Two already graded and four still waiting. Either list route should keep the total.
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7&from=waiting&of=6")
+            choose.wait_for()
+            assert "2 of 6 graded" in plain(page.locator(".gb-left"))
+            choose.click()
+            page.wait_for_url("**/course/report-ungraded.php?cid=1&of=6")
+            assert "of=6" in page.locator(".stem-waiting-head a.abutton").first.get_attribute("href")
+            rows.filter(has_text="Noah Kim").get_by_role("link").first.click()
+            page.locator(".gb-head h1").filter(has_text="Noah Kim").wait_for()
+            assert "2 of 6 graded" in plain(page.locator(".gb-left"))
         finally:
             context.close()
 
@@ -2033,6 +2045,7 @@ def check_grading_stands_still(browser):
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
                 assert "Retry in" in plain(bar.locator(".gb-saved")), "countdown should be beside the save message"
+                assert "you can choose Try again" in plain(bar.locator(".gb-saved .sr-only"))
                 assert not page.locator(".gb-left .gb-choose").get_attribute("href"), "the teacher can leave a pending save"
                 assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)
                 assert page.get_by_role("button", name="Try again").count() == 0

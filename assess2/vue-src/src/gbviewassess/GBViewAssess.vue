@@ -965,7 +965,8 @@ export default {
       return document.getElementById('stem-crumb') !== null;
     },
     waitingUrl () {
-      return store.APIbase + '../course/report-ungraded.php?cid=' + store.cid;
+      const round = this.nextWaiting && this.waitingTotal > this.stillWaiting.length ? '&of=' + this.waitingTotal : '';
+      return store.APIbase + '../course/report-ungraded.php?cid=' + store.cid + round;
     },
     // from one student's work on this assignment to the next one's; grading has its own order
     stepsStudents () {
@@ -2446,7 +2447,8 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   gap: 0 1.5rem;
 }
 .gb-left > .stem-bar {
-  flex: 1 1 6rem;
+  flex: 1 1 auto;
+  inline-size: 4.5rem;
   min-inline-size: 2rem;
 }
 #app .gb-left .gb-choose {
@@ -2456,6 +2458,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   padding: 0;
   font-weight: 600;
   text-decoration: underline;
+  line-height: 1.2;
 }
 #app .gb-left .gb-choose[aria-disabled] {
   color: var(--stem-muted);
@@ -2976,11 +2979,17 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     margin-block: 0;
   }
   .gbmainview .gb-left {
+    inline-size: 100%;
     min-block-size: 0;
     gap: .5rem;
     font-size: .9375rem;
   }
-  #app .gb-left .gb-choose {
+  .gb-left > .stem-bar {
+    inline-size: 2rem;
+  }
+  /* Let the link use the space below the name, clear of the menu on the right. */
+  #app .gbmainview .gb-left .gb-choose {
+    order: -1;
     margin-block: -.625rem;
   }
   .gb-top > .gb-facts {
@@ -2995,14 +3004,27 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gb-teacher .question .toppad > .introtext {
     padding: .5rem .75rem;
   }
-}
-@media (max-width: 640px) {
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(.gb-wait-time) {
     font-size: .9375rem;
     line-height: 1.2;
   }
   .gb-wait-time {
     font-size: .875rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 850px) {
+  .gb-savebar .gb-saved:has(.gb-wait-time) {
+    font-size: .9375rem;
+  }
+  .gb-savebar .gb-wait-time {
+    display: inline;
+    font-size: .875rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 767px) {
+  .gb-savebar > .gb-saved {
+    min-block-size: 3.875rem;
+    align-content: center;
   }
 }
 @media (min-width: 360px) and (max-width: 640px) {
