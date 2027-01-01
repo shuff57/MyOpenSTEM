@@ -1,8 +1,8 @@
 import {zoomControl} from './stemstudio-figure-preview.js?v=2';
-import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=9';
+import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=10';
 
 // Only the server stores a durable copy. Keep undo history private to this tab.
-export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue, onApprovalIssues}) {
+export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue, onApprovalIssues, triangleSettingsValid}) {
     const undo=[], redo=[];
     const status=byId('sync');
     let current, saved, stored, timer, pending, lastInput, lastTime, previewTimer, request=0;
@@ -131,7 +131,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         preview();
     }
     function restore(from,to,event) {
-        if (!from.length || state.busy) return;
+        if (!from.length || state.busy || !triangleSettingsValid()) return;
         to.push(remember());
         const {json,files,place}=from.pop();
         current=json;
@@ -162,6 +162,10 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         panel.append(title);
         const content=document.createElement('div');
         panel.append(content);
+        if (byId('draft-questions').children[active]?.querySelector('.studio-triangle-editor[data-unsaved-settings]')) {
+            content.textContent='Correct the highlighted triangle setting to update this preview.';
+            return;
+        }
         content.textContent='Updating…';
         previewTimer=setTimeout(async()=>{
             try {
@@ -174,7 +178,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                 }
                 else {
                     renderEngineCheck(content,check,{student:true,index:active});
-                    if (item.type==='figuregrid') return;
+                    if (['figuregrid','figuretriangle'].includes(item.type)) return;
                     if (isActivity(item)) {
                         try {
                             await startActivityPreview(content, {type:item.type,slider:item.slider===true,count:item.targets?.length});
@@ -219,7 +223,11 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
     byId('undo-draft').onclick=event=>restore(undo,redo,event);
     byId('redo-draft').onclick=event=>restore(redo,undo,event);
     window.addEventListener('beforeunload',e=>{
-        if (saved!==current || pending || issue) { e.preventDefault(); e.returnValue=''; }
+        if (saved!==current || pending || issue ||
+            byId('draft-questions').querySelector('.studio-triangle-editor[data-unsaved-settings]')) {
+            e.preventDefault();
+            e.returnValue='';
+        }
     });
     document.addEventListener('visibilitychange',()=>{ if (document.hidden && current!==saved && !issue) save(); });
     return {change,reset,acknowledge,preview,settle:()=>pending,save,failed,recoveryCopies,
