@@ -965,7 +965,8 @@ export default {
       return document.getElementById('stem-crumb') !== null;
     },
     waitingUrl () {
-      const round = this.nextWaiting && this.waitingTotal > this.stillWaiting.length ? '&of=' + this.waitingTotal : '';
+      // Choosing Save in the leave dialog can shrink the list after this URL is read.
+      const round = this.nextWaiting ? '&of=' + this.waitingTotal : '';
       return store.APIbase + '../course/report-ungraded.php?cid=' + store.cid + round;
     },
     // from one student's work on this assignment to the next one's; grading has its own order
@@ -3028,6 +3029,14 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
 }
 @media (min-width: 360px) and (max-width: 640px) {
+  /* Keep the score example above the bar, even when it wraps to three lines. */
+  .stem-paper-shell .midwrapper .gb-savebar {
+    row-gap: .25rem;
+    padding-block-start: .25rem;
+  }
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
+    inset-block-start: .25rem;
+  }
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved,
   .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
     min-block-size: 3.375rem;
