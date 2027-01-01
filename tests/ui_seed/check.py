@@ -507,12 +507,6 @@ def check_teacher_results(browser):
     counts = [text.replace(" \u00b7 Results", "") for text in page.locator(".stem-counts").all_inner_texts()]
     # open now first, then what comes later, then past due, each in the class's own order
     assert counts == ["4 of 8 finished", "0 of 8 finished", "6 of 8 finished", "5 of 8 finished"], counts
-    finished = page.locator(".stem-counts", has_text="6 of 8 finished")
-    assert "Results" in finished.inner_text()
-    finished.click()
-    page.wait_for_url("**/isolateassessgrade.php?cid=1&aid=1")
-    page.locator(".stem-who").wait_for()
-    go(page, "/course/course.php?cid=1")
     assert [" ".join(text.split()) for text in page.locator(".stem-work-grade").all_inner_texts()] == ["4 to grade"], \
         "what waits is not beside its assignment"
     page.locator("#centercontent").get_by_role("link", name="Slope and intercept quiz", exact=True).click()
@@ -538,6 +532,15 @@ def check_teacher_results(browser):
     assert page.locator("#myTable td", has_text="To grade").count() == 4, "ungraded work shown as a score"
     average = page.locator("#myTable tr", has_text="Average").inner_text()
     assert "100%" in average, "unscored answers counted as zeros in the average: " + average
+    # The title link covers the whole card. A tap over the count must open those results too.
+    go(page, "/course/course.php?cid=1")
+    finished = page.locator(".stem-counts", has_text="6 of 8 finished")
+    assert "Results" in finished.inner_text()
+    finished.scroll_into_view_if_needed()
+    box = finished.bounding_box()
+    page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.wait_for_url("**/isolateassessgrade.php?cid=1&aid=1")
+    page.locator(".stem-who").wait_for()
     context.close()
 
 
