@@ -168,7 +168,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 echo stemWaitingHtml(stemWaitingList($cid), $cid);
 
 echo '<details class="stem-grade-more"><summary>'._('Change a score already given').'</summary>';
-echo '<p>' . _('In the gradebook, choose the student’s name, then open the assignment.') . '</p>';
+echo '<p>' . _('Choose a student, then open their assignment.') . '</p>';
 echo '<a class="abutton" href="gradebook.php?cid=' . intval($cid) . '">' . _('Open gradebook') . '</a>';
 echo '<h2>' . _('Or search for work') . '</h2>';
 echo '<form id="grade-search" class="stem-grade-search" method="post">';

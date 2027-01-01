@@ -1044,6 +1044,8 @@ def check_change_given_score(browser):
             assert search["y"] + search["height"] - more.bounding_box()["y"] <= SIZES[size][1], search
             options = more.locator("fieldset label").all()
             assert len(options) == 6 and all(opt.bounding_box()["height"] >= 44 for opt in options)
+            boxes = [opt.bounding_box() for opt in options]
+            assert all(a["y"] + a["height"] <= b["y"] for a, b in zip(boxes, boxes[1:])), boxes
         book.click()
         page.wait_for_url("**/gradebook.php?cid=1")
         assert overflow(page) <= 0, size

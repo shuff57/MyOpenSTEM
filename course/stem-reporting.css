@@ -304,7 +304,9 @@ body.stem-reporting {
         min-inline-size: 0;
     }
 
-    .stem-reporting .stem-grade-search fieldset label {
+    /* Keep each choice on its own line despite the phone defaults for radio labels. */
+    .stem-reporting #grade-search fieldset label {
+        display: flex;
         box-sizing: border-box;
         align-items: center;
         padding-block: .25rem;
