@@ -104,8 +104,12 @@ body:has(.stem-login) {
     font-size: .9375rem;
 }
 
-.stem-login-panel h1 {
+.stem-login-panel .stem-login-title > h1 {
     margin: 0;
+}
+
+.stem-login-panel h1 {
+    margin: 0 0 1rem;
     font-size: 2.5rem;
     letter-spacing: -.025em;
     line-height: 1.15;

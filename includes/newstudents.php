@@ -190,7 +190,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . '" data-site="' . $e(sprintf(_('Sign in at %s'), $GLOBALS['basesiteurl'])) . '">'
         . '<p class="stem-signins-keep stem-why" role="status" data-copied="' . $e(_('Copied, with the address students sign in at. You can leave this page once the list is somewhere safe.'))
         . '" data-printed="' . $e(_('If the cards printed, you can continue. Otherwise, print again or copy the list.')) . '" data-again="' . $e(_('Print again')) . '">'
-        . _('Print or copy now. Passwords appear only once. Lost one? Check Students for New sign-in cards.') . '</p>'
+        . _('Print or copy now. Passwords appear only once. To replace one, choose New sign-in cards on Students.') . '</p>'
         . $note . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
         . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button>'
         . stemHideSignInsOption() . '</div>'
