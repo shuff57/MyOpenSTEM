@@ -598,6 +598,8 @@ gradebook-enter_saves = Mit Eingabetaste speichern\r
 gradebook-save_comment = Strg oder ⌘ + Eingabetaste speichert ohne Wechsel\r
 gradebook-feedback_score = Wer die Rückmeldung ohne Punktzahl speichert, bewertet diese Antwort mit { $n } Punkten.\r
 gradebook-feedback_parts = Mit der Rückmeldung gilt die ganze Antwort als bewertet. Leere Felder behalten die bisherigen Punkte.\r
+gradebook-choose_student = Schüler auswählen
+gradebook-retry_soon = Nach { $n } Sekunden können Sie den Speichervorgang erneut versuchen.
 gradebook-retry_in = In { $n } s erneut möglich\r
 #checkme\r
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln\r
