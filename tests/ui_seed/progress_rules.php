@@ -172,6 +172,25 @@ $helpCase('a score typed in for work done on paper is not missing', [$devon], fu
     }
 });
 
+// The first option is stored as zero. Neither its position nor a blank answer is student-facing text.
+$DBH->beginTransaction();
+$quizWork = json_decode(Sanitize::gzexpand($one('SELECT scoreddata FROM imas_assessment_records
+    WHERE assessmentid=? AND userid=?', [$aid['slope'], $uid['dbrooks']])), true);
+foreach ([2 => 'NA', 3 => '0'] as $qn => $answer) {
+    $quizWork['assess_versions'][0]['questions'][$qn]['question_versions'][0]['tries'][0][0]['stuans'] = $answer;
+}
+$run('UPDATE imas_assessment_records SET scoreddata=? WHERE assessmentid=? AND userid=?',
+    [gzcompress(json_encode($quizWork)), $aid['slope'], $uid['dbrooks']]);
+$choices = [];
+foreach (stemMissedQuestions($cid, $uid['dbrooks']) as $q) {
+    if ($q['aid'] === $aid['slope'] && $q['n'] >= 3) {
+        $choices[$q['n']] = [$q['choice'] ?? null, $q['answer']];
+    }
+}
+ksort($choices);
+$expect('blank choice and first option have distinct states without exposing indexes', [3 => [false, ''], 4 => [true, '']], $choices);
+$DBH->rollBack();
+
 // stemMissedQuestions supplies the lowest scores first. A stronger answer in the first
 // assignment must not push a weaker one from a different assignment behind the fold.
 $trouble = [];

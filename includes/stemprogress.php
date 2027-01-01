@@ -164,7 +164,7 @@ function stemHandGradedAids($cid)
  * The questions one student got under 60% on in finished or past-due counted work, lowest score first, for their teacher.
  * An answer that waits to be graded is not one of them.
  * @return array ['name', 'assignment', 'aid', 'n' => its number in that work, 'answer' => what the student gave for a
- *               number or a text, '' for any other kind] for each question
+ *               number or a text, '' for any other kind, 'choice' => whether an option was picked if known] for each question
  */
 function stemMissedQuestions($cid, $uid)
 {
@@ -203,7 +203,16 @@ function stemMissedQuestions($cid, $uid)
     foreach ($missed as &$q) {
         $q['name'] = trim($about[$q['qid']]['description'] ?? '');
         // a choice is kept by its place in a list that is shuffled for each student: only what was typed can be said here
-        if (!in_array($about[$q['qid']]['qtype'] ?? '', ['number', 'calculated', 'string', 'numfunc'], true)) {
+        $type = $about[$q['qid']]['qtype'] ?? '';
+        if ($type === 'choices') {
+            // A zero is the first option. NA means the student left the choice blank.
+            if (preg_match('/^[0-9]+$/D', $q['answer'])) {
+                $q['choice'] = true;
+            } elseif ($q['answer'] === 'NA') {
+                $q['choice'] = false;
+            }
+        }
+        if (!in_array($type, ['number', 'calculated', 'string', 'numfunc'], true)) {
             $q['answer'] = '';
         }
         $q['name'] = $q['name'] !== '' ? $q['name'] : sprintf(_('Question %d'), $q['n']);
@@ -220,7 +229,7 @@ function stemTroubleList($missed, $viewUrl)
     // Keep the five lowest scores in sight even when one assignment also has less urgent work.
     $shown = count($missed) > 6 ? 5 : count($missed);
     $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2>'
-        . '<p>' . _('Open a question to see the full problem and the student’s work.') . '</p>'
+        . '<p>' . _('Open a question to see the full problem and the student’s response, including any option they picked.') . '</p>'
         . stemTroubleGroups(array_slice($missed, 0, $shown), $viewUrl, 'first');
     if ($shown < count($missed)) {
         $out .= '<details><summary>' . sprintf(_('%d more questions'), count($missed) - $shown) . '</summary>'
@@ -250,7 +259,9 @@ function stemTroubleGroups($missed, $viewUrl, $part)
             $out .= '<li><span>' . $number . '</span> '
                 . '<a' . $label . ' href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
                 . Sanitize::encodeStringForDisplay($title) . '</a>';
-            if (($q['answer'] ?? '') !== '') {
+            if (isset($q['choice'])) {
+                $out .= ' <span>' . ($q['choice'] ? _('Option selected') : _('No option selected')) . '</span>';
+            } elseif (($q['answer'] ?? '') !== '') {
                 $out .= ' <span>' . sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>') . '</span>';
             }
             $out .= '</li>';
@@ -841,7 +852,7 @@ function stemHelpWhy($row)
         $why[] = _('low scores');
     }
     if ($row['scored'] == 0) {
-        $why[] = _('no other graded work'); // the missing work is why the gradebook says 0%
+        $why[] = _('no scores on finished work');
     }
     return $why;
 }
@@ -901,9 +912,9 @@ function stemHelpCount($n)
 /** What puts a student on that list */
 function stemHelpRule()
 {
-    return _('Students with more overdue assignments come first. For ties, we show the lower average on finished work first, then sort by name.')
-        . ' ' . _('The list includes students with two or more overdue assignments (one if nothing is graded yet) or less than 60% of the points on finished, graded work.')
-        . ' ' . _('The percent in the gradebook also counts work that is not finished or graded, so it can be lower.');
+    return _('Students appear here with at least two overdue assignments, or one if they have no scores on finished work. They also appear if they earned less than 60% of the points on finished, graded work.')
+        . ' ' . _('Students with more overdue assignments come first. Ties go by lower average, then by name.')
+        . ' ' . _('The gradebook can include missing and unfinished work, so its percentage may differ.');
 }
 
 /**

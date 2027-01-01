@@ -105,7 +105,7 @@
         :show="showfeedback"
         :canedit = "canedit && !isPractice"
         :useeditor = "useEditor"
-        :label = "ownWork ? $t('gradebook-teacher_said') : null"
+        :label = "ownWork ? $t('gradebook-question_feedback', { n: qn + 1 }) : null"
         :score-note="feedbackScoreNote"
         ref = "fbbox"
         :qn = "qn"

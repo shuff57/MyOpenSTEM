@@ -65,7 +65,7 @@
           v-if="assessFeedback !== ''"
           class="gb-teachersaid"
           qn="top"
-          :label="$t('gradebook-teacher_said')"
+          :label="$t('gradebook-assignment_feedback')"
           :show="true"
           :canedit="false"
           :value="assessFeedback"
@@ -648,12 +648,12 @@
                 :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />
-              <!-- GbQuestion moves "Show answer" here when the teacher wrote something: that is read first -->
-              <div v-if="ownWork" :id="'qkey' + qn" class="gb-key"></div>
               <p v-if="practises(qn)" class="gb-practice">
                 <a :class="['abutton', { primary: qn === firstToPractise }]" :href="practiceUrl + '&q=' + (qn + 1)">{{ $t('gradebook-practice_question', { n: qn + 1 }) }}</a>
                 <span v-if="qn === firstToPractise">{{ $t('gradebook-practice_note') }}</span>
               </p>
+              <!-- With feedback, offer practice before revealing the solution. -->
+              <div v-if="ownWork" :id="'qkey' + qn" class="gb-key"></div>
             </div>
           </div>
           </template>
