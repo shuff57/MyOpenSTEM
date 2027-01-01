@@ -176,19 +176,33 @@ $helpCase('a score typed in for work done on paper is not missing', [$devon], fu
 $DBH->beginTransaction();
 $quizWork = json_decode(Sanitize::gzexpand($one('SELECT scoreddata FROM imas_assessment_records
     WHERE assessmentid=? AND userid=?', [$aid['slope'], $uid['dbrooks']])), true);
-foreach ([2 => 'NA', 3 => '0'] as $qn => $answer) {
-    $quizWork['assess_versions'][0]['questions'][$qn]['question_versions'][0]['tries'][0][0]['stuans'] = $answer;
+$questions = &$quizWork['assess_versions'][0]['questions'];
+foreach (['NA', '', null] as $blank) {
+    $questions[2]['question_versions'][0]['tries'][0][0]['stuans'] = $blank;
+    $questions[3]['question_versions'][0]['tries'][0][0]['stuans'] = '0';
+    $run('UPDATE imas_assessment_records SET scoreddata=? WHERE assessmentid=? AND userid=?',
+        [gzcompress(json_encode($quizWork)), $aid['slope'], $uid['dbrooks']]);
+    $choices = [];
+    foreach (stemMissedQuestions($cid, $uid['dbrooks']) as $q) {
+        if ($q['aid'] === $aid['slope'] && $q['n'] >= 3) {
+            $choices[$q['n']] = [$q['choice'] ?? null, $q['answer']];
+        }
+    }
+    ksort($choices);
+    $expect('blank choice and first option have distinct states without exposing indexes', [3 => [false, ''], 4 => [true, '']], $choices);
 }
+unset($questions[2]['question_versions'][0]['tries'][0][0]['stuans']);
+$questions[3]['question_versions'][0]['tries'][1] = [['stuans' => 'NA']];
+unset($questions);
 $run('UPDATE imas_assessment_records SET scoreddata=? WHERE assessmentid=? AND userid=?',
     [gzcompress(json_encode($quizWork)), $aid['slope'], $uid['dbrooks']]);
-$choices = [];
+$unknown = [];
 foreach (stemMissedQuestions($cid, $uid['dbrooks']) as $q) {
     if ($q['aid'] === $aid['slope'] && $q['n'] >= 3) {
-        $choices[$q['n']] = [$q['choice'] ?? null, $q['answer']];
+        $unknown[] = isset($q['choice']);
     }
 }
-ksort($choices);
-$expect('blank choice and first option have distinct states without exposing indexes', [3 => [false, ''], 4 => [true, '']], $choices);
+$expect('missing or multipart response data is not called a blank choice', [false, false], $unknown);
 $DBH->rollBack();
 
 // stemMissedQuestions supplies the lowest scores first. A stronger answer in the first

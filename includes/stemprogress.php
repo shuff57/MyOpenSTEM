@@ -186,8 +186,11 @@ function stemMissedQuestions($cid, $uid)
                 }
             }
             if (!empty($last['tries']) && isset($q['rawscore']) && $q['rawscore'] < .6 && !isset($last['scoreoverride'])) {
+                // A stored null is a blank response. Keep missing data and multipart work distinct.
+                $try = count($last['tries']) === 1 ? end($last['tries'][array_key_first($last['tries'])]) : false;
+                $answer = is_array($try) && array_key_exists('stuans', $try) ? (string) $try['stuans'] : null;
                 $missed[] = ['qid' => (int) $last['qid'], 'score' => $q['rawscore'], 'assignment' => $row['name'], 'aid' => (int) $row['id'], 'n' => $n + 1,
-                    'answer' => count($last['tries']) == 1 ? stemAnswerStart((string) (end($last['tries'][array_key_first($last['tries'])])['stuans'] ?? ''), 40) : ''];
+                    'answer' => $answer === null ? null : stemAnswerStart($answer, 40)];
             }
         }
     }
@@ -204,15 +207,15 @@ function stemMissedQuestions($cid, $uid)
         $q['name'] = trim($about[$q['qid']]['description'] ?? '');
         // a choice is kept by its place in a list that is shuffled for each student: only what was typed can be said here
         $type = $about[$q['qid']]['qtype'] ?? '';
-        if ($type === 'choices') {
-            // A zero is the first option. NA means the student left the choice blank.
+        if ($type === 'choices' && $q['answer'] !== null) {
+            // Zero is the first option. A blank choice can be stored as NA, an empty string or null.
             if (preg_match('/^[0-9]+$/D', $q['answer'])) {
                 $q['choice'] = true;
-            } elseif ($q['answer'] === 'NA') {
+            } elseif ($q['answer'] === 'NA' || $q['answer'] === '') {
                 $q['choice'] = false;
             }
         }
-        if (!in_array($type, ['number', 'calculated', 'string', 'numfunc'], true)) {
+        if ($q['answer'] === null || !in_array($type, ['number', 'calculated', 'string', 'numfunc'], true)) {
             $q['answer'] = '';
         }
         $q['name'] = $q['name'] !== '' ? $q['name'] : sprintf(_('Question %d'), $q['n']);

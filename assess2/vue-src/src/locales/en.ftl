@@ -771,7 +771,6 @@ gradebook-look_again = To look at again ({$n})
 gradebook-right_group = Right ({$n})
 gradebook-assignment_feedback = Teacher feedback on this assignment
 gradebook-question_feedback = Teacher feedback on question { $n }
-gradebook-teacher_said = From your teacher
 gradebook-details = Dates and time spent
 gradebook-enter_number = Enter a number. For 8 out of 10, type 8.
 gradebook-above_maximum = Above full credit.
