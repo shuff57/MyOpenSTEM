@@ -3747,6 +3747,8 @@ def check_add_students(browser):
         page.locator(".stem-workspace-bar").get_by_role("link", name="Assignments", exact=True).click()
         page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
+        notice = plain(page.locator(".stem-signins-keep"))
+        assert "only once" in notice and "New sign-in cards" in notice and "Students" in notice, notice
         assert page.locator(".stem-card-help > summary").is_visible()
         assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
         assert "Reset password or edit details" in page.locator(".stem-card-help").text_content()
@@ -4640,7 +4642,9 @@ def check_join_class(browser):
             assert page.locator("h1").inner_text() == "Join your class" and page.locator(".stem-workspace-bar a", has_text="Home").is_visible(), \
                 "the page does not say what it is, or has no way back"
             assert not page.get_by_label("Class key").is_visible(), "a box is there before anyone needs it"
+            assert page.locator("label[for=cid] + #cid + #cid-note").is_visible(), cid
             page.get_by_label("Class code or link").fill(cid)
+            assert page.locator("label[for=ekey] + #ekey + #key-note").is_visible(), cid
             assert page.get_by_label("Class key").is_visible(), "a class ID needs its key, and there is no box for it"
             page.get_by_label("Class key").fill(key)
             page.get_by_role("button", name="Join class").click()
@@ -4722,7 +4726,9 @@ def check_join_focus(browser):
         context, page = open_page(browser, "laptop")
         go(page, "/index.php")
         assert page.locator("#username:focus").count() == 1
+        assert "For teachers and students" in plain(page.locator(".stem-login-title"))
         go(page, "/join.php?cid=2&ekey=maple57")
+        assert not page.locator(".stem-login-title span").count()
         assert page.locator(".stem-login-joining a").is_visible() and not page.locator("#username:focus").count()
         assert "sign-in card" in page.locator(".stem-login-joining").inner_text()
         assert page.locator("#loginbox").inner_text().count("sign-in card") == 1

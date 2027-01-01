@@ -17,7 +17,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=123001\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=010201\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=122906\"></script>";
@@ -72,7 +72,12 @@ require 'header.php';
         </div>
 
         <section id="loginbox" class="stem-login-panel" aria-labelledby="stem-sign-in">
-            <h1 id="stem-sign-in"><?= $linkToken !== null ? _('Connect LeftHandDev') : _('Sign in') ?></h1>
+            <div class="stem-login-title">
+                <h1 id="stem-sign-in"><?= $linkToken !== null ? _('Connect LeftHandDev') : _('Sign in') ?></h1>
+                <?php if ($linkToken === null && $joinQuery === '') { ?>
+                    <span><?= _('For teachers and students') ?></span>
+                <?php } ?>
+            </div>
             <?php if ($linkToken !== null) { ?>
                 <p><?= _('Sign in to the MyOpenSTEM account you want to connect.') ?></p>
             <?php } ?>
@@ -178,7 +183,7 @@ require 'header.php';
         var button = document.querySelector('.stem-login-show');
         var username = document.getElementById('username');
         // On a class link, account connection or error, read the message under the heading first.
-        if (!location.hash && document.activeElement === document.body && !document.querySelector('#stem-sign-in + p') &&
+        if (!location.hash && document.activeElement === document.body && !document.querySelector('.stem-login-title + p') &&
                 matchMedia('(pointer: fine) and (min-width: 701px)').matches) {
             username.focus({preventScroll: true});
         }
