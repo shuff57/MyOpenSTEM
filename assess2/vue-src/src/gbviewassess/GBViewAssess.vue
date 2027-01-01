@@ -729,7 +729,7 @@
             @click="mainDo.act"
           ><span>{{ mainDo.words }}
               <small v-if="mainDo.hint">{{ mainDo.hint }}</small>
-              <small v-else-if="isSaving && retryIn" aria-hidden="true">{{ $t('gradebook-waited', { n: savingFor }) }}</small>
+              <small v-else-if="isSaving && retryIn" aria-hidden="true">{{ $t('gradebook-retry_here') }}</small>
             </span></button>
           <a
             v-if="hasSkip"
@@ -749,8 +749,8 @@
               <span>{{ barSays }}
                 <span v-if="isSaving && retryIn" class="sr-only">{{ $t('gradebook-retry_soon', { n: retryIn + savingFor }) }}</span>
                 <span v-if="isSaving && savingFor >= 5" class="gb-wait-time" aria-hidden="true">
+                  {{ $t('gradebook-waited', { n: savingFor }) }}
                   <template v-if="retryIn">{{ $t('gradebook-retry_in', { n: retryIn }) }}</template>
-                  <template v-else>{{ $t('gradebook-waited', { n: savingFor }) }}</template>
                 </span>
               </span>
             </template>
@@ -1996,7 +1996,7 @@ export default {
     },
     isSaving (saving) {
       if (saving) {
-        this.mainWidth = this.$refs.mainDo ? this.$refs.mainDo.offsetWidth + 'px' : null;
+        this.mainWidth = this.$refs.mainDo ? this.$refs.mainDo.getBoundingClientRect().width + 'px' : null;
         this.focusBefore = document.activeElement;
         this.timeSave();
         return;
@@ -2371,6 +2371,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-questions .question .toppad > .introtext {
   margin-block-start: .25rem;
+  color: var(--stem-ink, #182438);
   background: var(--stem-tint, #e6edf4);
 }
 /* The choice and its label go together on a review page. */
@@ -2388,6 +2389,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   cursor: default;
 }
 #app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li:has(> input:is([type=radio], [type=checkbox]):disabled:checked + label) {
+  color: var(--stem-ink, #182438);
   background: var(--stem-tint, #e6edf4);
 }
 #app .gb-questions .question ul.nomark.stem-cards:not(.stem-pictures, .stem-chips) > li > input:is([type=radio], [type=checkbox]):disabled:has(+ label) {
@@ -2766,7 +2768,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 /* the student's answer is there to be read, not changed */
 .gbmainview .question :is(input, select, textarea):disabled {
   opacity: 1;
-  color: inherit;
+  color: var(--stem-ink, #182438);
   -webkit-text-fill-color: currentColor;
   background-color: var(--stem-tint, #f3f3f9);
   cursor: default;
@@ -2864,8 +2866,10 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 /* beside the box it is about, with its room kept while it does not hold */
 .gb-enter, .gb-comment-key {
-  color: var(--stem-quiet, inherit);
   font-size: .9375rem;
+}
+.stem-paper-shell :is(.gb-enter, .gb-comment-key) {
+  color: var(--stem-quiet);
 }
 .gb-enter.gb-not-now,
 .gb-comment-key.gb-not-now,
@@ -2908,7 +2912,8 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   border-radius: var(--stem-radius);
   box-shadow: inset .2rem 0 #297343;
 }
-#app .gb-savebar .gb-change {
+#app .gb-savebar .gb-change,
+#app .gb-savebar > .linkbutton {
   color: var(--stem-action);
 }
 .gb-wait-time {
@@ -2937,6 +2942,13 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 @media (min-width: 641px) {
   #app .gb-savebar > .gb-saved:has(.gb-change) {
     min-block-size: 2.75rem;
+  }
+  #app .gb-savebar .gb-change {
+    min-inline-size: min-content;
+    overflow-wrap: normal;
+  }
+  #app .gb-savebar > .primary:lang(de) {
+    min-inline-size: 12rem;
   }
   /* Keep the action the same width during a save. */
   .gb-savebar > .primary {
@@ -2982,9 +2994,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     padding-inline-start: .5rem;
     text-align: center;
   }
-  #app .gb-savebar .gb-change:lang(de) {
-    min-inline-size: 5.75rem;
-  }
+
   .gb-savebar .gb-saved:has(> .gb-change) {
     font-size: .9375rem;
     line-height: 1.2;
@@ -3088,6 +3098,13 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     font-size: .875rem;
   }
 }
+@media (min-width: 641px) and (max-width: 850px) {
+  #app .gb-savebar > .gb-saved:lang(de),
+  #app .gb-savebar > .gb-saved:lang(de):has(.gb-change) {
+    min-block-size: 5.5rem;
+    align-content: center;
+  }
+}
 @media (min-width: 641px) and (max-width: 767px) {
   #app .gb-savebar > .gb-saved,
   #app .gb-savebar > .gb-saved:has(.gb-change) {
@@ -3097,7 +3114,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 @media (min-width: 360px) and (max-width: 640px) {
   /* Keep the score example above the bar, even when it wraps to three lines. */
-  #app .gb-savebar {
+  #app .gb-savebar.gb-review-bar {
     row-gap: .25rem;
     padding-block-start: .25rem;
   }

@@ -2114,8 +2114,8 @@ def check_grading_stands_still(browser):
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
                 assert "Retry in" in plain(bar.locator(".gb-saved")), "countdown should be beside the save message"
-                assert "Try again" in bar.locator(".gb-wait-time").inner_text(), "name the manual retry action"
-                assert "seconds so far" in bar.locator("button.primary").inner_text()
+                assert "Try again" in bar.locator("button.primary:disabled small:visible").inner_text(), "name the manual retry action"
+                assert "seconds so far" in bar.locator(".gb-wait-time:visible").inner_text(), "keep elapsed time with the countdown"
                 assert "you can choose Try again" in plain(bar.locator(".gb-saved .sr-only"))
                 assert not page.locator(".gb-left .gb-choose").get_attribute("href"), "the teacher can leave a pending save"
                 assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)
@@ -5172,6 +5172,27 @@ def check_high_contrast(browser):
         page.get_by_role("button", name=re.compile("^Add .*students?$")).click()
         password = page.locator("td.pii-security").inner_text()
         assert page.locator("body").inner_text().count(password) == 1, "the password is on the page twice"
+        context.close()
+
+        # Paper-colored controls and saved work must carry their text color into a dark class.
+        database("UPDATE imas_courses SET theme='highcontrast_dark.css' WHERE id=1")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=9&from=waiting&of=4&was=2-7-0-0")
+        page.locator(".gb-change").wait_for()
+        assert page.locator('link[href*="highcontrast_dark.css"]').count()
+        for selector in (".gb-choose", ".gb-skip", ".gb-change", "#gb-last-save", ".gb-answername + .introtext"):
+            contrast = page.locator(selector).first.evaluate("""el => {
+                const light = rgb => {
+                    const [r,g,b] = rgb.match(/[0-9.]+/g).map(Number).map(n => n / 255)
+                        .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+                    return .2126 * r + .7152 * g + .0722 * b;
+                };
+                let bg = el;
+                while (bg.parentElement && getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement;
+                const a = light(getComputedStyle(el).color), b = light(getComputedStyle(bg).backgroundColor);
+                return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+            }""")
+            assert contrast >= 4.5, (selector, contrast)
         context.close()
     finally:
         restore()
