@@ -571,8 +571,10 @@ gradebook-keep_last = Die Note wird aufgrund des letzten Test-Versuchs berechnet
 gradebook-full_credit_parts = Volle Punkte für alle Teile\r
 #checkme\r
 gradebook-full_manual_parts = Volle Punktzahl für alle manuell bewerteten Teile.\r
+gradebook-no_credit = Keine Punkte
+gradebook-half_credit = Halbe Punktzahl
 gradebook-full_credit = Volle Punktzahl\r
-gradebook-add_feedback = Rückmeldung hinzufügen\r
+gradebook-add_feedback = Feedback geben\r
 gradebook-feedback = Rückmeldung\r
 #checkme\r
 gradebook-feedback_for = Rückmeldung für {$name}\r
@@ -599,14 +601,15 @@ gradebook-enter_saves = Eingabetaste im Punktefeld speichert Änderungen\r
 gradebook-save_comment = Im Kommentar speichert Strg oder ⌘ + Eingabetaste ohne Wechsel\r
 gradebook-feedback_score = Wer die Rückmeldung ohne Punktzahl speichert, bewertet diese Antwort mit { $n } Punkten.\r
 gradebook-feedback_parts = Mit der Rückmeldung gilt die ganze Antwort als bewertet. Leere Felder behalten die bisherigen Punkte.\r
-gradebook-choose_student = Schüler auswählen
+gradebook-skip = Überspringen
+gradebook-choose_student = Schüler wählen
 gradebook-position = {$done} von {$total} bewertet
 gradebook-back_waiting = Zurück zur Bewertungsliste
 gradebook-save_next = Speichern und weiter
 gradebook-waited = Seit { $n } Sekunden.
-gradebook-slow = Langsame Verbindung. Ihre Bewertung bleibt bis zum Speichern auf dieser Seite.
-gradebook-saved_was = Bewertung für { $name } gespeichert. Im Notenbuch steht { $score }.
-gradebook-change_score = Bewertung ändern
+gradebook-slow = Langsame Verbindung. Die Note bleibt bis zum Speichern hier.
+gradebook-saved_was = Für { $name } gespeichert. Im Notenbuch: { $score }.
+gradebook-change_score = Punkte ändern
 gradebook-try_again = Erneut versuchen
 gradebook-saving_score = { $n ->
    [one] Bewertung für { $name } wird gespeichert
