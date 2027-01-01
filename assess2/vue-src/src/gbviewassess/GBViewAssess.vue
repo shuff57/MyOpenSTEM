@@ -15,6 +15,13 @@
             <p v-if="canEdit && waitingTotal > 1" class="gb-left">
               <span>{{ $t('gradebook-position', { done: waitingDone, total: waitingTotal }) }}</span>
               <span class="stem-bar" aria-hidden="true"><span :style="{ inlineSize: (100 * waitingDone / waitingTotal) + '%' }"></span></span>
+              <a
+                v-if="nextWaiting && stillWaiting.length"
+                class="gb-choose"
+                :href="canSkip ? waitingUrl : null"
+                :role="canSkip ? null : 'link'"
+                :aria-disabled="canSkip ? null : 'true'"
+              >{{ $t('gradebook-choose_student') }}</a>
             </p>
             <div v-else class="stem-stu-switch">
               <component :is="aData.prevstu ? 'a' : 'button'" class="abutton secondary" v-bind="stepTo(aData.prevstu)">
@@ -730,12 +737,18 @@
           <span role="status" class="stem-save-said gb-saved">
             <template v-if="saysGraded">
               <span class="stem-done-mark gb-tick" aria-hidden="true"></span>
-              <span>{{ $t('gradebook-saved_was', { name: justGraded.name, score: $points(justGraded.score, justGraded.points) }) }}</span>
-              <a :href="gradedUrl" class="gb-change">{{ $t('gradebook-change_score') }}</a>
+              <span id="gb-last-save">{{ $t('gradebook-saved_was', { name: justGraded.name, score: $points(justGraded.score, justGraded.points) }) }}</span>
+              <a :href="gradedUrl" class="gb-change" aria-describedby="gb-last-save">{{ $t('gradebook-change_score') }}</a>
             </template>
             <template v-else>
               <span v-if="justSaved && !dirty" class="stem-done-mark gb-tick" aria-hidden="true"></span>
-              <span>{{ barSays }}<template v-if="isSaving && savingFor >= 5">{{ ' ' }}<span aria-hidden="true">{{ $t('gradebook-waited', { n: savingFor }) }}</span></template></span>
+              <span>{{ barSays }}
+                <span v-if="isSaving && retryIn" class="sr-only">{{ $t('gradebook-retry_soon', { n: retryIn + savingFor }) }}</span>
+                <span v-if="isSaving && savingFor >= 5" class="gb-wait-time" aria-hidden="true">
+                  {{ $t('gradebook-waited', { n: savingFor }) }}
+                  <strong v-if="retryIn">{{ $t('gradebook-retry_in', { n: retryIn }) }}</strong>
+                </span>
+              </span>
             </template>
           </span>
           <span v-if="mainDo?.name" class="gb-nextname" aria-hidden="true">{{ $t('gradebook-grade_next', { name: mainDo.name }) }}</span>
@@ -1007,6 +1020,9 @@ export default {
     nextName () {
       return this.nextWaiting ? this.nextWaiting.name : '';
     },
+    retryIn () {
+      return !store.leaving && this.savingFor >= 5 ? Math.max(0, RETRY_AFTER_S - this.savingFor) : 0;
+    },
     // the bar's filled button; Enter in a score box does the same
     mainDo () {
       const rest = { words: this.$t('gradebook-save'), off: true }; // nothing to save
@@ -1015,8 +1031,7 @@ export default {
         return this.savingFor >= RETRY_AFTER_S && !store.leaving ? { words: this.$t('gradebook-try_again'), act: this.trySaveAgain } :
           {
             words: this.$t('gradebook-saving'),
-            busy: true,
-            hint: this.savingFor >= 5 && !store.leaving ? this.$t('gradebook-retry_in', { n: RETRY_AFTER_S - this.savingFor }) : ''
+            busy: true
           };
       } else if (this.isFailed) {
         return { words: this.$t('gradebook-try_again'), act: () => this.submitChanges(false, this.wentTo), off: !this.canSave };
@@ -2432,7 +2447,19 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-left > .stem-bar {
   flex: 1 1 6rem;
-  min-inline-size: 6rem;
+  min-inline-size: 2rem;
+}
+#app .gb-left .gb-choose {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0;
+  font-weight: 600;
+  text-decoration: underline;
+}
+#app .gb-left .gb-choose[aria-disabled] {
+  color: var(--stem-muted);
+  text-decoration: none;
 }
 .gbmainview .gb-left {
   display: flex;
@@ -2830,6 +2857,16 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-savebar .gb-change {
   margin-inline-start: .5rem;
 }
+.gb-savebar .gb-saved:has(.gb-change) {
+  background: var(--stem-tint, #eaf1f7);
+  border-radius: .25rem;
+  box-shadow: 0 0 0 .25rem var(--stem-tint, #eaf1f7);
+}
+.gb-wait-time {
+  display: block;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
 .stem-paper-shell .midwrapper .gb-savebar > .gb-skip[aria-disabled] {
   color: var(--stem-muted, #6b675f);
   cursor: default;
@@ -2853,7 +2890,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
-  /* Reserve enough width for both the save action and its optional retry hint. */
+  /* Keep the action the same width during a save. */
   .gb-savebar > .primary {
     min-inline-size: 10rem;
   }
@@ -2940,6 +2977,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gbmainview .gb-left {
     min-block-size: 0;
+    gap: .5rem;
+    font-size: .9375rem;
+  }
+  #app .gb-left .gb-choose {
+    margin-block: -.625rem;
   }
   .gb-top > .gb-facts {
     padding-block-end: 0;
@@ -2952,6 +2994,21 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
   .gb-teacher .question .toppad > .introtext {
     padding: .5rem .75rem;
+  }
+}
+@media (max-width: 640px) {
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(.gb-wait-time) {
+    font-size: .9375rem;
+    line-height: 1.2;
+  }
+  .gb-wait-time {
+    font-size: .875rem;
+  }
+}
+@media (min-width: 360px) and (max-width: 640px) {
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved,
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-nextname {
+    min-block-size: 3.375rem;
   }
 }
 .gb-questions .bigquestionwrap :is(.headerpane, .questionpane > .question, .scoredetails) {

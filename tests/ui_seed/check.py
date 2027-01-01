@@ -1935,6 +1935,36 @@ def check_grading_reach(browser):
         context.close()
 
 
+def check_choose_waiting_student(browser):
+    """The progress row opens the grading list and protects a score in progress."""
+    for size, width in (("phone", 320), ("phone", 390), ("laptop", 1280)):
+        context, page = open_page(browser, size, "rrivera")
+        try:
+            page.set_viewport_size({"width": width, "height": SIZES[size][1]})
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=11&from=waiting&of=4")
+            choose = page.locator(".gb-left").get_by_role("link", name="Choose student")
+            choose.wait_for()
+            assert overflow(page) <= 0 and choose.bounding_box()["height"] >= 44, width
+            assert choose.evaluate("""e => {
+                const r = e.getBoundingClientRect();
+                return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.x + r.width/2, y)));
+            }"""), width
+            page.locator("#scorebox0").fill("7")
+            choose.click()
+            page.get_by_role("dialog").get_by_role("button", name="Stay", exact=True).click()
+            assert page.locator("#scorebox0").input_value() == "7"
+            choose.click()
+            page.get_by_role("dialog").get_by_role("button", name="Leave without saving").click()
+            page.wait_for_url("**/course/report-ungraded.php?cid=1")
+            rows = page.locator(".stem-waiting li")
+            assert rows.count() == 4, width
+            rows.filter(has_text="Priya Nair").get_by_role("link").first.click()
+            page.wait_for_url("**/gbviewassess.php?*uid=7&from=waiting*")
+            assert "Priya Nair" in plain(page.locator("h1"))
+        finally:
+            context.close()
+
+
 def check_grading_stands_still(browser):
     """What a grader presses stays where it was: the note about the last save, and a slow save, take room that was there.
     From the first moment of a save the bar names whose score it is.
@@ -2002,6 +2032,8 @@ def check_grading_stands_still(browser):
                 page.clock.run_for(5000)
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
+                assert "Retry in" in plain(bar.locator(".gb-saved")), "countdown should be beside the save message"
+                assert not page.locator(".gb-left .gb-choose").get_attribute("href"), "the teacher can leave a pending save"
                 assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)
                 assert page.get_by_role("button", name="Try again").count() == 0
                 page.clock.run_for(5000)
