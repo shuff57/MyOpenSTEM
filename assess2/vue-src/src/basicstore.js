@@ -1232,6 +1232,10 @@ export const actions = {
       store.initValues[qn][fieldname] = val;
     }
   },
+  setCheckedValues (qn, values) {
+    // unlike setInitValue, also for a box that is showing a saved edit
+    store.initValues[qn] = Object.assign({}, store.initValues[qn], values);
+  },
   getInitValue (qn, fieldname) {
     if (!store.initValues.hasOwnProperty(qn)) {
       return '';

@@ -5816,6 +5816,111 @@ def check_undone_answer_on_resume(browser):
         restore()
 
 
+def check_retyped_answer_on_resume(browser):
+    """Typing the checked answer back over a saved edit, after returning, is no change: Check uses no second try.
+    A different answer still uses one."""
+    words = ["two", "three", "four", "five", "six", "seven"]
+    listed = '$questions = array("%s");\n' % '","'.join(words)
+    cases = (("number", "phone", None, "4", "6", "8"),  # right the first time
+             ("number", "laptop", None, "16", "6", "8"),
+             ("number", "phone", None, "16", "", "8"),  # the box was cleared
+             ("calculated", "laptop", "$answer = 4;", "16", "6", "8"),
+             ("choices", "phone", listed + "$answer = 0;", None, None, None),
+             ("multans", "laptop", listed + '$answers = "0,2,4";', None, None, None))
+    try:
+        for qtype, size, control, first, edit, other in cases:
+            restore()
+            if control:
+                database("UPDATE imas_questionset SET qtype='%s',control='%s' WHERE id=11" % (qtype, control))
+            context, page = open_page(browser, size, "jprice")
+            sent = []
+            page.on("request", lambda r: sent.append(r.method) if "scorequestion.php" in r.url else None)
+            box, boxes = page.locator("#qn0"), page.locator("input[id^=qn0-]")
+
+            def reopen():
+                page.goto("about:blank")
+                if qtype != "calculated":
+                    return start(page, 4)
+                go(page, "/assess2/?cid=1&aid=4")  # the input behind the keypad is hidden, so start() can't wait for it
+                page.get_by_role("button", name=re.compile("^(Start|Resume|Continue)")).first.click()
+                page.locator("#mqinput-qn0").wait_for()
+                page.wait_for_timeout(1200)
+
+            def put(value):
+                if qtype == "choices":
+                    boxes.nth(value).check()
+                elif qtype == "multans":
+                    for i in range(boxes.count()):
+                        boxes.nth(i).set_checked(i in value)
+                elif qtype == "calculated":
+                    page.locator("#mqinput-qn0").click()
+                    for key in ["End"] + ["Backspace"] * 4 + list(value) + ["Tab"]:
+                        page.keyboard.press(key)
+                else:
+                    box.fill(value)
+                    box.press("Tab")
+
+            def shows(value):
+                if qtype == "choices":
+                    return boxes.nth(value).is_checked()
+                if qtype == "multans":
+                    return {i for i in range(boxes.count()) if boxes.nth(i).is_checked()} == value
+                return box.input_value() == value
+
+            def saved(value):
+                posted = saved_boxes().get("qn0")
+                if qtype == "multans":
+                    posted = posted.values() if isinstance(posted, dict) else posted or []
+                    return {int(i) for i in posted} == value
+                return posted == str(value)
+
+            reopen()
+            if qtype in ("choices", "multans"):
+                # where each word landed: tick by the order on screen, which is not the order of the question
+                order = [words.index(page.locator("label[for=qn0-%d]" % i).inner_text().strip()) for i in range(6)]
+                if qtype == "choices":
+                    first, edit, other = (order.index(i) for i in (1, 2, 3))
+                else:
+                    a, b = next((a, b) for a in range(6) for b in range(a + 1, 6) if order[a] > order[b])
+                    c, d = [i for i in range(6) if i not in (a, b)][:2]
+                    first, edit, other = {a, b}, {a, c}, {c, d}
+            case = (qtype, size, first)
+            right = first == "4"
+            put(first)
+            answer_button(page).click()
+            result = page.locator(".scoreresult:visible")
+            result.wait_for()
+            score = record(4, 4)[0]
+
+            put(edit)
+            wait_until(page, lambda: saved(edit), "%s: the edit was not saved" % (case,))
+            reopen()
+            assert shows(edit) and not result.count() and answer_button(page).is_enabled(), case
+            put(first)
+            if right:
+                result.wait_for()
+                assert not answer_button(page).count(), case
+            else:
+                answer_button(page).click()
+                page.locator(".answer-note.warn", has_text="No try was used").wait_for()
+            wait_until(page, lambda: saved(first), "%s: the restored answer was not saved" % (case,))
+            assert len(sent) == 1 and tries() == [1] and record(4, 4)[0] == score, (case, sent, tries())
+            reopen()
+            result.wait_for()
+            assert shows(first) and (not right or not answer_button(page).count()), case
+
+            put(edit)
+            wait_until(page, lambda: saved(edit), "%s: the second edit was not saved" % (case,))
+            reopen()
+            put(other)
+            answer_button(page).click()
+            result.wait_for()
+            assert len(sent) == 2 and tries() == [2], (case, sent, tries())
+            context.close()
+    finally:
+        restore()
+
+
 def check_resumed_edit(browser):
     """An autosaved edit is still available to check. Reopening it leaves the accepted score alone."""
     try:

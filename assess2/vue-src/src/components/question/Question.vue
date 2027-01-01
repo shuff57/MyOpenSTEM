@@ -888,6 +888,10 @@ export default {
       window.setupSeqPartToggles(this.$refs.thisqwrap);
       this.updateTime(true);
       this.setInitValues();
+      // Over a saved edit, compare with the checked answer, so that putting it back is no change.
+      if (this.questionData.checked_boxes) {
+        actions.setCheckedValues(this.qn, this.questionData.checked_boxes);
+      }
       const comesBackTo = this.submitting && sentBoxes[this.qn];
       if (comesBackTo) {
         this.fillBoxes(comesBackTo);
