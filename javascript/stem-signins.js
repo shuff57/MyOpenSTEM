@@ -34,6 +34,12 @@
 	// ---- the new passwords ----
 	var page = document.querySelector('.stem-signins');
 	if (page) {
+		// Hide only the on-screen list. The print cards and the copy source stay intact.
+		var hide = page.querySelector('input[name="hidecards"]'), list = page.querySelector('#stem-signin-list');
+		hide.setAttribute('aria-controls', list.id);
+		hide.addEventListener('change', function () {
+			list.hidden = hide.checked;
+		});
 		var kept = false, triedPrint = false;
 		var print = page.querySelector('.stem-signins-print'), copyAll = page.querySelector('.stem-signins-copy');
 		var notice = page.querySelector('.stem-signins-keep'), next = page.querySelector('.stem-signins-next');

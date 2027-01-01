@@ -150,6 +150,13 @@ function stemCreateStudents($cid, $people)
     return $out;
 }
 
+// The teacher may already be sharing the screen when the one-time list first arrives.
+function stemHideSignInsOption()
+{
+    return '<label><input type="checkbox" name="hidecards" value="1" autocomplete="off"'
+        . (($_POST['hidecards'] ?? '') === '1' ? ' checked' : '') . '> ' . _('Hide sign-in details on screen') . '</label>';
+}
+
 /**
  * New sign-ins to hand out: the only time the passwords can be seen. On screen a table to copy; on paper
  * one card for each student, so nobody sees another's password. javascript/stem-signins.js does the buttons.
@@ -185,11 +192,13 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . '" data-printed="' . $e(_('If the cards printed, you can continue. Otherwise, print again or copy the list.')) . '" data-again="' . $e(_('Print again')) . '">'
         . _('Print or copy these now. The passwords are not shown again.') . '</p>'
         . $note . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
-        . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button></div>'
-        . (count($students) > 5 ? '<div class="stem-long-list" tabindex="0" role="region" aria-label="' . _('Student sign-in cards') . '">' : '')
+        . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button>'
+        . stemHideSignInsOption() . '</div>'
+        . '<div id="stem-signin-list"' . (($_POST['hidecards'] ?? '') === '1' ? ' hidden' : '')
+        . (count($students) > 5 ? ' class="stem-long-list" tabindex="0" role="region" aria-label="' . _('Student sign-in cards') . '"' : '') . '>'
         . '<table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username') . '</th><th scope="col">'
         . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
-        . (count($students) > 5 ? '</div>' : '')
+        . '</div>'
         . '<p class="stem-quiet">' . _('Students set a new password at first sign-in.') . '</p>'
         . '<details class="stem-card-help"><summary>' . ($more === '' ? _('Lost a card?') : _('Lost a card or need to fix a name?')) . '</summary><p>'
         . _('On Students, select the student and choose New sign-in cards. On a phone, start with Select students in the page menu (⋯).')
@@ -197,7 +206,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . $setup . '<a class="abutton stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
         . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122910" defer></script>'
-        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=6" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=7" defer></script>';
 }
 
 /**
@@ -234,6 +243,7 @@ function stemNamesForm($cid, $typed = '', $cancel = '', $alreadyHere = false)
         . '" data-many="' . _('Check %d lines: they may be headings or totals, not students.') . '" data-ask="' . _('A student?')
         . '" data-out="' . _('Leave out') . '" hidden></p><table><thead><tr><th scope="col">'
         . _('First name') . '</th><th scope="col">' . _('Last name') . '</th></tr></thead><tbody></tbody></table></div></div>'
+        . stemHideSignInsOption()
         . '<div class="stem-add-do stem-bottom-bar">' . $cancel . '<button type="submit" class="primary" data-one="' . _('Add 1 student')
         . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div>'
         . '<p class="stem-add-next">' . _('Next, print or copy their sign-in cards.') . '</p></form>'
