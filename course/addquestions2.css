@@ -447,13 +447,22 @@ td.qinassess .stem-added {
 #addbar [hidden] {
     display: none !important;
 }
+/* The theme also colors individual cells. Keep their text and the row tint together. */
+body:not(.stem-paper-shell) .stem-pick tr:is(.stem-ticked, .highlight) > td {
+    background-color: transparent;
+    color: var(--stem-ink, #182438);
+}
+body:not(.stem-paper-shell) .stem-pick tr.highlight {
+    outline: 2px solid var(--stem-ink, #182438);
+    outline-offset: -2px;
+}
 body:not(.stem-paper-shell) #addbar button.linkbutton,
 body:not(.stem-paper-shell) #stem-picked-questions li button,
 body:not(.stem-paper-shell) .stem-pick tr:is(.stem-ticked, .highlight) .stem-qname {
     color: var(--stem-ink, #182438);
     text-decoration: underline;
 }
-body:not(.stem-paper-shell) .stem-pick tr:not(.stem-ticked, .highlight) .stem-qtext {
+body:not(.stem-paper-shell) .stem-pick tr:not(.stem-ticked, .highlight) :is(.stem-qtext, .stem-qtype) {
     color: inherit;
 }
 #addbar #stem-review-picks {

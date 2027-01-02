@@ -5252,6 +5252,11 @@ def check_high_contrast(browser):
         page.locator("#selq tbody input[type=checkbox]").first.check()
         assert_legible("#selq .stem-ticked .stem-qname")
         assert_legible("#selq .stem-ticked .stem-qtext")
+        # The preview window calls this for both picked and unpicked rows.
+        for box in page.locator("#selq tbody input[type=checkbox]").all()[:2]:
+            box.evaluate("el => sethighlightrow(el.id)")
+            for part in (".stem-qname", ".stem-qtext", ".stem-row-more"):
+                assert_legible("#selq tr.highlight " + part)
         assert_legible("#stem-review-picks")
         assert_legible("#stem-tick-none")
         assert not page.locator("#stem-next-assign").is_visible()
