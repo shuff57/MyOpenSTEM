@@ -12,6 +12,12 @@ final class SpreadsheetLabTemplates
         'propagationspreadsheet' => 'propagation-success',
         'descriptivespreadsheet' => 'descriptive-statistics',
         'regressionspreadsheet' => 'linear-regression',
+        'ratespreadsheet' => 'average-rate',
+        'pressurevolumespreadsheet' => 'pressure-volume',
+        'rectanglespreadsheet' => 'rectangle-area',
+        'ledgerspreadsheet' => 'running-balance',
+        'financialratiosspreadsheet' => 'financial-ratios',
+        'chisquarecontributionspreadsheet' => 'chi-square-contribution',
     ];
 
     public static function urls(string $method, string $siteRoot): array

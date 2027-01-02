@@ -20,8 +20,13 @@ final class SpreadsheetLabGrader
         'propagationspreadsheet' => ['started', 'successful', 'success_pct'],
         'descriptivespreadsheet' => ['observation', 'mean', 'median', 'sample_sd'],
         'regressionspreadsheet' => ['x', 'y', 'slope', 'intercept'],
+        'ratespreadsheet' => ['start_x', 'end_x', 'start_y', 'end_y', 'rate'],
+        'pressurevolumespreadsheet' => ['pressure_kpa', 'volume_ml', 'pv_kpa_ml'],
+        'rectanglespreadsheet' => ['width', 'height', 'rectangle_area'],
+        'ledgerspreadsheet' => ['change', 'balance'],
+        'financialratiosspreadsheet' => ['current_assets', 'current_liabilities', 'sales', 'net_income', 'current_ratio', 'net_margin_pct'],
+        'chisquarecontributionspreadsheet' => ['observed', 'expected', 'contribution'],
     ];
-    private const MIN_ROWS = 3;
     private const MAX_MEASUREMENT_ROWS = 50;
     private const MAX_STATISTICS_ROWS = 200;
     private const XML_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -50,18 +55,27 @@ final class SpreadsheetLabGrader
             default => 0,
         };
         $maxRows = $summaryInputs ? self::MAX_STATISTICS_ROWS : self::MAX_MEASUREMENT_ROWS;
+        $minRows = match ($method) {
+            'ratespreadsheet', 'ledgerspreadsheet', 'financialratiosspreadsheet', 'chisquarecontributionspreadsheet' => 2,
+            default => 3,
+        };
+        $rowLimit = sprintf(_('Include between %d and %d data rows.'), $minRows, $maxRows);
         $columns = count($headers);
         $rows = match ($extension) {
-            'csv' => self::csvRows($content, $maxRows),
-            'xlsx' => self::workbookRows($content, $columns, $maxRows),
+            'csv' => self::csvRows($content, $maxRows, $rowLimit),
+            'xlsx' => self::workbookRows($content, $columns, $maxRows, $rowLimit),
             default => throw new InvalidArgumentException(_('Upload a CSV or an XLSX spreadsheet.')),
         };
         if ($rows === [] || array_shift($rows) !== $headers) {
-            $message = $columns === 3 ? _('Use these three column headers in order: %s.') : _('Use these four column headers in order: %s.');
+            $message = match ($columns) {
+                3 => _('Use these three column headers in order: %s.'),
+                4 => _('Use these four column headers in order: %s.'),
+                default => _('Use these column headers in order: %s.'),
+            };
             throw new InvalidArgumentException(sprintf($message, implode(', ', $headers)));
         }
-        if (count($rows) < self::MIN_ROWS) {
-            throw new InvalidArgumentException(self::rowLimitMessage($maxRows));
+        if (count($rows) < $minRows) {
+            throw new InvalidArgumentException($rowLimit);
         }
 
         foreach ($rows as &$row) {
@@ -81,18 +95,95 @@ final class SpreadsheetLabGrader
     private static function gradeMeasurements(array $rows, string $method): float
     {
         $correct = 0;
+        $balanceInCents = 0;
+        $answerCount = $method === 'financialratiosspreadsheet' ? 2 : 1;
         foreach ($rows as $row) {
-            [$before, $after, $answer] = array_map([self::class, 'number'], $row);
+            $values = array_map([self::class, 'number'], $row);
+            $answers = array_splice($values, -$answerCount);
             $expected = match ($method) {
-                'densityspreadsheet' => self::density($before, $after),
-                'plantgrowthspreadsheet' => self::growth($before, $after),
-                'propagationspreadsheet' => self::propagation($before, $after),
+                'densityspreadsheet' => [self::density(...$values)],
+                'plantgrowthspreadsheet' => [self::growth(...$values)],
+                'propagationspreadsheet' => [self::propagation(...$values)],
+                'ratespreadsheet' => [self::rate(self::boundedValues($values))],
+                'pressurevolumespreadsheet' => [self::product(self::boundedValues($values), true)],
+                'rectanglespreadsheet' => [self::product(self::boundedValues($values), false)],
+                'ledgerspreadsheet' => [self::ledgerBalance(self::boundedValues($values)[0], $balanceInCents)],
+                'financialratiosspreadsheet' => self::financialRatios(self::boundedValues($values)),
+                'chisquarecontributionspreadsheet' => [self::chiSquareContribution(self::boundedValues($values))],
             };
-            if (self::matches($answer, $expected) && ($method === 'plantgrowthspreadsheet' || $answer >= 0)) {
-                $correct++;
+            foreach ($expected as $i => $value) {
+                if (!is_finite($value)) {
+                    throw new InvalidArgumentException(_('One of the calculated results is outside the supported range.'));
+                }
+                if (in_array($method, ['densityspreadsheet', 'propagationspreadsheet', 'pressurevolumespreadsheet',
+                    'rectanglespreadsheet', 'chisquarecontributionspreadsheet'], true) && $answers[$i] < 0) {
+                    continue;
+                }
+                if (self::matches($answers[$i], $value)) {
+                    $correct++;
+                }
             }
         }
-        return $correct / count($rows);
+        return $correct / (count($rows) * $answerCount);
+    }
+
+    private static function boundedValues(array $values): array
+    {
+        foreach ($values as $value) {
+            if ($value === null || abs($value) > 1e9) {
+                throw new InvalidArgumentException(_('Enter a finite number between -1,000,000,000 and 1,000,000,000 for every observation.'));
+            }
+        }
+        return $values;
+    }
+
+    private static function rate(array $values): float
+    {
+        [$startX, $endX, $startY, $endY] = $values;
+        if ($endX <= $startX) {
+            throw new InvalidArgumentException(_('For each interval, end_x must be greater than start_x.'));
+        }
+        return ($endY - $startY) / ($endX - $startX);
+    }
+
+    private static function product(array $values, bool $pressureVolume): float
+    {
+        [$first, $second] = $values;
+        if ($pressureVolume && ($first <= 0 || $second <= 0)) {
+            throw new InvalidArgumentException(_('Enter positive pressure and volume measurements.'));
+        }
+        if (!$pressureVolume && ($first <= 0 || $second < 0)) {
+            throw new InvalidArgumentException(_('Enter a positive width and a nonnegative height for each rectangle.'));
+        }
+        return $first * $second;
+    }
+
+    private static function ledgerBalance(float $change, int &$balanceInCents): float
+    {
+        $rounded = round($change, 2);
+        if (abs($rounded - $change) > 0.00000001) {
+            throw new InvalidArgumentException(_('Enter each amount with at most two decimal places.'));
+        }
+        $balanceInCents += (int) round($rounded * 100);
+        return $balanceInCents / 100;
+    }
+
+    private static function financialRatios(array $values): array
+    {
+        [$assets, $liabilities, $sales, $income] = $values;
+        if ($assets < 0 || $liabilities <= 0 || $sales <= 0) {
+            throw new InvalidArgumentException(_('Enter nonnegative current assets and positive current liabilities and sales.'));
+        }
+        return [$assets / $liabilities, 100 * ($income / $sales)];
+    }
+
+    private static function chiSquareContribution(array $values): float
+    {
+        [$observed, $expected] = $values;
+        if ($observed < 0 || floor($observed) !== $observed || $expected <= 0) {
+            throw new InvalidArgumentException(_('Enter a nonnegative whole observed count and a positive expected count.'));
+        }
+        return ($observed - $expected) ** 2 / $expected;
     }
 
     private static function density(?float $mass, ?float $volume): float
@@ -198,11 +289,6 @@ final class SpreadsheetLabGrader
         return $answer !== null && abs($answer - $expected) <= 0.0000500001;
     }
 
-    private static function rowLimitMessage(int $maxRows): string
-    {
-        return sprintf(_('Include between %d and %d data rows.'), self::MIN_ROWS, $maxRows);
-    }
-
     private static function number(string $cell): ?float
     {
         if (!is_numeric($cell)) {
@@ -212,7 +298,7 @@ final class SpreadsheetLabGrader
         return is_finite($value) ? $value : null;
     }
 
-    private static function csvRows(string $content, int $maxRows): array
+    private static function csvRows(string $content, int $maxRows, string $rowLimit): array
     {
         if (str_starts_with($content, "\xEF\xBB\xBF")) {
             $content = substr($content, 3);
@@ -231,7 +317,7 @@ final class SpreadsheetLabGrader
                     $rows[] = $row;
                 }
                 if (count($rows) > $maxRows + 1) {
-                    throw new InvalidArgumentException(self::rowLimitMessage($maxRows));
+                    throw new InvalidArgumentException($rowLimit);
                 }
             }
             return $rows;
@@ -240,7 +326,7 @@ final class SpreadsheetLabGrader
         }
     }
 
-    private static function workbookRows(string $content, int $columns, int $maxRows): array
+    private static function workbookRows(string $content, int $columns, int $maxRows, string $rowLimit): array
     {
         $temp = tempnam(sys_get_temp_dir(), 'lab-sheet-');
         if ($temp === false) {
@@ -289,7 +375,7 @@ final class SpreadsheetLabGrader
                     $strings[] = self::textRuns($lookup, $node);
                 }
             }
-            return self::sheetRows(self::xml($zip, $worksheet), $strings, $columns, $maxRows);
+            return self::sheetRows(self::xml($zip, $worksheet), $strings, $columns, $maxRows, $rowLimit);
         } finally {
             if ($opened) {
                 $zip->close();
@@ -319,7 +405,7 @@ final class SpreadsheetLabGrader
         return $text;
     }
 
-    private static function sheetRows(DOMXPath $sheet, array $strings, int $columns, int $maxRows): array
+    private static function sheetRows(DOMXPath $sheet, array $strings, int $columns, int $maxRows, string $rowLimit): array
     {
         $sheet->registerNamespace('s', self::XML_NS);
         $rows = [];
@@ -360,7 +446,7 @@ final class SpreadsheetLabGrader
                 $rows[] = $values;
             }
             if (count($rows) > $maxRows + 1) {
-                throw new InvalidArgumentException(self::rowLimitMessage($maxRows));
+                throw new InvalidArgumentException($rowLimit);
             }
         }
         return $rows;
