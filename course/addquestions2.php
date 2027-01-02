@@ -495,12 +495,23 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             var dialog = document.getElementById("stem-picked-questions");
             var list = dialog.querySelector("ol");
             list.textContent = "";
-            stemPicks().each(function () {
-                var box = this, row = box.closest("tr"), name = row.querySelector(".stem-qname");
+            var counts = new Map();
+            var picks = stemPicks().get().map(function (box) {
+                var row = box.closest("tr"), name = row.querySelector(".stem-qname");
+                var title = (name && (name.dataset.pickTitle || name.textContent).trim()) || box.getAttribute("aria-label") || _("Question") + " " + box.value;
+                counts.set(title, (counts.get(title) || 0) + 1);
+                return {box, row, title};
+            });
+            picks.forEach(function ({box, row, title}) {
                 var item = document.createElement("li"), jump = document.createElement("button");
                 jump.type = "button";
                 jump.className = "linkbutton";
-                jump.textContent = (name && (name.dataset.pickTitle || name.textContent).trim()) || box.getAttribute("aria-label") || _("Question") + " " + box.value;
+                jump.textContent = title;
+                if (counts.get(title) > 1) {
+                    var type = row.querySelector(".stem-qtype");
+                    if (type) { jump.textContent += " · " + type.textContent.replace(/ · $/, ""); }
+                    jump.textContent += " · " + _("ID") + " " + box.value;
+                }
                 jump.onclick = function () {
                     dialog.close();
                     box.focus({ preventScroll: true });

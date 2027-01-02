@@ -604,6 +604,12 @@ def check_results_missing_matches_roster(browser):
     """Do not mark unopened work missing if the student might not be responsible for it."""
     try:
         context, page = open_page(browser, "laptop", "rrivera")
+        original = int(database(ask="SELECT msgset FROM imas_courses WHERE id=1")[0][0])
+        database("UPDATE imas_courses SET msgset=4 WHERE id=1")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "2 not finished" in page.locator(".stem-who-sum").inner_text()
+        assert not page.locator(".stem-who-sum form").count()
+        database(f"UPDATE imas_courses SET msgset={original} WHERE id=1")
         for settings in ("cntingb=0", "cntingb=1,reqscorejson='[3,1,1]'"):
             database("UPDATE imas_assessments SET %s WHERE id=1" % settings)
             go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
@@ -905,7 +911,7 @@ def check_may_need_help(browser):
     assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
     assert "no scores on finished work" in rows[0] and "no scores on finished work" not in rows[1], rows
-    assert "0 finished for credit" in rows[0] and "2 finished for credit" in rows[1], rows
+    assert "0 regular assignments finished" in rows[0] and "2 regular assignments finished" in rows[1], rows
     assert "assignments waiting for a grade" in rule.inner_text()
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
@@ -8845,16 +8851,21 @@ def check_review_picked_math(browser):
     try:
         path = "/course/addquestions2.php?cid=1&aid=4"
         go(page, path)
-        qid = int(page.locator("#selq tbody input[type=checkbox]").first.input_value())
-        database(f"UPDATE imas_questionset SET description='Simplify `x^2` & compare <b>' WHERE id={qid}")
+        boxes = page.locator("#selq tbody input[type=checkbox]")
+        qid, other = int(boxes.first.input_value()), int(boxes.last.input_value())
+        database(f"UPDATE imas_questionset SET description='Simplify `x^2` & compare <b>' WHERE id IN ({qid},{other})")
         go(page, path)
         row = page.locator(f"#selq tr:has(input[value='{qid}'])")
         row.locator(".stem-qname mjx-container").first.wait_for()
         row.locator("input[type=checkbox]").check()
+        page.locator(f"#selq input[type=checkbox][value='{other}']").check()
         page.set_viewport_size({"width": 320, "height": 844})
         assert overflow(page) <= 0
         page.locator("#stem-review-picks").click()
-        pick = page.locator("#stem-picked-questions li button")
+        picks = page.locator("#stem-picked-questions li button")
+        assert picks.count() == 2 and picks.filter(has_text=re.compile(rf"ID {other}$")).count() == 1
+        pick = picks.filter(has_text=re.compile(rf"ID {qid}$"))
+        assert row.locator(".stem-qtype").text_content().strip(" ·") in pick.text_content()
         pick.locator("mjx-container").first.wait_for()
         assert "& compare <b>" in pick.inner_text() and not pick.locator("b").count()
         assert overflow(page) <= 0
