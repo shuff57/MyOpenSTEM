@@ -70,6 +70,7 @@ class ScoreEngine
     private $randWrapper;
     private $userRights;
     private $errors = array(); // Populated by this class' error handlers.
+    private array $studentMessages = [];
 
     public function __construct(PDO $dbh, Rand $randWrapper)
     {
@@ -369,6 +370,8 @@ class ScoreEngine
           $this->addError($errors);
         }
         $scoreResult['errors'] = $this->errors;
+        $scoreResult['studentMessages'] = $this->studentMessages;
+        $this->studentMessages = [];
 
         if (!empty($GLOBALS['CFG']['logquestionerrors']) && 
             count($this->errors) > 0 &&
@@ -762,8 +765,12 @@ class ScoreEngine
             try {
               $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
               $scorePartResult = $scorePart->getResult();
-              if ($anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch' && $scorePartResult->getScoreMessages()) {
-                  $this->addError(sprintf(_('Part %d'), $partnum + 1) . ' — ' . $scorePartResult->getScoreMessages());
+              $message = $scorePartResult->getScoreMessages();
+              if ($message && $anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch') {
+                  $this->addError(sprintf(_('Part %d'), $partnum + 1) . ' — ' . $message);
+              } elseif ($message && $liveParts[$partnum] && $anstype === 'file' &&
+                  getOptionVal($optionsPack, 'scoremethod', true, $partnum) === 'densityspreadsheet') {
+                  $this->studentMessages[] = sprintf(_('Part %d'), $partnum + 1) . ' — ' . $message;
               }
             } catch (\Throwable $t) {
                 $this->addError(
@@ -915,9 +922,13 @@ class ScoreEngine
             try {
                 $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
                 $scorePartResult = $scorePart->getResult();
-                if ($qdata['qtype'] === 'draw' && (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))
-                    && $scorePartResult->getScoreMessages()) {
-                    $this->addError($scorePartResult->getScoreMessages());
+                $message = $scorePartResult->getScoreMessages();
+                if ($message && $qdata['qtype'] === 'draw' &&
+                    (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))) {
+                    $this->addError($message);
+                } elseif ($message && $qdata['qtype'] === 'file' && ($scoremethod ?? '') === 'densityspreadsheet' &&
+                    !$scoreQuestionParams->getIsRescore()) {
+                    $this->studentMessages[] = $message;
                 }
                 $score = $scorePartResult->getRawScore();
             } catch (\Throwable $t) {

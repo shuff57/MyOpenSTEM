@@ -3191,11 +3191,10 @@ class AssessRecord
     if (!empty($data)) {
       $this->recordTry($qn, $data, $singlescore);
     }
-    if ($this->include_errors) {
-        return $scoreResult['errors'];
-    } else {
-        return [];
-    }
+    return array_merge(
+        $scoreResult['studentMessages'],
+        $this->include_errors ? $scoreResult['errors'] : []
+    );
   }
 
   private function isMatchingClear($qn, $pn, ScoreQuestionParams $params) {
