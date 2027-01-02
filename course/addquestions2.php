@@ -433,7 +433,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=010206\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=010207\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
         $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122903\" type=\"text/css\" />";
     }
@@ -499,15 +499,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             var picks = stemPicks().get().map(function (box) {
                 var row = box.closest("tr"), name = row.querySelector(".stem-qname");
                 var title = (name && (name.dataset.pickTitle || name.textContent).trim()) || box.getAttribute("aria-label") || _("Question") + " " + box.value;
-                counts.set(title, (counts.get(title) || 0) + 1);
-                return {box, row, title};
+                var key = title.replace(/\s+/g, " ");
+                counts.set(key, (counts.get(key) || 0) + 1);
+                return {box, row, title, key};
             });
-            picks.forEach(function ({box, row, title}) {
+            picks.forEach(function ({box, row, title, key}) {
                 var item = document.createElement("li"), jump = document.createElement("button");
                 jump.type = "button";
                 jump.className = "linkbutton";
                 jump.textContent = title;
-                if (counts.get(title) > 1) {
+                if (counts.get(key) > 1) {
                     var type = row.querySelector(".stem-qtype");
                     if (type) { jump.textContent += " · " + type.textContent.replace(/ · $/, ""); }
                     jump.textContent += " · " + _("ID") + " " + box.value;

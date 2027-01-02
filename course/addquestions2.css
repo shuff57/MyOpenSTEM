@@ -444,6 +444,19 @@ td.qinassess .stem-added {
     color: var(--stem-ink);
     font-weight: 600;
 }
+/* These surfaces stay light even with white links in the high contrast theme. */
+#addbar [hidden] {
+    display: none !important;
+}
+body:not(.stem-paper-shell) #addbar button.linkbutton,
+body:not(.stem-paper-shell) #stem-picked-questions li button,
+body:not(.stem-paper-shell) .stem-pick tr:is(.stem-ticked, .highlight) .stem-qname {
+    color: var(--stem-ink, #182438);
+    text-decoration: underline;
+}
+body:not(.stem-paper-shell) .stem-pick tr:not(.stem-ticked, .highlight) .stem-qtext {
+    color: inherit;
+}
 #addbar #stem-review-picks {
     min-block-size: 2.75rem;
     margin: 0;

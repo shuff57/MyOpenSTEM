@@ -5246,6 +5246,18 @@ def check_high_contrast(browser):
         assert page.locator(typed).first.input_value()
         assert_legible(typed)
         assert_legible("#qwrap4 .gb-picked")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.set_viewport_size({"width": 320, "height": 844})
+        assert_legible("#selq .stem-qtext")
+        page.locator("#selq tbody input[type=checkbox]").first.check()
+        assert_legible("#selq .stem-ticked .stem-qname")
+        assert_legible("#selq .stem-ticked .stem-qtext")
+        assert_legible("#stem-review-picks")
+        assert_legible("#stem-tick-none")
+        assert not page.locator("#stem-next-assign").is_visible()
+        page.locator("#stem-review-picks").click()
+        assert_legible("#stem-picked-questions li button")
+        assert overflow(page) <= 0
         context.close()
 
         database("DELETE FROM imas_user_prefs WHERE item='usertheme' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
@@ -8853,7 +8865,8 @@ def check_review_picked_math(browser):
         go(page, path)
         boxes = page.locator("#selq tbody input[type=checkbox]")
         qid, other = int(boxes.first.input_value()), int(boxes.last.input_value())
-        database(f"UPDATE imas_questionset SET description='Simplify `x^2` & compare <b>' WHERE id IN ({qid},{other})")
+        database(f"UPDATE imas_questionset SET description='Simplify `x^2` & compare <b>' WHERE id={qid}",
+                 f"UPDATE imas_questionset SET description='Simplify   `x^2` & compare <b>' WHERE id={other}")
         go(page, path)
         row = page.locator(f"#selq tr:has(input[value='{qid}'])")
         row.locator(".stem-qname mjx-container").first.wait_for()
