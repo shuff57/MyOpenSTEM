@@ -699,6 +699,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 			$newaid = $DBH->lastInsertId();
+			require_once '../includes/stemstudiogradepresets.php';
+			stemStudioUseNewAssignmentGradePreset($DBH, $cid, (int)$newaid, $toset);
 			stemNoteDueTime($cid, null, $toset['date_by_lti'] ? 0 : $toset['enddate']);
       $query = "INSERT INTO imas_items (courseid,itemtype,typeid) VALUES ";
       $query .= "(:courseid, :itemtype, :typeid);";

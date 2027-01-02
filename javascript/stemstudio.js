@@ -155,7 +155,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         state.busy = true;
         gradeRequest++;
         const source = status === 'sheet-feedback' ? document.activeElement : null;
-        const panels = root.querySelectorAll('.studio-panel:not(#studio-ai), #studio-settings, #studio-grade-controls');
+        const panels = root.querySelectorAll('.studio-panel:not(#studio-ai), #studio-settings, #studio-grade-controls, #studio-grade-presets');
         panels.forEach(panel => {
             panel.inert = true;
             panel.setAttribute('aria-busy', 'true');
@@ -1851,6 +1851,50 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             if (!gradeSettings.grading.checked) gradeSettings.autoGradeLabReports.checked = false;
         };
     }
+    const gradePresetForm = byId('grade-presets');
+    const gradePresetFields = gradePresetForm.elements;
+    const useGradePreset = byId('use-grade-preset');
+    const assignmentGradeCategory = gradePresetForm.dataset.category;
+    let courseGradePresets;
+
+    function showGradePreset() {
+        const preset = courseGradePresets.document[gradePresetFields.category.value];
+        gradePresetFields.mode.value = preset?.mode ?? 'none';
+        gradePresetFields.rubric.value = preset?.rubric ?? '';
+        gradePresetFields.attemptFloor.checked = preset?.attemptFloor === true;
+        const assignmentPreset = courseGradePresets.document[assignmentGradeCategory];
+        useGradePreset.disabled = !assignmentPreset || (gradeSettings.grading.disabled && assignmentPreset.mode !== 'off');
+    }
+
+    gradePresetFields.category.onchange = () => {
+        if (courseGradePresets) showGradePreset();
+    };
+    gradePresetForm.onsubmit = event => {
+        event.preventDefault();
+        if (!courseGradePresets) return;
+        const request = {
+            revision: courseGradePresets.revision,
+            category: Number(gradePresetFields.category.value),
+            mode: gradePresetFields.mode.value,
+            rubric: gradePresetFields.rubric.value,
+            attemptFloor: gradePresetFields.attemptFloor.checked
+        };
+        run('Saving course preset…', async () => {
+            const {gradePresets} = await api('saveGradePreset', request);
+            courseGradePresets = gradePresets;
+            showGradePreset();
+            return 'Course preset saved.';
+        }, 'grade-preset-message');
+    };
+    useGradePreset.onclick = () => {
+        const preset = courseGradePresets.document[assignmentGradeCategory];
+        gradeSettings.grading.checked = preset.mode !== 'off';
+        gradeSettings.autoGradeLabReports.checked = preset.mode === 'automatic' && useGradePreset.dataset.auto === '1';
+        gradeSettings.attemptFloor.checked = preset.attemptFloor;
+        if (preset.rubric !== '') gradeSettings.rubric.value = preset.rubric;
+        message('Preset loaded into AI settings. Review it and save to apply it to this assignment.', false, 'grade-preset-message');
+        gradeSettings.grading.focus();
+    };
     byId('settings').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
@@ -1923,7 +1967,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     let draftLoaded = false;
     byId('reload').onclick = () => location.reload();
     run('Loading assessment studio…', async () => {
-        const {draft, worksheet, settings, courseBooks, coursePdfs, usage} = await api('load');
+        const {draft, worksheet, settings, courseBooks, coursePdfs, usage, gradePresets} = await api('load');
         if (!Number.isInteger(draft?.revision) || (draft.document!==null && !Array.isArray(draft.document?.questions))) {
             throw new Error('Couldn’t open the draft.');
         }
@@ -1951,6 +1995,11 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         form.gradingExamples.value = settings.document.gradingExamples;
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
+        courseGradePresets = gradePresets;
+        gradePresetFields.category.value = assignmentGradeCategory;
+        if (gradePresetFields.category.selectedIndex < 0) gradePresetFields.category.selectedIndex = 0;
+        showGradePreset();
+        gradePresetForm.querySelector('[type="submit"]').disabled = false;
         renderDraft();
         draftLoaded = true;
         updateGradeProgress();

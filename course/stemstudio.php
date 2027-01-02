@@ -5,17 +5,20 @@ require_once '../init.php';
 require_once '../includes/stemstudio.php';
 require_once '../includes/stemstudioauthor.php';
 require_once '../includes/stemstudioconversion.php';
+require_once '../includes/stemstudiogradepresets.php';
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
-$find = $DBH->prepare('SELECT name FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
+$find = $DBH->prepare('SELECT name, gbcategory, submitby, displaymethod, isgroup FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
 $find->execute([$aid, $cid]);
-$name = $find->fetchColumn();
-if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
+$assessment = $find->fetch(PDO::FETCH_ASSOC);
+if (!isset($teacherid) || !$assessment || !empty($_SESSION['stuview'])) {
     http_response_code(403);
     echoSimplePage(_('Teacher access to this assessment is required.'), _('Assessment studio'));
     exit;
 }
 
+$name = $assessment['name'];
+$gradeCategories = stemStudioGradeCategories($DBH, $cid);
 $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
@@ -519,6 +522,36 @@ require_once '../header.php';
             <div id="studio-grade-items"></div>
         </div>
         <h2 id="studio-ai-settings">AI settings</h2>
+        <details>
+            <summary><?= _('Course grading presets') ?></summary>
+            <p><?= _('Set defaults for new assignments by gradebook category. For an existing assignment, load its category preset, make any changes, and save AI settings.') ?></p>
+            <form id="studio-grade-presets" data-category="<?= (int)$assessment['gbcategory'] ?>">
+                <label><?= _('Gradebook category') ?>
+                    <select name="category">
+                        <?php foreach ($gradeCategories as $categoryId => $categoryName) { ?>
+                            <option value="<?= (int)$categoryId ?>"><?= Sanitize::encodeStringForDisplay($categoryName) ?></option>
+                        <?php } ?>
+                    </select>
+                </label>
+                <label><?= _('AI grading mode') ?>
+                    <select name="mode">
+                        <option value="none"><?= _('No preset') ?></option>
+                        <option value="off"><?= _('Off') ?></option>
+                        <option value="on-request"><?= _('Suggestions on request') ?></option>
+                        <option value="automatic"><?= _('Automatic suggestions for written reports') ?></option>
+                    </select>
+                </label>
+                <p><?= _('Automatic suggestions require individual reports submitted one question at a time. Other assignments use suggestions on request where eligible.') ?></p>
+                <label><?= _('Preset rubric') ?>
+                    <textarea name="rubric" rows="3" maxlength="3000" placeholder="<?= _('Evidence | 3') ?>"></textarea>
+                </label>
+                <label class="studio-inline"><input type="checkbox" name="attemptFloor"> <?= _('Give a substantive attempt at least 60% in grade suggestions') ?></label>
+                <button type="submit" disabled><?= _('Save course preset') ?></button>
+                <button type="button" id="studio-use-grade-preset" disabled
+                    data-auto="<?= (int)stemStudioSupportsAutomaticReports($assessment) ?>"><?= _('Load this assignment’s category preset') ?></button>
+                <p id="studio-grade-preset-message" role="status"></p>
+            </form>
+        </details>
         <form id="studio-settings">
             <label>Student hints
                 <select name="hints">
