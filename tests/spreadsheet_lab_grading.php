@@ -110,4 +110,33 @@ checkScore(workbook($regressionRows), 'xlsx', 1, 'regressionspreadsheet');
 checkScore(workbook(str_replace('<v>-2.5</v>', '', $regressionRows)), 'xlsx', .5, 'regressionspreadsheet');
 rejectSheet(workbook(str_replace('r="D2"', 'r="E2"', $regressionRows)), 'xlsx', 'regressionspreadsheet');
 
+$rate = "start_x,end_x,start_y,end_y,rate\n0,4,30,20,-2.5\n2,8,15,33,3\n";
+checkScore($rate, 'csv', 1, 'ratespreadsheet');
+checkScore(str_replace('33,3', '33,', $rate), 'csv', .5, 'ratespreadsheet');
+rejectSheet(str_replace('2,8,15', '2,2,15', $rate), 'csv', 'ratespreadsheet');
+
+$pv = "pressure_kpa,volume_ml,pv_kpa_ml\n20,22,440\n40,15,600\n50,17,850\n";
+checkScore($pv, 'csv', 1, 'pressurevolumespreadsheet');
+rejectSheet(str_replace('40,15', '40,0', $pv), 'csv', 'pressurevolumespreadsheet');
+
+$area = "width,height,rectangle_area\n0.75,2.5,1.875\n0.5,6,3\n1,0,0\n";
+checkScore($area, 'csv', 1, 'rectanglespreadsheet');
+rejectSheet(str_replace('1,0,0', '1,-1,-1', $area), 'csv', 'rectanglespreadsheet');
+
+$ledger = "change,balance\n25.50,25.50\n-12.60,12.90\n-15.01,-2.11\n";
+checkScore($ledger, 'csv', 1, 'ledgerspreadsheet');
+checkScore(str_replace('-12.60,12.90', '-12.60,20', $ledger), 'csv', 2 / 3, 'ledgerspreadsheet');
+rejectSheet(str_replace('-15.01', '-15.001', $ledger), 'csv', 'ledgerspreadsheet');
+
+$ratios = "current_assets,current_liabilities,sales,net_income,current_ratio,net_margin_pct\n"
+    . "24,12,50,-5,2,-10\n16,5,240,7,3.2,2.9167\n";
+checkScore($ratios, 'csv', 1, 'financialratiosspreadsheet');
+checkScore(str_replace('3.2,2.9167', '3.2,', $ratios), 'csv', .75, 'financialratiosspreadsheet');
+rejectSheet(str_replace('24,12', '24,0', $ratios), 'csv', 'financialratiosspreadsheet');
+
+$chiSquare = "observed,expected,contribution\n0,4.5,4.5\n9,6.5,0.9615\n";
+checkScore($chiSquare, 'csv', 1, 'chisquarecontributionspreadsheet');
+rejectSheet(str_replace('9,6.5', '9,0', $chiSquare), 'csv', 'chisquarecontributionspreadsheet');
+rejectSheet(str_replace('9,6.5', '9.1,6.5', $chiSquare), 'csv', 'chisquarecontributionspreadsheet');
+
 echo "Spreadsheet graders passed CSV, XLSX, calculation, partial-credit and format checks.\n";

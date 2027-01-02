@@ -1111,6 +1111,12 @@ if ($viewonly) {
             'propagationspreadsheet' => _('Propagation success percentage'),
             'descriptivespreadsheet' => _('Descriptive statistics'),
             'regressionspreadsheet' => _('Least-squares linear regression'),
+            'ratespreadsheet' => _('Average rate of change'),
+            'pressurevolumespreadsheet' => _('Pressure–volume product'),
+            'rectanglespreadsheet' => _('Rectangle area estimates'),
+            'ledgerspreadsheet' => _('Running account balance'),
+            'financialratiosspreadsheet' => _('Current ratio and net margin'),
+            'chisquarecontributionspreadsheet' => _('Chi-square contributions'),
         ];
     ?>
     <div id="writer-file-grading" hidden>
