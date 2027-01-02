@@ -646,6 +646,7 @@
                 :qn = "qn"
                 :says-enter = "saysEnter"
                 :score-action = "needsScore ? '' : scoreAction"
+                :next-action = "nextAction"
                 :score-blank="canEdit && blanks.includes(qn)"
                 @submitform = "submitForm"
               />
@@ -1029,10 +1030,12 @@ export default {
     retryIn () {
       return !store.leaving && this.savingFor >= 5 ? Math.max(0, RETRY_AFTER_S - this.savingFor) : 0;
     },
-    // Keep the same space for the shortcut while Saving or Try again replaces the button label.
-    scoreAction () {
+    nextAction () {
       const saveNext = this.nextWaiting ? 'gradebook-save_next' : 'gradebook-savenext';
-      return this.$t(this.nextUrl && (this.needsScore || !this.blanks.length) ? saveNext : 'gradebook-save');
+      return this.$t(this.nextUrl ? saveNext : 'gradebook-save');
+    },
+    scoreAction () {
+      return this.needsScore || !this.blanks.length ? this.nextAction : this.$t('gradebook-save');
     },
     // the bar's filled button; Enter in a score box does the same
     mainDo () {
@@ -2870,6 +2873,16 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-enter, .gb-comment-key {
   font-size: .9375rem;
 }
+/* Let both labels size the same cell so entering a score cannot move Add feedback. */
+.gb-scorerow > .gb-enter {
+  display: grid;
+}
+.gb-scorerow > .gb-enter > span {
+  grid-area: 1 / 1;
+}
+.gb-enter [aria-hidden="true"] {
+  visibility: hidden;
+}
 .stem-paper-shell :is(.gb-enter, .gb-comment-key) {
   color: var(--stem-quiet);
 }
@@ -2891,7 +2904,7 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   }
 }
 @media (max-width: 640px), (hover: none) {
-  .gb-enter, .gb-comment-key {
+  .gb-enter, .gb-scorerow > .gb-enter, .gb-comment-key {
     display: none;
   }
 }
