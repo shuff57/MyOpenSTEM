@@ -5235,6 +5235,16 @@ def check_high_contrast(browser):
         assert_legible(typed)
         assert_legible("#qwrap4 .gb-picked")
         context.close()
+
+        database("DELETE FROM imas_user_prefs WHERE item='usertheme' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                 "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'usertheme','highcontrast_dark.css',id FROM imas_users WHERE SID='rrivera'")
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/index.php")
+        assert page.locator('link[href*="highcontrast_dark.css"]').count()
+        course = page.get_by_role("link", name="Algebra 1 - Period 3", exact=True)
+        assert course.locator(".stem-open-cue").inner_text() == "(Open)"
+        assert overflow(page) <= 0
+        context.close()
     finally:
         restore()
 

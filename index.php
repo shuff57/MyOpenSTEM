@@ -69,7 +69,8 @@ $placeinhead = '
    }
    #homefullwidth { clear: both;}
   </style>';
-if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
+$stemHomeContrast = in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
+if (!$stemHomeContrast) {
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010204\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
@@ -801,6 +802,7 @@ function printCourseOrder($order, $data, $type, &$printed) {
 }
 
 function printCourseLine($data, $type=null) {
+	global $stemHomeContrast;
 	global $shownewmsgnote, $shownewpostnote, $userid;
 	global $myrights, $newmsgcnt, $newpostcnt;
 	$now = time();
@@ -815,7 +817,7 @@ function printCourseLine($data, $type=null) {
 		echo '<a class="stem-class-open" href="course/course.php?folder=0&cid='.$data['id'].'">';
 		echo '<span class="stem-class-name">', Sanitize::encodeStringForDisplay($data['name']), '</span>';
 		if ($type === 'teach') {
-			echo ' <span class="stem-open-cue" aria-hidden="true">', _('Open'), '</span>';
+			echo ' <span class="stem-open-cue" aria-hidden="true">', $stemHomeContrast ? '(' . _('Open') . ')' : _('Open'), '</span>';
 		}
 		echo '</a>';
 	} else {
