@@ -8,6 +8,7 @@ require_once __DIR__ . '/../AssessUtils.php';
 require_once __DIR__ . '/answerboxes/AnswerBoxParams.php';
 require_once __DIR__ . '/answerboxes/AnswerBoxFactory.php';
 require_once __DIR__ . '/models/Question.php';
+require_once __DIR__ . '/SpreadsheetLabTemplates.php';
 
 use PDO;
 
@@ -1080,6 +1081,12 @@ class QuestionHtmlGenerator
                 $evaledqtext = sprintf('<div class="%s">%s<br/></div>',
                         $questionColor, $evaledqtext);
             }
+        }
+
+        if ($quesData['qtype'] === 'file' && is_string($scoremethod ?? null)) {
+            $evaledqtext = SpreadsheetLabTemplates::downloadLinks(
+                $scoremethod, $GLOBALS['imasroot'] ?? '', $evaledqtext
+            ) . $evaledqtext;
         }
 
         $evaledqtext = "<div class=\"question qscope$thisq\" role=region aria-label=\"" . _('Question') . ' ' 
