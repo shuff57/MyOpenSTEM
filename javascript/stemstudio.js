@@ -1185,7 +1185,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         state.grades = items.map(item => {
             const old = prior.get(gradeKey(item));
             return old?.suggestion && old.responseHash === item.responseHash ?
-                {...item, suggestion: old.suggestion, selected: old.selected} : item;
+                {...item, suggestion: old.suggestion, originalSuggestion: old.originalSuggestion, selected: old.selected} : item;
         });
         mergeGradeQueue(queue);
     }
