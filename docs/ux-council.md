@@ -1,5 +1,8 @@
 # MyOpenSTEM Laws-of-UX council: what was decided (read before changing the UI)
 
+See the [latest Sol and Opus results](#result-2027-01-02-sol-and-opus) for the current panel, stopping rule and remaining issues.
+The earlier targets and panels below are historical.
+
 Phases run in order A, B, C, D. Each phase's commit is listed in its section.
 
 **Rule for every later phase:** each locked item below was scored and kept on purpose. Do not undo, move back or
@@ -188,6 +191,143 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Result, 2027-01-02 (Sol and Opus)
+
+**7.975 out of 10 on `eb2e85531`.** This was the highest of the three rounds. It fell short of 9.0.
+The third approach improved on the previous best by 0.0375. The three rounds ended under the stopping rule
+below.
+The scores apply to the named commits. Other changes have since landed on main.
+
+The owner resumed the work with GPT-6.2 Sol and Claude Opus 5.6, both at high effort. Each member graded all
+four phases in one sitting. Both received the same rubric, context, owner decisions and 81 screenshots. The
+previous Sonnet and Opus results are a separate series.
+
+The overall grade is the arithmetic mean of the four phase means. Each phase gives the two graders equal weight.
+The goal is 9.0. The stopping rule also permits ending after three different approaches without a gain of 0.2
+over the best grade. Each first-time user must reach the requested outcome without a dead end or serious wrong
+turn. We record smaller hesitations separately.
+
+A fresh auditor examined all 81 scenes before the changes. We checked the 50 observations against the running
+site and source. We kept the branding, scoring and grade rules and the restriction on adding existing accounts.
+All checks used fictional data on a local installation.
+
+Two intermediate builds received no grade. Two checks failed on `7d59cabc0` and were fixed in #181. A first-time
+teacher on `2d7f53d19` abandoned a search for a previously graded answer in the ungraded queue. Both scores were
+stored, but the dead end still failed the visit. The change-score panel now links to the gradebook (#182).
+
+### Comparable results
+
+| Grading | Merged build | A | B | C | D | Mean | Browser checks | Journeys |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 12c | `0341f72cf` | 7.95 | 7.95 | 8.2 | 7.65 | **7.9375** | 185 | 11/11 |
+| 13 | `7f367a9e3` | 7.8 | 7.85 | 8.0 | 7.75 | **7.85** | 187 | 11/11 |
+| 14 | `eb2e85531` | 7.85 | 7.95 | 8.25 | 7.85 | **7.975** | 188 | 11/11 |
+
+The letters refer to the phases in the table below. The first Sol and Opus grading (12c) supplies the starting
+values. Each grade uses the original phase scores without rounding the phase means. A single grading cannot
+separate the effect of a change from variation between graders.
+
+### Final grade-all scorecard
+
+| Phase | Laws | Start | Sol | Opus | Mean | Main remaining issue |
+|---|---|---:|---:|---:|---:|---|
+| A, layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.95 | 7.5 | 8.2 | 7.85 | Proximity. The editable score is above the answer comparison on a phone (`t6-adjust-p`). |
+| B, decisions | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.95 | 7.8 | 8.1 | 7.95 | Cognitive Load. The join hint explains several formats before the key box appears (`s1-join-d`). |
+| C, familiar patterns | Jakob, Postel | 8.20 | 8.0 | 8.5 | 8.25 | Jakob. Code, number, key and word are hard to map to the two fields (`s1-join-wrong-d`). |
+| D, progress | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.65 | 7.2 | 8.5 | 7.85 | Doherty. The student sees elapsed time without a time for the next update (`s4-saving-p`). |
+
+| Phase | Law | Sol | Opus |
+|---|---|---|---|
+| A | Aesthetic-Usability | 8.0 | 8.0 |
+| A | Proximity | 7.0 | 8.0 |
+| A | Von Restorff | 8.0 | 8.0 |
+| A | Fitts | 7.0 | 8.0 |
+| B | Cognitive Load | 7.0 | 7.0 |
+| B | Hick | 7.0 | 8.0 |
+| B | Miller | 8.0 | 8.0 |
+| B | Serial Position | 8.0 | 9.0 |
+| B | Tesler | 8.0 | 8.0 |
+| C | Jakob | 8.0 | 8.0 |
+| C | Postel | 8.0 | 9.0 |
+| D | Doherty | 6.0 | 8.0 |
+| D | Goal-Gradient | 8.0 | 9.0 |
+| D | Zeigarnik | 7.0 | 9.0 |
+| D | Peak-End | 8.0 | 8.0 |
+
+Both members had a single grading brief. Each activity log lists only the matching prompt and 81 distinct image
+paths. Opus returned 82 matching file records. Sol’s provider omitted individual read statuses. The returned
+prompt matched byte for byte. After grading, Sol confirmed seeing every image and no outside review material,
+earlier evaluations or desired result. That confirmation was separate from grading. The evidence logs are kept
+outside the public repository.
+
+A and D tied for lowest. Start with how teachers compare an answer and edit its score, and what students see
+during a slow check. The teacher’s slow save already displays a retry countdown. Changing students during a
+pending save is intentionally blocked to protect the grade. A full-page capture led Opus to infer a long scroll
+to Save. In a browser, the enabled button stayed at the bottom of the viewport at three scroll positions on both
+screen sizes. The grade stands.
+
+The starter library also shows all 15 prompts before filtering. The malformed-answer hint can suggest removing
+part of an expression, even though the original input stays intact and no try is spent. The current test
+explicitly checks that hint.
+
+### What changed in each round
+
+1. **Shared controls and recovery.** Class setup shows the next step, class entry accepts corrections and
+   sign-in cards can be hidden while sharing a screen (#140, #142, #177, #183). Changes to the picker,
+   navigation, deadlines and assignment visibility protect existing work (#149, #152, #156, #172). Results
+   distinguish missing work from a recorded zero. Students can resume an unchecked edit and teachers can recover
+   feedback drafts and change an existing score (#144, #146, #163, #167, #171, #181, #182).
+2. **Starting and finishing work.** Teachers can choose a student beside the grading count, see a retry delay
+   and return to the last saved score. Sign-in explains both roles and the separate key field. The publishing
+   confirmation counts questions drawn from pools. Feedback distinguishes an assignment comment from a question
+   comment (#185–#188).
+3. **Keeping context between actions.** The score receipt identifies the previous student after advancing.
+   Choosing a student and skipping an answer have distinct controls. Class cards show where to open the class.
+   The missing count on Home describes the recent 14-day list. The teacher can review picked questions,
+   including math and repeated titles, and return to their rows. Results group unfinished work for follow-up.
+   The help list distinguishes finished work from scored work (#189–#191).
+
+Each change had a fresh review, relevant tests and matching before and after pictures at 1280×800 and 390×844.
+On the final application commit all 188 browser groups passed together. All 1,049 original assertions remain.
+The Vue build, generated assets, both simulation suites, ten question scripts, two sign-in privacy checks and
+eleven scripted outcomes passed.
+
+The first full browser run on this commit timed out at sign-in for the missed-work test. It passed alone and in
+the full rerun. One pendulum run matched the answer 0.054 in a MathJax SVG width selector. Three isolated
+replays found the string only in that stylesheet. The full simulation rerun passed unchanged. Four pending
+Playwright callbacks were logged near the end of capture. All 81 scenes matched the inventory and the last two
+saved-grade images were checked visually.
+
+### First-time use
+
+All 11 visits on each graded build finished without a dead end or serious wrong turn. Each visit used a new
+Claude Sonnet 5.6 session at high effort with a plain task and access to the local app. We restored the
+fictional classes between visits and verified all six writes in the database. On `eb2e85531`, the teacher saw
+the completed homework with 30 of 30 and the corrected answer retained both tries, 16 then 4.
+
+- Teachers opened the right class and added the two students. Open still sounded like a status to one teacher.
+  Another could not tell whether the sign-in cards had printed.
+- The teacher assigned three existing equation questions and changed the suggested Monday to Saturday. The
+  default advances weekend dates to Monday. The Number heading still took interpretation.
+- The teacher correctly separated started work from finished work. Two attempts to locate Results as a separate
+  link failed. Clicking the word worked because the assignment title link covers it. Keyboard and voice users
+  need the assignment title.
+- To compare students, the teacher went back once and checked the gradebook. Regular assignments remained
+  ambiguous. The help check omits practice, extra credit, legacy assessments and work awaiting external dates.
+  Work waiting for a grade can count as finished.
+- Start grading opened a different student first. Choose student led to the intended one. Both scores and the
+  comment were stored. The teacher scrolled back after changing the second score.
+- Students joined and found the two upcoming deadlines. One expected both class number and secret word to be
+  visible immediately. Another checked Assignments to see whether the time windows on Home hid work.
+- Two students wondered whether Check answer actually submits work. Both completed their tasks. The last student
+  found both comments and the missed question directly from Home, but the graded homework title also contained
+  the word practice.
+
+The class progress count can cover a longer period than Home. A refresh or browser Back can restart the grading
+count. The response shown for a graded version can be the last try even when an earlier try earned the score.
+Customized sign-in templates may need the same heading change. The missed-work card checks for an active course.
+An older route to LatePass redemption for ended courses still needs separate verification.
 
 ## Result, 2026-12-28 (fifth run)
 
