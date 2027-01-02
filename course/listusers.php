@@ -960,6 +960,10 @@ if ($overwriteBody==1) {
 	</table>
 	</div>
 	<?= $showwork && !empty($hasLowGrade) ? stemScoreKey(_('below 60% with no work in progress or waiting for a grade')) : '' ?>
+	<p class="stem-quiet stem-card-replacement">
+		<span class="stem-wide-only"><?= _('For new sign-in cards, select students using the checkboxes beside their names.') ?></span>
+		<span class="stem-phone-only"><?= _('For new sign-in cards, choose Select students in the page menu (⋯), then select names.') ?></span>
+	</p>
 	<?= stemRosterBar($cid, $canMessage, $numstu != $numunlocked) ?>
 	<script type="text/javascript">
 		initSortTable('myTable',Array(false,<?= implode(',', array_column($columns, 1)) ?>,false),false);
