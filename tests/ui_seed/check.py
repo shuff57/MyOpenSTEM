@@ -529,6 +529,9 @@ def check_teacher_results(browser):
     groups = {key: page.locator(".stem-who-%s dd" % key).inner_text() for key in ("finished", "started", "none")}
     assert "Maya Chen" in groups["finished"], groups
     assert "Priya Nair" in groups["started"] and "2 of 4" in groups["started"], groups
+    follow_up = page.locator(".stem-who-sum button.primary")
+    assert follow_up.inner_text() == "Message 4 who haven’t finished"
+    assert page.locator(".stem-who-sum input[name='checked[]']").count() == 4
     assert "Sam Whitfield" in groups["none"], groups
     scores = [int(n) for n in re.findall(r"\((\d+)%\)", groups["finished"])]
     assert scores == sorted(scores) and len(scores) > 1, "finished students are not listed lowest first: %s" % scores
@@ -601,6 +604,12 @@ def check_results_missing_matches_roster(browser):
     """Do not mark unopened work missing if the student might not be responsible for it."""
     try:
         context, page = open_page(browser, "laptop", "rrivera")
+        original = int(database(ask="SELECT msgset FROM imas_courses WHERE id=1")[0][0])
+        database("UPDATE imas_courses SET msgset=4 WHERE id=1")
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        assert "2 not finished" in page.locator(".stem-who-sum").inner_text()
+        assert not page.locator(".stem-who-sum form").count()
+        database(f"UPDATE imas_courses SET msgset={original} WHERE id=1")
         for settings in ("cntingb=0", "cntingb=1,reqscorejson='[3,1,1]'"):
             database("UPDATE imas_assessments SET %s WHERE id=1" % settings)
             go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
@@ -902,6 +911,8 @@ def check_may_need_help(browser):
     assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
     assert "no scores on finished work" in rows[0] and "no scores on finished work" not in rows[1], rows
+    assert "0 regular assignments finished" in rows[0] and "2 regular assignments finished" in rows[1], rows
+    assert "assignments waiting for a grade" in rule.inner_text()
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
     path = "/course/gradebook.php?cid=1"
@@ -4151,6 +4162,7 @@ def check_create_assignment(browser):
             assert change.evaluate("a => a.getClientRects().length === 1")
             assert change.bounding_box()["height"] >= (44 if size == "phone" else 32)
             assert done.locator("li:last-child[aria-current=step] strong").inner_text() == "Add students"
+            assert done.locator("li[aria-current=step] .stem-step-mark").inner_text() == "→"
             done.get_by_role("link", name="Class join link").click()
             page.locator("details[open] #join .stem-join-link").wait_for()
             assert overflow(page) <= 0, size
@@ -5234,6 +5246,23 @@ def check_high_contrast(browser):
         assert page.locator(typed).first.input_value()
         assert_legible(typed)
         assert_legible("#qwrap4 .gb-picked")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.set_viewport_size({"width": 320, "height": 844})
+        assert_legible("#selq .stem-qtext")
+        page.locator("#selq tbody input[type=checkbox]").first.check()
+        assert_legible("#selq .stem-ticked .stem-qname")
+        assert_legible("#selq .stem-ticked .stem-qtext")
+        # The preview window calls this for both picked and unpicked rows.
+        for box in page.locator("#selq tbody input[type=checkbox]").all()[:2]:
+            box.evaluate("el => sethighlightrow(el.id)")
+            for part in (".stem-qname", ".stem-qtext", ".stem-row-more"):
+                assert_legible("#selq tr.highlight " + part)
+        assert_legible("#stem-review-picks")
+        assert_legible("#stem-tick-none")
+        assert not page.locator("#stem-next-assign").is_visible()
+        page.locator("#stem-review-picks").click()
+        assert_legible("#stem-picked-questions li button")
+        assert overflow(page) <= 0
         context.close()
 
         database("DELETE FROM imas_user_prefs WHERE item='usertheme' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
@@ -8833,6 +8862,38 @@ def check_score_label_whole(browser):
     context.close()
 
 
+def check_review_picked_math(browser):
+    """The review dialog renders the original exponent and preserves literal characters in the question name."""
+    context, page = open_page(browser, "phone", "rrivera")
+    try:
+        path = "/course/addquestions2.php?cid=1&aid=4"
+        go(page, path)
+        boxes = page.locator("#selq tbody input[type=checkbox]")
+        qid, other = int(boxes.first.input_value()), int(boxes.last.input_value())
+        database(f"UPDATE imas_questionset SET description='Simplify `x^2` & compare <b>' WHERE id={qid}",
+                 f"UPDATE imas_questionset SET description='Simplify   `x^2` & compare <b>' WHERE id={other}")
+        go(page, path)
+        row = page.locator(f"#selq tr:has(input[value='{qid}'])")
+        row.locator(".stem-qname mjx-container").first.wait_for()
+        row.locator("input[type=checkbox]").check()
+        page.locator(f"#selq input[type=checkbox][value='{other}']").check()
+        page.set_viewport_size({"width": 320, "height": 844})
+        assert overflow(page) <= 0
+        page.locator("#stem-review-picks").click()
+        picks = page.locator("#stem-picked-questions li button")
+        assert picks.count() == 2 and picks.filter(has_text=re.compile(rf"ID {other}$")).count() == 1
+        pick = picks.filter(has_text=re.compile(rf"ID {qid}$"))
+        assert row.locator(".stem-qtype").text_content().strip(" ·") in pick.text_content()
+        pick.locator("mjx-container").first.wait_for()
+        assert "& compare <b>" in pick.inner_text() and not pick.locator("b").count()
+        assert overflow(page) <= 0
+        pick.click()
+        assert row.locator("input[type=checkbox]").is_checked()
+    finally:
+        context.close()
+        restore()
+
+
 def check_picker_groups(browser):
     """A long list of questions stands in groups by type, each with how many it holds, in the list's own order inside a group."""
     for size in ("phone", "laptop"):
@@ -8850,6 +8911,36 @@ def check_picker_groups(browser):
         for name, inside in groups:
             assert name == "%s (%d)" % (inside[0][0], len(inside)) and len({kind for kind, _ in inside}) == 1, (name, inside)
         assert sum(len(inside) for _, inside in groups) == 15 and overflow(page) <= 0, groups
+        assert "answer type" in page.locator(".stem-pick-hint").inner_text()
+        review = page.locator("#stem-review-picks")
+        assert not review.is_visible()
+        boxes = page.locator("#selq tbody input[type=checkbox]")
+        boxes.first.check()
+        boxes.last.check()
+        review.wait_for()
+        assert review.bounding_box()["height"] >= 44
+        add = page.locator("#addbar .splitbtn > button").first
+        order = [add, page.locator("#addbar .dropdown-toggle"), page.locator("#stem-tick-none"), review]
+        add.focus()
+        assert add.evaluate("el => document.activeElement === el"), size
+        for before, after in zip(order, order[1:]):
+            first, second = before.bounding_box(), after.bounding_box()
+            assert first["y"] + first["height"] <= second["y"] or first["x"] + first["width"] <= second["x"], (size, first, second)
+            page.keyboard.press("Tab")
+            assert after.evaluate("el => document.activeElement === el"), (size, after)
+        review.click()
+        dialog = page.get_by_role("dialog", name="Questions you picked")
+        picks = dialog.locator("li button")
+        assert picks.all_inner_texts() == page.locator("#selq tr:has(input:checked) .stem-qname").all_inner_texts()
+        assert picks.count() == 2 and overflow(page) <= 0
+        page.keyboard.press("Escape")
+        assert review.evaluate("el => document.activeElement === el")
+        review.click()
+        picks.first.click()
+        assert not dialog.is_visible() and boxes.first.evaluate("el => document.activeElement === el")
+        assert boxes.first.is_checked() and boxes.last.is_checked()
+        page.locator("#stem-tick-none").click()
+        assert not review.is_visible() and not page.locator("#selq input:checked").count()
         context.close()
 
 

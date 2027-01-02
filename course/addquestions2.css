@@ -431,6 +431,62 @@ td.qinassess .stem-added {
 .stem-paper-shell .midwrapper #addbar[data-always] {
     background: var(--stem-surface, #fff);
 }
+#addbar > .stem-pick-status {
+    margin: 0;
+    min-inline-size: 0;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 1rem;
+}
+.stem-paper-shell .midwrapper #addbar .stem-save-said {
+    color: var(--stem-ink);
+    font-weight: 600;
+}
+/* These surfaces stay light even with white links in the high contrast theme. */
+#addbar [hidden] {
+    display: none !important;
+}
+/* The theme also colors individual cells. Keep their text and the row tint together. */
+body:not(.stem-paper-shell) .stem-pick tr:is(.stem-ticked, .highlight) > td {
+    background-color: transparent;
+    color: var(--stem-ink, #182438);
+}
+body:not(.stem-paper-shell) .stem-pick tr.highlight {
+    outline: 2px solid var(--stem-ink, #182438);
+    outline-offset: -2px;
+}
+body:not(.stem-paper-shell) #addbar button.linkbutton,
+body:not(.stem-paper-shell) #stem-picked-questions li button,
+body:not(.stem-paper-shell) .stem-pick tr:is(.stem-ticked, .highlight) .stem-qname {
+    color: var(--stem-ink, #182438);
+    text-decoration: underline;
+}
+body:not(.stem-paper-shell) .stem-pick tr:not(.stem-ticked, .highlight) :is(.stem-qtext, .stem-qtype) {
+    color: inherit;
+}
+#addbar #stem-review-picks {
+    min-block-size: 2.75rem;
+    margin: 0;
+}
+#stem-picked-questions:not([open]) {
+    display: none;
+}
+#stem-picked-questions ol {
+    max-block-size: 45vh;
+    overflow-y: auto;
+    padding-inline-start: 2rem;
+}
+#stem-picked-questions li + li {
+    border-block-start: 1px solid var(--stem-border);
+}
+#stem-picked-questions li button {
+    min-block-size: 2.75rem;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
 .stem-paper-shell .teacher-authoring #addbar .splitbtn {
     flex: none;
     white-space: nowrap;
@@ -438,7 +494,10 @@ td.qinassess .stem-added {
 .stem-paper-shell .teacher-authoring #addbar .splitbtn > button {
     margin-block: 0;
 }
-.stem-paper-shell .teacher-authoring #addbar .splitbtn > button.dropdown-toggle { min-inline-size: 2.75rem; }
+.stem-paper-shell .teacher-authoring #addbar .splitbtn > button.dropdown-toggle {
+    margin-inline-start: 0;
+    min-inline-size: 2.75rem;
+}
 #stem-next-assign.stem-not-needed {
     visibility: hidden;
 }
@@ -473,6 +532,11 @@ td.qinassess .stem-added {
 }
 
 @media (max-width: 640px) {
+    #addbar > .stem-pick-status {
+        flex: 1 1 100%;
+        justify-content: space-between;
+        min-block-size: 2.75rem;
+    }
     .stem-paper-shell .midwrapper #addbar[data-always] {
         margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
         padding-inline: var(--stem-card-pad, 1rem);
@@ -676,5 +740,30 @@ td.qinassess .stem-added {
     .teacher-authoring .stem-started .stem-qpts {
         padding-inline-end: 2rem;
         text-align: end;
+    }
+}
+
+@media (max-width: 380px) {
+    /* Keep the type and points inside the card, even for a multi-word answer type. */
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qtype {
+        grid-column: 3 / 6;
+        overflow-wrap: anywhere;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts {
+        grid-column: 2 / 6;
+        grid-row: 3;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts::before {
+        content: none;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qfeat {
+        grid-row: 4;
+    }
+    .stem-paper-shell .midwrapper #addbar > :is(#stem-tick-none, #stem-tick-first) {
+        padding-inline: .25rem;
+        min-inline-size: 2.75rem;
+    }
+    .stem-paper-shell .teacher-authoring #addbar .splitbtn > button:first-child {
+        padding-inline: .375rem;
     }
 }
