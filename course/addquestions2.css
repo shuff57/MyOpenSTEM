@@ -718,3 +718,28 @@ td.qinassess .stem-added {
         text-align: end;
     }
 }
+
+@media (max-width: 380px) {
+    /* Keep the type and points inside the card, even for a multi-word answer type. */
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qtype {
+        grid-column: 3 / 6;
+        overflow-wrap: anywhere;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts {
+        grid-column: 2 / 6;
+        grid-row: 3;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts::before {
+        content: none;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qfeat {
+        grid-row: 4;
+    }
+    .stem-paper-shell .midwrapper #addbar > :is(#stem-tick-none, #stem-tick-first) {
+        padding-inline: .25rem;
+        min-inline-size: 2.75rem;
+    }
+    .stem-paper-shell .teacher-authoring #addbar .splitbtn > button:first-child {
+        padding-inline: .375rem;
+    }
+}

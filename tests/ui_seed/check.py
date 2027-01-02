@@ -905,7 +905,8 @@ def check_may_need_help(browser):
     assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
     assert "no scores on finished work" in rows[0] and "no scores on finished work" not in rows[1], rows
-    assert "0 finished" in rows[0] and "2 finished" in rows[1], rows
+    assert "0 finished in this check" in rows[0] and "2 finished in this check" in rows[1], rows
+    assert "assignments waiting for a grade" in rule.inner_text()
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
     path = "/course/gradebook.php?cid=1"
@@ -8836,6 +8837,32 @@ def check_score_label_whole(browser):
             assert help_text.evaluate("el => el.scrollWidth <= el.clientWidth")
         field.fill(saved)
     context.close()
+
+
+def check_review_picked_math(browser):
+    """The review dialog renders the original exponent and preserves literal characters in the question name."""
+    context, page = open_page(browser, "phone", "rrivera")
+    try:
+        path = "/course/addquestions2.php?cid=1&aid=4"
+        go(page, path)
+        qid = int(page.locator("#selq tbody input[type=checkbox]").first.input_value())
+        database(f"UPDATE imas_questionset SET description='Simplify `x^2` & compare <b>' WHERE id={qid}")
+        go(page, path)
+        row = page.locator(f"#selq tr:has(input[value='{qid}'])")
+        row.locator(".stem-qname mjx-container").first.wait_for()
+        row.locator("input[type=checkbox]").check()
+        page.set_viewport_size({"width": 320, "height": 844})
+        assert overflow(page) <= 0
+        page.locator("#stem-review-picks").click()
+        pick = page.locator("#stem-picked-questions li button")
+        pick.locator("mjx-container").first.wait_for()
+        assert "& compare <b>" in pick.inner_text() and not pick.locator("b").count()
+        assert overflow(page) <= 0
+        pick.click()
+        assert row.locator("input[type=checkbox]").is_checked()
+    finally:
+        context.close()
+        restore()
 
 
 def check_picker_groups(browser):

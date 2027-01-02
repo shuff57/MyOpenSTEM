@@ -860,7 +860,7 @@ function stemHelpWhy($row)
     if ($row['begun'] > 0) {
         $why[] = sprintf(_('%d not finished'), $row['begun']);
     }
-    $why[] = sprintf(_('%d finished'), $row['finished']);
+    $why[] = sprintf(_('%d finished in this check'), $row['finished']);
     if ($row['avg'] !== null && $row['avg'] < 60) {
         $why[] = _('low scores');
     }
@@ -926,6 +926,7 @@ function stemHelpCount($n)
 function stemHelpRule()
 {
     return _('Students appear here with at least two overdue assignments, or one if they have no scores on finished work. They also appear if they earned less than 60% of the points on finished, graded work.')
+        . ' ' . _('This check looks at visible assignments that count toward the grade. Finished work includes assignments waiting for a grade.')
         . ' ' . _('Students with more overdue assignments come first. Ties go by lower average, then by name.')
         . ' ' . _('The gradebook can include missing and unfinished work, so its percentage may differ.');
 }

@@ -10,7 +10,7 @@ $(function() {
     var lastInputWasKeyboard = false;
     window.addEventListener('keydown',function() { lastInputWasKeyboard = true; });
     window.addEventListener('mousedown',function() { lastInputWasKeyboard = false; });
-    $("#addbar button").first().on('focus', function(e) {
+    $("#addbar button").not("#stem-review-picks").first().on('focus', function(e) {
         if (lastInputWasKeyboard && !$(this).closest("#addbar").hasClass("nofooterbar")) {
             $(this).closest("#addbar").removeClass("sr-only").removeClass("footerbar").addClass("nofooterbar");
         }
@@ -568,6 +568,10 @@ function displayQuestionList(results) {
         ? _('Questions %s').replace('%s', (results.offset + 1) + '–' + (results.offset + results.qs.length))
         : (results.qs.length === 1 ? _('1 question') : _('%d questions').replace('%d', results.qs.length))));
     showLibraryNames();
+    if (picking) {
+        // Preserve the plain source for Review picks before math rendering replaces it.
+        $tbody.find('.stem-qname').each(function () { this.dataset.pickTitle = this.textContent; });
+    }
     rendermathnode(document.getElementById("myTable"));
     setupTooltips("#myTable");
 
