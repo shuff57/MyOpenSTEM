@@ -762,7 +762,9 @@ class ScoreEngine
             try {
               $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
               $scorePartResult = $scorePart->getResult();
-              if ($anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch' && $scorePartResult->getScoreMessages()) {
+              $showScoreMessages = ($anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch') ||
+                  ($anstype === 'file' && getOptionVal($optionsPack, 'scoremethod', true, $partnum) === 'densityspreadsheet');
+              if ($showScoreMessages && $scorePartResult->getScoreMessages()) {
                   $this->addError(sprintf(_('Part %d'), $partnum + 1) . ' — ' . $scorePartResult->getScoreMessages());
               }
             } catch (\Throwable $t) {
@@ -915,8 +917,10 @@ class ScoreEngine
             try {
                 $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
                 $scorePartResult = $scorePart->getResult();
-                if ($qdata['qtype'] === 'draw' && (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))
-                    && $scorePartResult->getScoreMessages()) {
+                $showScoreMessages = ($qdata['qtype'] === 'draw' &&
+                    (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))) ||
+                    ($qdata['qtype'] === 'file' && ($scoremethod ?? '') === 'densityspreadsheet');
+                if ($showScoreMessages && $scorePartResult->getScoreMessages()) {
                     $this->addError($scorePartResult->getScoreMessages());
                 }
                 $score = $scorePartResult->getRawScore();
