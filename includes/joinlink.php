@@ -121,7 +121,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         return ($said !== '' && $here ? ' autofocus onfocus="this.select()" aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint() : '');
+    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint(true) : '');
     $note = $atKey ? 'cid-compare' : 'cid-note';
     return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
@@ -138,10 +138,12 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 }
 
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
-function stemJoinHint()
+function stemJoinHint($keyAppearsOnEntry = false)
 {
-    return sprintf(_('Paste a link or type the number first. Add a key (secret word) in its own box or after a dash. For example, %1$s or just %2$s.'),
-        '<span class="nowrap">12-sunny</span>', '12');
+    $hint = $keyAppearsOnEntry
+        ? _('Paste a link or type the class number to see the key (secret word) box. You can add the key after a dash. For example, %1$s or just %2$s.')
+        : _('Paste a link or type the number first. Add a key (secret word) in its own box or after a dash. For example, %1$s or just %2$s.');
+    return sprintf($hint, '<span class="nowrap">12-sunny</span>', '12');
 }
 
 /** What a student does, for the teacher to paste into a message */

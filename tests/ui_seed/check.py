@@ -401,6 +401,8 @@ def check_todo_list(browser):
             # past due and never started is listed apart, so it is not mistaken for work that can be done
             missed = ["Explain your reasoning"] if user == "jprice" else []
             assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
+            if path == "/index.php":
+                assert page.locator(".stem-missing-total").all_inner_texts() == (["1 missing assignment"] if missed else [])
             listed = page.locator("#centercontent .item .title").all_inner_texts()
             for name in names + missed:
                 assert not any(name in row for row in listed), "%s %s: %s is listed twice" % (user, path, name)
@@ -644,6 +646,9 @@ def check_teacher_screens_lead(browser):
         context, page = open_page(browser, size, "rrivera")
         go(page, "/index.php")
         assert page.locator("h1:visible").inner_text() == "My classes"
+        course = page.get_by_role("link", name="Algebra 1 - Period 3", exact=True)
+        assert course.locator(".stem-open-cue").inner_text() == "Open"
+        assert page.get_by_role("button", name="More for Algebra 1 - Period 3", exact=True).count() == 1
         filled = page.locator(".mainbody a.abutton.primary:visible, .mainbody button.primary:visible")
         assert filled.count() == 1, "%s: %s" % (size, filled.all_inner_texts())
         tabs = page.locator(".stem-tabs li")
@@ -3783,6 +3788,7 @@ def check_add_students(browser):
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         notice = plain(page.locator(".stem-signins-keep"))
         assert "only once" in notice and "New sign-in cards" in notice and "Students" in notice, notice
+        assert "select the student" in notice
         assert page.locator(".stem-card-help > summary").is_visible()
         assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
         assert "Reset password or edit details" in page.locator(".stem-card-help").text_content()
@@ -4711,12 +4717,16 @@ def check_join_class(browser):
         old = page.locator("details.stem-before")
         assert old.locator("summary").inner_text().strip() == "Due before you joined (2)" and old.get_attribute("open") is None
         assert page.locator("#stem-missed-heading").count() == 0, "a new student is told that work is missing"
+        assert not page.locator(".stem-missing-total").count(), "pre-join work counted as missing"
         old.locator("summary").click()
         assert old.get_by_role("link", name=re.compile("^Practice")).count() == 2, "the older work cannot be practised"
         page.reload()
         assert page.locator(".stem-joined").count() == 0, "said again on the next visit"
         assert done.inner_text().strip() == "0 of 2 done", done.inner_text()
         assert abs(page.locator(".stem-todo").first.bounding_box()["y"] - due) < 1, "the work moves once the message has gone"
+        go(page, "/index.php")
+        assert page.locator(".stem-home-count").is_visible() and old.is_visible()
+        assert not page.locator(".stem-missing-total").count(), "the home total includes work due before joining"
         go(page, "/forms.php?action=enroll")
         page.get_by_label("Class code or link").fill("1")
         page.get_by_label("Class key").fill("river42")
@@ -4779,6 +4789,7 @@ def check_join_focus(browser):
         assert page.locator(".breadcrumb a[href='index.php']").count() == 0
         assert "12-sunny or just 12" in page.locator("#cid-note").inner_text()
         assert "secret word" in page.locator("#cid-note").inner_text() and "dash" in page.locator("#cid-note").inner_text()
+        assert "class number to see the key" in page.locator("#cid-note").inner_text()
         if page.locator("select#courseselect").count() == 0:
             assert page.locator("#cid:focus").count() == 1
         database("INSERT INTO imas_tutors (userid,courseid,section,hidefromcourselist) SELECT id,2,'',1 FROM imas_users WHERE SID='kmorgan'")
@@ -4996,6 +5007,7 @@ def check_roster(browser):
         assert "in progress or waiting for a grade" in page.locator(".stem-gb-key").inner_text()
         assert not page.locator("#myTable tr", has_text="Nair").locator(".stem-roster-grade.stem-low").count()
         assert "or unfinished" in page.locator("#myTable thead").inner_text()
+        assert "checkboxes" in page.locator(".stem-card-replacement").inner_text()
         rows = {row[1].strip(): row for row in page.evaluate(
             "[...document.querySelectorAll('#myTable tbody tr')].map(row => [row.cells[0].innerText, row.cells[1].querySelector('a').innerText,"
             "...[...row.cells].slice(2).map(cell => cell.innerText)])")}
@@ -5016,6 +5028,7 @@ def check_roster(browser):
         context, page = open_page(browser, "phone", "rrivera")
         go(page, "/course/listusers.php?cid=1")
         assert not page.locator("#myTable tbody input").first.is_visible(), "tick boxes show before anyone wants them"
+        assert "Select students" in page.locator(".stem-card-replacement").inner_text()
         headings = "#myTable thead :is(input, button.tsortbtn)"
         assert page.locator(headings).count() > 1
         for width, index in ((390, -1), (1280, 0), (360, -1)):

@@ -684,6 +684,14 @@ function stemMissedPasses($cid, $uid, $exceptionfuncs, $aids)
     return $available;
 }
 
+/** Use the same cut-off for the home count and list during the visit when a student joins. */
+function stemDueBeforeJoining($missed)
+{
+    return array_filter($missed, function ($m) {
+        return $m['enddate'] < ($_SESSION['stemjoinedat'][$m['cid']] ?? 0);
+    });
+}
+
 /** Missed work may still have a saved quiz, an extension option or practice. */
 function stemMissedList($missed, $root, $classes = [])
 {
@@ -693,10 +701,7 @@ function stemMissedList($missed, $root, $classes = [])
     usort($missed, function ($a, $b) {
         return [$b['enddate'], $a['name']] <=> [$a['enddate'], $b['name']];
     });
-    // someone who has just joined did not miss what was due before that (said for the rest of this visit)
-    $before = array_filter($missed, function ($m) {
-        return $m['enddate'] < ($_SESSION['stemjoinedat'][$m['cid']] ?? 0);
-    });
+    $before = stemDueBeforeJoining($missed);
     $late = array_diff_key($missed, $before);
     return ($late ? '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
             . _('Missing') . '</h2>' . stemMissedRows($late, $root, $classes) . '</section>' : '')

@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010201\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010202\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -83,7 +83,7 @@ if ($myrights>15) {
   var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-button stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'.stemMoreDots(_('More for').' STEMNAME').'</a>\';
   html += \'<ul role="menu" class="dropdown-menu dropdown-menu-right">\';
   // the dots say in words which class they are for
-  function named(menu, el) { return $(menu).find(".sr-only").text(function(n, words) { return words.replace("STEMNAME", function() { return $(el).children("a").first().text(); }); }).end(); }
+  function named(menu, el) { return $(menu).find(".sr-only").text(function(n, words) { return words.replace("STEMNAME", function() { return $(el).find(".stem-class-name").first().text(); }); }).end(); }
   $(".courselist-teach li[data-cid]:not(.coursegroup)").css("clear","both").each(function (i,el) {
   	var cid = $(el).attr("data-cid");
   	var places = \' <li><a href="course/listusers.php?cid=\'+cid+\'">'._('Students').'</a></li> <li><a href="course/gradebook.php?cid=\'+cid+\'">'._('Gradebook').'</a></li>\';
@@ -573,8 +573,16 @@ if (isset($CFG['GEN']['hometitle'])) {
 	echo _('Welcome to'), " $installname, ";
     printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
 }
-echo '</h1>', $stemTodoTitled ? '<p class="stem-state">' . stemTodoCount($stemTodo, time()) . '</p>' : '',
-	$stemTeachOnly && $myrights > 39 ? '<div class="stem-title-actions"><a class="abutton" href="admin/addcourse.php">' . _('Add class') . '</a></div>' : '', '</div></div>';
+echo '</h1>';
+if ($stemTodoTitled) {
+	$missingCount = count($stemMissed) - count(stemDueBeforeJoining($stemMissed));
+	echo '<p class="stem-home-count"><span class="stem-state">', stemTodoCount($stemTodo, time()), '</span>';
+	if ($missingCount) {
+		echo ' <span class="stem-missing-total">', sprintf(ngettext('%d missing assignment', '%d missing assignments', $missingCount), $missingCount), '</span>';
+	}
+	echo '</p>';
+}
+echo $stemTeachOnly && $myrights > 39 ? '<div class="stem-title-actions"><a class="abutton" href="admin/addcourse.php">' . _('Add class') . '</a></div>' : '', '</div></div>';
 require_once __DIR__ . '/includes/onboarding.php';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
@@ -804,7 +812,11 @@ function printCourseLine($data, $type=null) {
 	echo '>';
 	if ($type!='take' || $now>$data['startdate']) {
 		echo '<a class="stem-class-open" href="course/course.php?folder=0&cid='.$data['id'].'">';
-		echo Sanitize::encodeStringForDisplay($data['name']).'</a>';
+		echo '<span class="stem-class-name">', Sanitize::encodeStringForDisplay($data['name']), '</span>';
+		if ($type === 'teach') {
+			echo ' <span class="stem-open-cue" aria-hidden="true">', _('Open'), '</span>';
+		}
+		echo '</a>';
 	} else {
 		echo Sanitize::encodeStringForDisplay($data['name']);
 	}

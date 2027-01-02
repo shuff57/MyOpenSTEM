@@ -27,8 +27,20 @@ body:has(.stem-home) {
 }
 
 /* how many things there are to do goes under the title, never beside it */
-.stem-home #headerhome > .stem-state {
+.stem-home #headerhome > .stem-home-count {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem 1rem;
     flex-basis: 100%;
+    margin: 0 0 .75rem;
+}
+
+.stem-paper-shell .stem-home #headerhome .stem-home-count > .stem-state {
+    margin: 0;
+}
+
+.stem-missing-total {
+    font-weight: 600;
 }
 
 .stem-home .stem-home-top + .stem-todo {
@@ -132,6 +144,16 @@ body:has(.stem-home) {
     border: solid currentColor;
     border-width: 2px 2px 0 0;
     transform: rotate(45deg);
+}
+
+.stem-home .stem-class-name {
+    overflow-wrap: anywhere;
+}
+
+.stem-home .stem-open-cue {
+    font-size: 1rem;
+    text-decoration: underline;
+    text-underline-offset: .15em;
 }
 
 .stem-home .courselist .stem-class-open::after {
