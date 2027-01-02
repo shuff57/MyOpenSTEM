@@ -378,6 +378,47 @@ if (!(isset($teacherid))) {
     }
 }
 
+$frqQuestion = null;
+$frqError = '';
+if (!$overwriteBody && isset($_GET['id']) && (int)$line['assessmentid'] === $aid && empty($_SESSION['stuview'])) {
+    require_once __DIR__ . '/../assess2/AssessInfo.php';
+    require_once __DIR__ . '/../includes/stemstudio.php';
+    require_once __DIR__ . '/../includes/stemstudiorubrics.php';
+    $frqId = (int)$line['id'];
+    $frqInfo = new AssessInfo($DBH, $aid, $cid, [$frqId], true);
+    $frqQuestion = stemStudioRubricQuestions($DBH, $frqInfo, $frqId, false)[$frqId] ?? null;
+    if (!empty($frqQuestion['responseParts'])) {
+        $frqSettings = stemStudioSettings($DBH, $aid);
+        $frqValues = stemStudioQuestionGrading($frqSettings['document'], $frqId, $frqQuestion['questionSetId']);
+        $frqLocation = "modquestion2.php?cid=$cid&aid=$aid&id=$frqId&from=$from";
+        $frqLabels = ['standard' => _('Standard'), 'strict' => _('Stricter'), 'lenient' => _('More forgiving')];
+    }
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['saveFrqGrading'])) {
+    if (empty($frqQuestion['responseParts'])) {
+        $frqError = _('This assignment question no longer has a written response that can be configured.');
+    } else {
+        $revision = filter_var($_POST['frqRevision'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        $qset = filter_var($_POST['frqQuestionSet'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $fields = ['questionSetId' => $qset, 'rubric' => $_POST['frqRubric'] ?? '',
+            'checklist' => $_POST['frqChecklist'] ?? '', 'strictness' => $_POST['frqStrictness'] ?? '',
+            'gradingGuidance' => $_POST['frqGuidance'] ?? ''];
+        try {
+            if ($revision === false) {
+                throw new StemStudioConflict(_('Reload Question Settings before saving grading settings.'));
+            }
+            stemStudioSaveFrqQuestionGradeSettings($DBH, $aid, $frqId, $frqQuestion, $fields, $frqSettings, $revision);
+            header('Location: ' . $frqLocation . '&frqSaved=1#studio-frq-settings', true, 303);
+            exit;
+        } catch (StemStudioConflict $error) {
+            $frqError = $error->getMessage();
+        } catch (InvalidArgumentException $error) {
+            $frqError = $error->getMessage();
+            $frqValues = array_filter($fields, 'is_string') + $frqValues;
+        }
+    }
+}
+
 /******* begin html output ********/
 $placeinhead = '<script type="text/javascript">
 function previewq(qn) {
@@ -408,6 +449,9 @@ if (isset($_GET['id'])) {
     ?>
 </h1></div>
 <?php echo $page_beenTakenMsg; ?>
+<?php if ($frqError !== '') { ?>
+    <p role="alert" class="noticetext"><?= Sanitize::encodeStringForDisplay($frqError) ?></p>
+<?php } ?>
 <p><?php
 
 echo '<b>' . Sanitize::encodeStringForDisplay($qdescrip) . '</b> ';
@@ -536,6 +580,41 @@ if (isset($_GET['qsetid'])) { //adding new question
 
     echo '<div class="submit"><input type="submit" value="' . _('Save') . '"></div>';
     echo '</form>';
+    if (!empty($frqQuestion['responseParts'])) {
+        ?>
+        <section id="studio-frq-settings" aria-labelledby="studio-frq-title">
+            <h2 id="studio-frq-title"><?= _('Free-response grading') ?></h2>
+            <?php if (isset($_GET['frqSaved'])) { ?><p role="status"><?= _('Free-response grading settings saved.') ?></p><?php } ?>
+            <form method="post" action="<?= Sanitize::encodeStringForDisplay($frqLocation . '#studio-frq-settings') ?>">
+                <input type="hidden" name="frqRevision" value="<?= (int)$frqSettings['revision'] ?>">
+                <input type="hidden" name="frqQuestionSet" value="<?= (int)$frqQuestion['questionSetId'] ?>">
+                <p><label for="frqStrictness"><?= _('Grading strictness') ?></label><br>
+                    <select id="frqStrictness" name="frqStrictness" aria-describedby="frq-strictness-help">
+                        <?php foreach ($frqLabels as $value => $label) { ?>
+                            <?php $rates = STEM_STUDIO_CHECKLIST_PARTIAL_CREDIT[$value]; ?>
+                            <option value="<?= $value ?>"<?= ($frqValues['strictness'] ?? 'standard') === $value ? ' selected' : '' ?>><?= Sanitize::encodeStringForDisplay(
+                                sprintf(_('%1$s — small slips %2$d%%, incomplete work %3$d%%'), $label, round($rates['S'] * 100), round($rates['P'] * 100))
+                            ) ?></option>
+                        <?php } ?>
+                    </select><br>
+                    <span id="frq-strictness-help"><?= _('Applies to each written part of this question. Full credit and the assignment’s attempt minimum use the same rules in every mode.') ?></span>
+                </p>
+                <p><label for="frqRubric"><?= _('Scoring rubric') ?></label><br>
+                    <textarea id="frqRubric" name="frqRubric" rows="4" cols="60" maxlength="3000"><?= htmlspecialchars($frqValues['rubric'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea><br>
+                    <?= _('Enter one criterion per line as Criterion | points. Leave blank to use the assignment rubric. A part rubric still takes precedence, when present.') ?>
+                </p>
+                <p><label for="frqChecklist"><?= _('Checklist students see before answering') ?></label><br>
+                    <textarea id="frqChecklist" name="frqChecklist" rows="3" cols="60" maxlength="1200"><?= htmlspecialchars($frqValues['checklist'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea>
+                </p>
+                <p><label for="frqGuidance"><?= _('Guidance for the grader') ?></label><br>
+                    <textarea id="frqGuidance" name="frqGuidance" rows="3" cols="60" maxlength="2000" placeholder="<?= Sanitize::encodeStringForDisplay(_('For example, accept equivalent equations and require the units the prompt asks for.')) ?>"><?= htmlspecialchars($frqValues['gradingGuidance'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea>
+                </p>
+                <button type="submit" name="saveFrqGrading" value="1"><?= _('Save free-response grading') ?></button>
+                <a href="stemstudio.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>&amp;tab=ai#studio-rubric-overrides"><?= _('Assignment grading and part rubrics') ?></a>
+            </form>
+        </section>
+        <?php
+    }
 }
 
 require_once "../footer.php";

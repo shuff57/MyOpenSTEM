@@ -79,6 +79,39 @@ $guidanceOnly = stemStudioValidateRubricOverrides([2 => [
 ]], $questions);
 rubricCheck($guidanceOnly[2]['rubric'] === '' && $guidanceOnly[2]['checklist'] === 'Show your reasoning.',
     'A student checklist works without an AI grading rubric');
+$strictOnly = stemStudioValidateRubricOverrides([2 => [
+    'questionSetId' => 2, 'strictness' => 'strict', 'gradingGuidance' => 'Accept equivalent steps.',
+]], $questions);
+rubricCheck($strictOnly[2]['strictness'] === 'strict' && $strictOnly[2]['rubric'] === '' &&
+    stemStudioQuestionGrading(['rubricOverrides' => $strictOnly], 2, 3) === [],
+    'A question can tune the assignment rubric, and a replacement does not inherit its grading settings');
+try {
+    stemStudioValidateRubricOverrides([2 => ['questionSetId' => 2, 'strictness' => 'invalid']], $questions);
+    throw new RuntimeException('An unsupported strictness was accepted');
+} catch (InvalidArgumentException) {
+    ++$checks;
+}
+$DBH->exec('CREATE TABLE imas_stemstudio (assessmentid INTEGER, ownerid INTEGER, kind TEXT, revision INTEGER, document TEXT, modified INTEGER)');
+$saved = ['rubric' => 'Claim | 1', 'grading' => true, 'rubricOverrides' => [2 => [
+    'questionSetId' => 2, 'rubric' => 'Private scoring detail | 2', 'parts' => [], 'checklist' => 'Use evidence.',
+]]];
+$DBH->prepare('INSERT INTO imas_stemstudio VALUES (50, 0, ?, 1, ?, 0)')->execute(['settings', json_encode($saved)]);
+$frqSettings = stemStudioSettings($DBH, 50);
+stemStudioSaveFrqQuestionGradeSettings($DBH, 50, 2, $questions[2],
+    ['questionSetId' => 2, 'strictness' => 'lenient', 'gradingGuidance' => 'Accept an equivalent equation.'], $frqSettings, 1);
+$reloaded = stemStudioSettings($DBH, 50);
+rubricCheck($reloaded['revision'] === 2 && $reloaded['document']['grading'] &&
+    $reloaded['document']['rubricOverrides'][2]['rubric'] === 'Private scoring detail | 2' &&
+    $reloaded['document']['rubricOverrides'][2]['checklist'] === 'Use evidence.' &&
+    $reloaded['document']['rubricOverrides'][2]['strictness'] === 'lenient',
+    'Saving Question Settings updates the shared revision and keeps the rubric, checklist, and grading switch');
+try {
+    stemStudioSaveFrqQuestionGradeSettings($DBH, 50, 2, $questions[2],
+        ['questionSetId' => 2, 'strictness' => 'strict'], $frqSettings, 1);
+    throw new RuntimeException('A stale Question Settings form overwrote the newer choice');
+} catch (StemStudioConflict) {
+    ++$checks;
+}
 $grouped = stemStudioRubric("Mean | 3\nSpread | 4\n  - Interpret spread\n  - Compare consistency\nConclusion | 3\n  - State the result | 2\n  - Explain the implication | 1");
 rubricCheck(array_column($grouped, 'criterion') === ['Mean', 'Spread — Interpret spread', 'Spread — Compare consistency',
     'Conclusion — State the result', 'Conclusion — Explain the implication'] &&
