@@ -905,7 +905,7 @@ def check_may_need_help(browser):
     assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
     assert "no scores on finished work" in rows[0] and "no scores on finished work" not in rows[1], rows
-    assert "0 finished in this check" in rows[0] and "2 finished in this check" in rows[1], rows
+    assert "0 finished for credit" in rows[0] and "2 finished for credit" in rows[1], rows
     assert "assignments waiting for a grade" in rule.inner_text()
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
@@ -8890,6 +8890,12 @@ def check_picker_groups(browser):
         boxes.last.check()
         review.wait_for()
         assert review.bounding_box()["height"] >= 44
+        add = page.locator("#addbar .splitbtn > button").first
+        first, second = review.bounding_box(), add.bounding_box()
+        assert first["y"] + first["height"] <= second["y"] or first["x"] + first["width"] <= second["x"], (size, first, second)
+        review.focus()
+        page.keyboard.press("Tab")
+        assert add.evaluate("el => document.activeElement === el"), size
         review.click()
         dialog = page.get_by_role("dialog", name="Questions you picked")
         picks = dialog.locator("li button")

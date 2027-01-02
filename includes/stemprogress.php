@@ -860,7 +860,7 @@ function stemHelpWhy($row)
     if ($row['begun'] > 0) {
         $why[] = sprintf(_('%d not finished'), $row['begun']);
     }
-    $why[] = sprintf(_('%d finished in this check'), $row['finished']);
+    $why[] = sprintf(_('%d finished for credit'), $row['finished']);
     if ($row['avg'] !== null && $row['avg'] < 60) {
         $why[] = _('low scores');
     }

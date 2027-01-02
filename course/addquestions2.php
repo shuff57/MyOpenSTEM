@@ -433,7 +433,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=010205\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=010206\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
         $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122903\" type=\"text/css\" />";
     }
@@ -840,7 +840,7 @@ if ($overwriteBody==1) {
 	require_once('../includes/questionsearch.php');
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions', false);
 ?>
-<p class="stem-pick-hint"><?= _('Grouped by answer type. Search for a topic across types. Open a title to preview or check a row to select it.') ?><?php if ($aver > 1) { ?>
+<p class="stem-pick-hint"><?= _('Search for a topic across answer types. Open a title to preview or check a row to select it.') ?><?php if ($aver > 1) { ?>
     <a href="#quick-question"><?= _('Write your own question') ?></a><?php } ?></p>
 
 <form id="selq">
