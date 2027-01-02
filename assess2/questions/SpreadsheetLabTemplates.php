@@ -37,7 +37,8 @@ final class SpreadsheetLabTemplates
         foreach (self::urls($method, $siteRoot) as $extension => $url) {
             // Older lab prompts may already link to the starter by its absolute URL.
             $path = preg_quote($url, '~');
-            if (preg_match("~<a\\b[^>]*\\s+href\\s*=\\s*([\"'])(?:https?://[^/\"']+)?$path\\\\1~i", $prompt)) {
+            $pattern = "~<a\b[^>]*\s+href\s*=\s*([\"'])(?:https?://[^/\"']+)?" . $path . '\1~i';
+            if (preg_match($pattern, $prompt)) {
                 continue;
             }
             $label = $extension === 'xlsx' ? _('Download Excel template') : _('Download CSV template');
