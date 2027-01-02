@@ -97,20 +97,34 @@ function stemGradeQueueApply(PDO $db, AssessInfo $info, array $settings, int $ow
     });
 }
 
-function stemGradeQueueClaim(PDO $db): ?array {
+function stemGradeQueueClaim(PDO $db): array {
     $db->beginTransaction();
+    $now = time();
     $stmt = $db->prepare("SELECT q.*, a.courseid FROM imas_stem_grade_queue q JOIN imas_assessments a ON a.id=q.assessmentid
         WHERE q.state IN ('queued','running') AND q.run_after<=? ORDER BY q.run_after,q.id LIMIT 1 FOR UPDATE");
-    $stmt->execute([time()]);
+    $stmt->execute([$now]);
     $item = $stmt->fetch(PDO::FETCH_ASSOC);
-    if ($item) {
-        $item['claim'] = bin2hex(random_bytes(20));
-        $item['retries'] = (int)$item['retries'] + (int)($item['state'] === 'running');
-        $update = $db->prepare("UPDATE imas_stem_grade_queue SET state='running', run_after=?, claim=?, retries=?, error=NULL WHERE id=?");
-        $update->execute([time() + 120, $item['claim'], $item['retries'], $item['id']]);
+    if (!$item) {
+        $db->commit();
+        return [];
     }
+    $limit = STEM_STUDIO_CHECKLIST_BATCH_SIZE - 1;
+    $siblings = $db->prepare("SELECT q.*, a.courseid FROM imas_stem_grade_queue q JOIN imas_assessments a ON a.id=q.assessmentid
+        WHERE q.assessmentid=? AND q.ownerid=? AND q.questionnum=? AND q.partnum=? AND q.rubric_revision=?
+        AND q.state IN ('queued','running') AND q.run_after<=? AND q.id<>?
+        ORDER BY q.run_after,q.id LIMIT $limit FOR UPDATE");
+    $siblings->execute([$item['assessmentid'], $item['ownerid'], $item['questionnum'], $item['partnum'],
+        $item['rubric_revision'], $now, $item['id']]);
+    $jobs = [$item, ...$siblings->fetchAll(PDO::FETCH_ASSOC)];
+    $update = $db->prepare("UPDATE imas_stem_grade_queue SET state='running', run_after=?, claim=?, retries=?, error=NULL WHERE id=?");
+    foreach ($jobs as &$job) {
+        $job['claim'] = bin2hex(random_bytes(20));
+        $job['retries'] = (int)$job['retries'] + (int)($job['state'] === 'running');
+        $update->execute([$now + 420, $job['claim'], $job['retries'], $job['id']]);
+    }
+    unset($job);
     $db->commit();
-    return $item ?: null;
+    return $jobs;
 }
 
 function stemGradeQueueOwnerCanGrade(PDO $db, int $owner, int $cid): bool {
@@ -162,37 +176,170 @@ function stemGradeQueueNotify(PDO $db, int $aid, int $cid, int $owner, int $revi
     sendPersonalInboxMessage($db, $owner, $title, $body, courseId: $cid);
 }
 
-function stemGradeQueueProcess(PDO $db, array $job): void {
-    $suggestion = null;
-    $error = null;
-    $nextState = 'ready';
-    $runAfter = time();
-    $retries = (int)$job['retries'];
+function stemGradeQueueProcess(PDO $db, array $jobs): void {
+    $first = reset($jobs);
+    $aid = (int)$first['assessmentid'];
+    $owner = (int)$first['ownerid'];
+    $cid = (int)$first['courseid'];
+    $part = (int)$first['partnum'];
+    $revision = (int)$first['rubric_revision'];
     try {
-        if ($retries > 4) {
-            throw new StemStudioConflict(_('Generation was interrupted repeatedly. Request a fresh suggestion.'));
-        }
-        $aid = (int)$job['assessmentid'];
-        $cid = (int)$job['courseid'];
-        if (!stemGradeQueueOwnerCanGrade($db, (int)$job['ownerid'], $cid)) {
+        if (!stemGradeQueueOwnerCanGrade($db, $owner, $cid)) {
             throw new StemStudioConflict(_('Teacher access to this assessment is required.'));
         }
         $settings = stemStudioSettings($db, $aid);
-        if (!$settings['document']['grading'] || $settings['revision'] !== (int)$job['rubric_revision']) {
+        if (!$settings['document']['grading'] || $settings['revision'] !== $revision) {
             throw new StemStudioConflict(_('The rubric or grading settings changed. Request a fresh suggestion.'));
         }
         if (!stemStudioCanGradeWithAi()) {
             throw new StemStudioConflict(_('The site administrator can check the grading model settings.'));
         }
         $info = new AssessInfo($db, $aid, $cid, 'all');
-        $part = (int)$job['partnum'];
-        $context = stemStudioGradeContext($db, $info, (int)$job['studentid'], (int)$job['questionnum'], $part, $job['response_hash']);
-        $result = stemStudioEvaluateResponse($db, $settings, $context, $part, false);
-        $suggestion = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
-    } catch (Throwable $failure) {
-        if ($failure instanceof PDOException) {
-            throw $failure;
+    } catch (PDOException $failure) {
+        throw $failure;
+    } catch (RuntimeException | InvalidArgumentException $failure) {
+        foreach ($jobs as $job) {
+            stemGradeQueueFinish($db, $job, null, $failure);
         }
+        return;
+    }
+
+    $groups = [];
+    $active = [];
+    foreach ($jobs as $job) {
+        try {
+            if ($job['retries'] > 4) {
+                throw new StemStudioConflict(_('Generation was interrupted repeatedly. Request a fresh suggestion.'));
+            }
+            $context = stemStudioGradeContext($db, $info, (int)$job['studentid'], (int)$job['questionnum'], $part, $job['response_hash']);
+            $prepared = stemGradeQueuePrepare($db, $settings, $context, $part, (int)$job['studentid']);
+            $key = json_encode($prepared['input']['rubric'], JSON_THROW_ON_ERROR);
+            $id = (int)$job['id'];
+            $groups[$key][$id] = $prepared;
+            $active[$id] = $job;
+        } catch (PDOException $failure) {
+            throw $failure;
+        } catch (Throwable $failure) {
+            stemGradeQueueFinish($db, $job, null, $failure);
+        }
+    }
+    $batches = [];
+    foreach ($groups as $cases) {
+        $limit = stemStudioChecklistBatchLimit(reset($cases)['input']['rubric']);
+        foreach (array_chunk($cases, $limit, true) as $batch) {
+            $batches[] = $batch;
+        }
+    }
+    $extend = $db->prepare("UPDATE imas_stem_grade_queue SET run_after=? WHERE id=? AND claim=? AND state IN ('running','stopping')");
+    foreach ($batches as $cases) {
+        foreach ($active as $id => $job) {
+            $extend->execute([time() + 420, $id, $job['claim']]);
+        }
+        $failure = null;
+        $results = [];
+        try {
+            $results = stemStudioChecklistBatchGrade($cases, !empty($settings['document']['attemptFloor']));
+        } catch (PDOException $failure) {
+            throw $failure;
+        } catch (Throwable $failure) {
+            // All rows in this request share its transport result.
+        }
+        foreach (array_keys($cases) as $id) {
+            $result = $results[$id] ?? null;
+            $problem = $result === null
+                ? ($failure ?? new StemStudioBadReply(_('The grading model did not return a complete checklist with feedback. Try again.')))
+                : null;
+            stemGradeQueueFinish($db, $active[$id], $result, $problem);
+            unset($active[$id]);
+        }
+    }
+}
+
+function stemGradeQueuePrepare(PDO $db, array $settings, array $context, int $part, int $student): array {
+    // setseed('userid') must render the same data the submitting student saw.
+    $viewer = $GLOBALS['userid'] ?? null;
+    $GLOBALS['userid'] = $student;
+    try {
+        return stemStudioPrepareResponseGrade($db, $settings, $context, $part);
+    } finally {
+        if ($viewer === null) {
+            unset($GLOBALS['userid']);
+        } else {
+            $GLOBALS['userid'] = $viewer;
+        }
+    }
+}
+
+function stemGradeQueueReviewConsistency(PDO $db, AssessInfo $info, array $settings, int $owner,
+    int $question, int $part, int $after): array {
+    $aid = $info->getAssessmentId();
+    $limit = STEM_STUDIO_CHECKLIST_REVIEW_SIZE;
+    // Carry four earlier comparisons into later pages so that a short last
+    // page can still be checked against enough responses for this part.
+    $overlap = $after > 0 ? 4 : 0;
+    $pageSize = $limit - $overlap;
+    $nextLimit = $pageSize + 1;
+    $select = $db->prepare("SELECT id, studentid, response_hash, suggestion, claim FROM imas_stem_grade_queue
+        WHERE assessmentid=? AND ownerid=? AND rubric_revision=? AND questionnum=? AND partnum=?
+        AND state='ready' AND id>? ORDER BY id LIMIT $nextLimit");
+    $select->execute([$aid, $owner, $settings['revision'], $question, $part, $after]);
+    $rows = $select->fetchAll(PDO::FETCH_ASSOC);
+    $batch = array_slice($rows, 0, $pageSize);
+    $next = count($rows) > $pageSize ? (int)end($batch)['id'] : null;
+    if ($batch && $overlap) {
+        $prior = $db->prepare("SELECT id, studentid, response_hash, suggestion, claim FROM imas_stem_grade_queue
+            WHERE assessmentid=? AND ownerid=? AND rubric_revision=? AND questionnum=? AND partnum=?
+            AND state='ready' AND id<=? ORDER BY id DESC LIMIT $overlap");
+        $prior->execute([$aid, $owner, $settings['revision'], $question, $part, $after]);
+        $batch = [...array_reverse($prior->fetchAll(PDO::FETCH_ASSOC)), ...$batch];
+    }
+    $groups = [];
+    $originals = [];
+    $tokens = [];
+    foreach ($batch as $row) {
+        try {
+            $context = stemStudioGradeContext($db, $info, (int)$row['studentid'], $question, $part, $row['response_hash']);
+            $prepared = stemGradeQueuePrepare($db, $settings, $context, $part, (int)$row['studentid']);
+        } catch (StemStudioConflict | InvalidArgumentException) {
+            continue;
+        }
+        $id = (int)$row['id'];
+        $key = json_encode($prepared['input']['rubric'], JSON_THROW_ON_ERROR);
+        $groups[$key][$id] = $prepared;
+        $originals[$id] = json_decode($row['suggestion'], true, 16, JSON_THROW_ON_ERROR);
+        $tokens[$id] = $row['claim'];
+    }
+    $checked = 0;
+    $changes = [];
+    foreach ($groups as $cases) {
+        if (count($cases) >= 5) {
+            $checked += count($cases);
+            $changes += stemStudioChecklistConsistency($cases, $originals, !empty($settings['document']['attemptFloor']), true);
+        }
+    }
+    $saved = 0;
+    $db->beginTransaction();
+    stemStudioLockRubric($db, $aid, $settings['revision']);
+    $update = $db->prepare("UPDATE imas_stem_grade_queue SET suggestion=? WHERE id=? AND state='ready' AND claim=?");
+    foreach ($changes as $id => $suggestion) {
+        $original = $originals[$id];
+        $original['consistency'] = $suggestion;
+        $update->execute([json_encode($original, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), $id, $tokens[$id]]);
+        $saved += $update->rowCount();
+    }
+    $db->commit();
+    return ['checked' => $checked, 'suggestions' => $saved, 'next' => $next];
+}
+
+function stemGradeQueueFinish(PDO $db, array $job, ?array $result, ?Throwable $failure): void {
+    $suggestion = null;
+    $error = null;
+    $nextState = 'ready';
+    $runAfter = time();
+    $retries = (int)$job['retries'];
+    if ($failure === null) {
+        $suggestion = json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+    } else {
         if ($failure instanceof RuntimeException || $failure instanceof InvalidArgumentException) {
             $error = mb_substr($failure->getMessage(), 0, 512);
         } else {

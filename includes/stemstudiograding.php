@@ -4,6 +4,7 @@ require_once __DIR__ . '/../assess2/AssessRecord.php';
 require_once __DIR__ . '/../assess2/AssessInfo.php';
 require_once __DIR__ . '/stemstudiorubrics.php';
 require_once __DIR__ . '/stemstudiochecklistgrading.php';
+require_once __DIR__ . '/stemstudiochecklistbatch.php';
 
 function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn, int $part, bool $scored = true): ?array {
     $stored = $record->getStudioQuestionVersion($qn, $scored);
@@ -97,6 +98,12 @@ function stemStudioGradeItems(PDO $db, AssessInfo $info): array {
 }
 
 function stemStudioEvaluateResponse(PDO $db, array $settings, array $context, int $part, bool $interactive = true): array {
+    $prepared = stemStudioPrepareResponseGrade($db, $settings, $context, $part);
+    return stemStudioChecklistGrade($prepared['input'], $prepared['possible'], !empty($settings['document']['attemptFloor']), $interactive)
+        + ['maxPoints' => $context['points'], 'rubricSource' => $prepared['rubricSource']];
+}
+
+function stemStudioPrepareResponseGrade(PDO $db, array $settings, array $context, int $part): array {
     if ($context['response'] === '') {
         throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
     }
@@ -120,14 +127,14 @@ function stemStudioEvaluateResponse(PDO $db, array $settings, array $context, in
         'response' => $context['response'],
         'workedAnswer' => mb_substr($workedAnswer, 0, 1200),
         'rubric' => $criteria,
+        'calibration' => $settings['document']['gradingExamples'] ?? '',
     ];
-    $grade = stemStudioChecklistGrade($input, (float)$context['points'], !empty($settings['document']['attemptFloor']), $interactive);
     $rubricSource = match ($rubric['scope']) {
         'part' => _('Part rubric'),
         'question' => _('Question rubric'),
         default => _('Assignment rubric'),
     };
-    return $grade + ['maxPoints' => $context['points'], 'rubricSource' => $rubricSource];
+    return ['input' => $input, 'possible' => (float)$context['points'], 'rubricSource' => $rubricSource];
 }
 
 function stemStudioGradeContext(PDO $db, AssessInfo $info, int $uid, int $qn, int $part, ?string $responseHash): array {

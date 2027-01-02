@@ -5,6 +5,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../includes/stemstudiochecklistgrading.php';
+require_once __DIR__ . '/../includes/stemstudiochecklistbatch.php';
 
 class StemStudioBadReply extends RuntimeException {}
 
@@ -107,4 +108,49 @@ try {
 } catch (StemStudioBadReply) {
     ++$checks;
 }
+
+$inputs = [];
+foreach ([5002, 4017, 931] as $key) {
+    $inputs[$key] = ['input' => $input + ['calibration' => 'Teacher anchor: clear method, partial conclusion.'],
+        'possible' => 10.0, 'rubricSource' => 'Part rubric'];
+}
+$inputs[4017]['input']['question'] = 'Explain the distance for a different seed.';
+$inputs[4017]['input']['workedAnswer'] = '7 m.';
+$inputs[931]['input']['response'] = 'Explain the distance.';
+$requests = [];
+$replies = [
+    ['results' => [checklistReply(['W', 'W', 'W']) + ['id' => 1], checklistReply(['C', 'C', 'C']) + ['id' => 1],
+        checklistReply(['C', 'C', 'M']) + ['id' => 2], checklistReply(['C', 'C', 'C']) + ['id' => 9]]],
+    ['results' => [checklistReply(['C', 'C', 'C']) + ['id' => 1]]],
+];
+$batch = stemStudioChecklistBatchGrade($inputs, false);
+checklistCheck($batch[5002]['points'] === 10.0 && $batch[4017]['points'] === 6.0 && $batch[931]['points'] === 0.0,
+    'Batch IDs keep grades aligned, duplicate IDs retry, and copied prompts score zero');
+checklistCheck(array_column($requests[0]['input']['responses'], 'id') === [1, 2] &&
+    array_column($requests[1]['input']['responses'], 'id') === [1] &&
+    $requests[0]['input']['responses'][1]['workedAnswer'] === '7 m.' &&
+    $requests[0]['input']['calibration'] === 'Teacher anchor: clear method, partial conclusion.' &&
+    !isset($requests[0]['input']['responses'][0]['rubric']),
+    'One request shares the rubric and calibration, keeps seed-specific context, and retries only the missing reply');
+
+$replies = [['results' => [checklistReply(['P', 'M', 'M']) + ['id' => 1]]], ['results' => [['id' => 1, 'attempted' => false]]]];
+$weakBatch = stemStudioChecklistBatchGrade([5002 => $inputs[5002]], true);
+checklistCheck($weakBatch[5002]['points'] === 0.0 && !isset($requests[3]['input']['responses'][0]['workedAnswer']),
+    'The batch independently confirms weak attempts before granting credit');
+
+$reviewInputs = array_fill(1, 5, $inputs[5002]);
+$first = ['points' => 6.0, 'criteria' => $batch[4017]['criteria'], 'feedback' => $batch[4017]['feedback']];
+$firstGrades = array_fill(1, 5, $first);
+$requests = [];
+$replies = [
+    ['results' => [['id' => 3, 'reason' => 'The same evidence received less credit.']]],
+    ['results' => [checklistReply(['C', 'C', 'C']) + ['id' => 1]]],
+];
+$second = stemStudioChecklistConsistency($reviewInputs, $firstGrades, false);
+checklistCheck(array_keys($second) === [3] && $second[3]['points'] === 10.0 && $firstGrades[3]['points'] === 6.0 &&
+    $second[3]['reason'] === 'The same evidence received less credit.',
+    'A consistency review returns only a separate second opinion for a flagged response');
+checklistCheck(count($requests[0]['input']['responses']) === 5 && $requests[0]['input']['responses'][0]['points'] === 6.0 &&
+    count($requests[1]['input']['responses']) === 1 && !isset($requests[1]['input']['responses'][0]['points']),
+    'The comparison sees initial grades while the independent second grading pass sees only the response and rubric');
 echo "$checks OGRE checklist grading checks passed\n";

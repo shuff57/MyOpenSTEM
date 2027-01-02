@@ -426,6 +426,7 @@ try {
             $document = ['hints' => $hints, 'grading' => $grading,
                 'attemptFloor' => ($body['attemptFloor'] ?? $settings['document']['attemptFloor']) === true,
                 'rubric' => $rubric, 'rubricOverrides' => $overrides,
+                'gradingExamples' => stemStudioText($body['gradingExamples'] ?? $settings['document']['gradingExamples'], 6000),
                 'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)];
             if ($grading) {
                 stemStudioValidateGradingRubrics($document, $questions);
@@ -438,11 +439,12 @@ try {
             break;
         case 'gradeList':
         case 'startGradeQueue':
+        case 'reviewGradeConsistency':
         case 'applyQueuedGrade':
         case 'suggest':
         case 'applyGrade':
             if (!$settings['document']['grading'] ||
-                (in_array($action, ['suggest', 'startGradeQueue'], true) && !stemStudioCanGradeWithAi())) {
+                (in_array($action, ['suggest', 'startGradeQueue', 'reviewGradeConsistency'], true) && !stemStudioCanGradeWithAi())) {
                 throw new InvalidArgumentException(_('AI grading is off for this assessment.'));
             }
             $info = new AssessInfo($DBH, $aid, $cid, 'all');
@@ -468,6 +470,18 @@ try {
                 }
                 stemGradeQueueStart($DBH, $aid, $userid, $settings['revision'], $items, isset($body['target']));
                 $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']];
+            } else if ($action === 'reviewGradeConsistency') {
+                if ($revision !== $settings['revision']) {
+                    throw new StemStudioConflict(_('The rubric changed. Reload grade suggestions before comparing them.'));
+                }
+                $question = $body['question'] ?? null;
+                $part = $body['part'] ?? null;
+                $after = $body['after'] ?? 0;
+                if (!is_int($question) || $question < 0 || !is_int($part) || $part < 0 || !is_int($after) || $after < 0) {
+                    throw new InvalidArgumentException(_('Select a written question part to compare.'));
+                }
+                $result = stemGradeQueueReviewConsistency($DBH, $info, $settings, $userid, $question, $part, $after)
+                    + ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision'])];
             } else if ($action === 'suggest') {
                 if ($revision && $revision !== $settings['revision']) {
                     stemStudioJson(['error' => _('The rubric changed. Reload ungraded responses before continuing.'),

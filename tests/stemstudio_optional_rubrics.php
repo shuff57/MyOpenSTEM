@@ -79,6 +79,16 @@ $guidanceOnly = stemStudioValidateRubricOverrides([2 => [
 ]], $questions);
 rubricCheck($guidanceOnly[2]['rubric'] === '' && $guidanceOnly[2]['checklist'] === 'Show your reasoning.',
     'A student checklist works without an AI grading rubric');
+$grouped = stemStudioRubric("Mean | 3\nSpread | 4\n  - Interpret spread\n  - Compare consistency\nConclusion | 3\n  - State the result | 2\n  - Explain the implication | 1");
+rubricCheck(array_column($grouped, 'criterion') === ['Mean', 'Spread — Interpret spread', 'Spread — Compare consistency',
+    'Conclusion — State the result', 'Conclusion — Explain the implication'] &&
+    array_column($grouped, 'max') == [3, 2, 2, 2, 1], 'Grouped rubric items preserve category points and explicit relative weights');
+try {
+    stemStudioRubric("Spread | 4\n  - Interpret spread | 2\n  - Compare consistency");
+    throw new RuntimeException('A partially weighted group was accepted');
+} catch (InvalidArgumentException) {
+    ++$checks;
+}
 $partQuestion = [4 => ['questionSetId' => 4, 'label' => 'Mixed question', 'parts' => [1, 2], 'responseParts' => [1]]];
 $partGuidance = stemStudioValidateRubricOverrides([4 => [
     'questionSetId' => 4, 'checklist' => 'Explain your reasoning.', 'partChecklists' => [1 => 'Use the chart.'],
