@@ -13,6 +13,7 @@ require_once '../includes/stemstudiopdf.php';
 require_once '../includes/stemstudiobookdrafts.php';
 require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
+require_once '../includes/stemstudioautoreports.php';
 
 // Allow for Word conversion, 900 seconds of document processing and up to
 // twelve 70-second key batches, plus 420s for answers and 210s for sources,
@@ -50,6 +51,10 @@ try {
         exit;
     }
     $settings = stemStudioSettings($DBH, $aid);
+    if (in_array($action, ['gradeQueueStatus', 'gradeList', 'pauseGradeQueue', 'startGradeQueue',
+        'reviewGradeConsistency', 'applyQueuedGrade'], true)) {
+        $queueOwner = stemStudioReportQueueOwner($DBH, $cid, $settings, $userid);
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
         $last = stemStudioLoad($DBH,$aid,$userid,'lastImport')['document'];
         $draft = stemStudioLoad($DBH, $aid, $userid, 'draft');
@@ -66,7 +71,7 @@ try {
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
-        stemStudioJson(['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']]);
+        stemStudioJson(['queue' => stemGradeQueueStatus($DBH, $aid, $queueOwner, $settings['revision']), 'revision' => $settings['revision']]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'rubricQuestions') {
@@ -428,6 +433,11 @@ try {
                 'rubric' => $rubric, 'rubricOverrides' => $overrides,
                 'gradingExamples' => stemStudioText($body['gradingExamples'] ?? $settings['document']['gradingExamples'], 6000),
                 'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)];
+            $automatic = ($body['autoGradeLabReports'] ?? $settings['document']['autoGradeLabReports'] ?? false) === true;
+            if ($automatic || array_key_exists('autoGradeLabReports', $settings['document'])) {
+                $document['autoGradeLabReports'] = $grading && $automatic &&
+                    $assessment['submitby'] === 'by_question' && $assessment['displaymethod'] !== 'drill';
+            }
             if (($settings['document']['copyLabGrading'] ?? false) === true) {
                 $document['copyLabGrading'] = true;
             }
@@ -437,8 +447,8 @@ try {
             $result = ['saved' => stemStudioSave($DBH, $aid, 0, 'settings', $revision, $document)];
             break;
         case 'pauseGradeQueue':
-            stemGradeQueuePause($DBH, $aid, $userid);
-            $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']];
+            stemGradeQueuePause($DBH, $aid, $queueOwner);
+            $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $queueOwner, $settings['revision']), 'revision' => $settings['revision']];
             break;
         case 'gradeList':
         case 'startGradeQueue':
@@ -453,7 +463,7 @@ try {
             $info = new AssessInfo($DBH, $aid, $cid, 'all');
             if ($action === 'gradeList') {
                 $result = ['items' => stemStudioGradeItems($DBH, $info), 'revision' => $settings['revision'],
-                    'queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision'])];
+                    'queue' => stemGradeQueueStatus($DBH, $aid, $queueOwner, $settings['revision'])];
             } else if ($action === 'startGradeQueue') {
                 if ($revision !== $settings['revision']) {
                     throw new StemStudioConflict(_('The rubric changed. Reload ungraded responses before continuing.'));
@@ -471,8 +481,8 @@ try {
                 } else {
                     $items = stemStudioGradeItems($DBH, $info);
                 }
-                stemGradeQueueStart($DBH, $aid, $userid, $settings['revision'], $items, isset($body['target']));
-                $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']];
+                stemGradeQueueStart($DBH, $aid, $queueOwner, $settings['revision'], $items, isset($body['target']));
+                $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $queueOwner, $settings['revision']), 'revision' => $settings['revision']];
             } else if ($action === 'reviewGradeConsistency') {
                 if ($revision !== $settings['revision']) {
                     throw new StemStudioConflict(_('The rubric changed. Reload grade suggestions before comparing them.'));
@@ -483,8 +493,8 @@ try {
                 if (!is_int($question) || $question < 0 || !is_int($part) || $part < 0 || !is_int($after) || $after < 0) {
                     throw new InvalidArgumentException(_('Select a written question part to compare.'));
                 }
-                $result = stemGradeQueueReviewConsistency($DBH, $info, $settings, $userid, $question, $part, $after)
-                    + ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision'])];
+                $result = stemGradeQueueReviewConsistency($DBH, $info, $settings, $queueOwner, $question, $part, $after)
+                    + ['queue' => stemGradeQueueStatus($DBH, $aid, $queueOwner, $settings['revision'])];
             } else if ($action === 'suggest') {
                 if ($revision && $revision !== $settings['revision']) {
                     stemStudioJson(['error' => _('The rubric changed. Reload ungraded responses before continuing.'),
@@ -495,7 +505,7 @@ try {
                     (int)($body['question'] ?? -1), (int)($body['part'] ?? -1),
                     isset($body['responseHash']) ? stemStudioText($body['responseHash'], 64, true) : null)];
             } else if ($action === 'applyQueuedGrade') {
-                stemGradeQueueApply($DBH, $info, $settings, $userid, stemStudioText($body['token'] ?? '', 40, true),
+                stemGradeQueueApply($DBH, $info, $settings, $queueOwner, stemStudioText($body['token'] ?? '', 40, true),
                     $body['points'] ?? null, stemStudioText($body['feedback'] ?? '', 2000, true));
                 $result = ['applied' => true];
             } else {
