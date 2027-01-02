@@ -132,6 +132,10 @@ $helpCase = function ($name, $want, $change) use ($DBH, $expect, $help) {
 $sam = 'Sam Whitfield';
 $devon = 'Devon Brooks';
 $helpCase('two missing, or a low average', [$sam, $devon], $nothing);
+$finished = stemTally($cid);
+$expect('no finished assignments', 0, $finished[$uid['swhitfield']]['finished'] ?? 0);
+$expect('a finished answer awaiting grading still counts as finished', 1,
+    $finished[$uid['pnair']]['finished'] - ($finished[$uid['pnair']]['scored'] ?? 0));
 $helpCase('one past-due assignment and nothing graded', [$devon, $sam], function () use ($run, $aid) {
     $run('UPDATE imas_assessments SET enddate=? WHERE id=?', [time() + 86400, $aid['linear']]);
 });

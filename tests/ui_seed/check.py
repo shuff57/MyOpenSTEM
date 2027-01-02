@@ -529,6 +529,9 @@ def check_teacher_results(browser):
     groups = {key: page.locator(".stem-who-%s dd" % key).inner_text() for key in ("finished", "started", "none")}
     assert "Maya Chen" in groups["finished"], groups
     assert "Priya Nair" in groups["started"] and "2 of 4" in groups["started"], groups
+    follow_up = page.locator(".stem-who-sum button.primary")
+    assert follow_up.inner_text() == "Message 4 who haven’t finished"
+    assert page.locator(".stem-who-sum input[name='checked[]']").count() == 4
     assert "Sam Whitfield" in groups["none"], groups
     scores = [int(n) for n in re.findall(r"\((\d+)%\)", groups["finished"])]
     assert scores == sorted(scores) and len(scores) > 1, "finished students are not listed lowest first: %s" % scores
@@ -902,6 +905,7 @@ def check_may_need_help(browser):
     assert "more overdue assignments come first" in rule.inner_text() and "lower average" in rule.inner_text()
     assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
     assert "no scores on finished work" in rows[0] and "no scores on finished work" not in rows[1], rows
+    assert "0 finished" in rows[0] and "2 finished" in rows[1], rows
     assert overflow(page) <= 0, path + ": wider than the screen"
     # the gradebook marks the same two in their rows, and its filter shows only them
     path = "/course/gradebook.php?cid=1"
@@ -4151,6 +4155,7 @@ def check_create_assignment(browser):
             assert change.evaluate("a => a.getClientRects().length === 1")
             assert change.bounding_box()["height"] >= (44 if size == "phone" else 32)
             assert done.locator("li:last-child[aria-current=step] strong").inner_text() == "Add students"
+            assert done.locator("li[aria-current=step] .stem-step-mark").inner_text() == "→"
             done.get_by_role("link", name="Class join link").click()
             page.locator("details[open] #join .stem-join-link").wait_for()
             assert overflow(page) <= 0, size
@@ -8850,6 +8855,27 @@ def check_picker_groups(browser):
         for name, inside in groups:
             assert name == "%s (%d)" % (inside[0][0], len(inside)) and len({kind for kind, _ in inside}) == 1, (name, inside)
         assert sum(len(inside) for _, inside in groups) == 15 and overflow(page) <= 0, groups
+        assert "answer type" in page.locator(".stem-pick-hint").inner_text()
+        review = page.locator("#stem-review-picks")
+        assert not review.is_visible()
+        boxes = page.locator("#selq tbody input[type=checkbox]")
+        boxes.first.check()
+        boxes.last.check()
+        review.wait_for()
+        assert review.bounding_box()["height"] >= 44
+        review.click()
+        dialog = page.get_by_role("dialog", name="Questions you picked")
+        picks = dialog.locator("li button")
+        assert picks.all_inner_texts() == page.locator("#selq tr:has(input:checked) .stem-qname").all_inner_texts()
+        assert picks.count() == 2 and overflow(page) <= 0
+        page.keyboard.press("Escape")
+        assert review.evaluate("el => document.activeElement === el")
+        review.click()
+        picks.first.click()
+        assert not dialog.is_visible() and boxes.first.evaluate("el => document.activeElement === el")
+        assert boxes.first.is_checked() and boxes.last.is_checked()
+        page.locator("#stem-tick-none").click()
+        assert not review.is_visible() and not page.locator("#selq input:checked").count()
         context.close()
 
 

@@ -562,10 +562,14 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
         . ($facts ? ' · ' . stemBits($facts) : '') . '</p>'
         . ($size == 0 ? '' : '<div class="stem-bar" aria-hidden="true"><span style="inline-size:'
             . round(100 * count($groups['finished']) / $size) . '%"></span></div>') . '</div>';
-    // Open the same composer for everyone still working, with the same permission as each group.
-    if (!empty($may['messageAll']) && $groups['none'] && $groups['started']) {
+    // Explain the combined group even if the teacher cannot send a message.
+    if ($groups['none'] && $groups['started']) {
         $all = array_merge($groups['none'], $groups['started']);
-        $out .= stemMessageGroup($may['messageAll'], $all, sprintf(_('Message %d who haven’t finished'), count($all)));
+        if (!empty($may['messageAll'])) {
+            $out .= stemMessageGroup($may['messageAll'], $all, sprintf(_('Message %d who haven’t finished'), count($all)), empty($may['grade']));
+        } else {
+            $out .= '<span>' . sprintf(_('%d not finished'), count($all)) . '</span>';
+        }
     }
     $out .= ($may['link'] ?? '') . '</div><dl>';
     $graded = array_diff($groups['finished'], $groups['grade']); // the others are named once, under "To grade"
@@ -630,13 +634,14 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
 }
 
 /** Open the teacher's compose page with these students checked. */
-function stemMessageGroup($action, $uids, $words)
+function stemMessageGroup($action, $uids, $words, $primary = false)
 {
     $out = '<form method="post" action="' . Sanitize::encodeStringForDisplay($action) . '">';
     foreach ($uids as $uid) {
         $out .= '<input type="hidden" name="checked[]" value="' . intval($uid) . '">';
     }
-    return $out . '<button type="submit">' . Sanitize::encodeStringForDisplay($words) . '</button></form>';
+    return $out . '<button type="submit"' . ($primary ? ' class="primary"' : '') . '>'
+        . Sanitize::encodeStringForDisplay($words) . '</button></form>';
 }
 
 /** @return array gradebook category id => true for categories that add nothing to a grade */
@@ -753,7 +758,8 @@ function stemProgressLate($item, $now, $extension = 0)
  * gradebook are looked at. Unscored, excused and not-yet-due work counts for nothing, and unfinished work
  * behind a prerequisite isn't called missing.
  * @return array uid => ['late'=>aid[] past due and not finished, 'begun'=>int of these were started,
- *                       'got'=>float, 'poss'=>float, 'scored'=>int]; a key is left out when it is empty
+ *                       'finished'=>int including work waiting for grading, 'got'=>float, 'poss'=>float,
+ *                       'scored'=>int]; a key is left out when it is empty
  */
 function stemTally($cid, $ungraded = null)
 {
@@ -786,6 +792,9 @@ function stemTally($cid, $ungraded = null)
         if ($a['startdate'] > $now) {
             continue;
         }
+        foreach ($groups[$aid]['finished'] as $uid) {
+            $tally[$uid]['finished'] = ($tally[$uid]['finished'] ?? 0) + 1;
+        }
         $graded = array_diff($groups[$aid]['finished'], $groups[$aid]['grade']);
         foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
             if (stemProgressLate($a, $now, $extended[$aid][$uid] ?? 0)) {
@@ -811,7 +820,7 @@ function stemTally($cid, $ungraded = null)
  * Students who may need help, worst first: two or more past-due assignments not finished (or one and nothing
  * graded yet), or under 60% of the points on graded work.
  * @return array list of ['uid'=>int, 'name'=>string, 'late'=>aid[], 'missing'=>int how many those are (of these,
- *                    'begun'=>int were started), 'scored'=>int, 'avg'=>?float]
+ *                    'begun'=>int were started), 'finished'=>int, 'scored'=>int, 'avg'=>?float]
  */
 function stemNeedsHelp($cid, $ungraded = null)
 {
@@ -823,7 +832,7 @@ function stemNeedsHelp($cid, $ungraded = null)
         $avg = $scored > 0 ? 100 * $t['got'] / $t['poss'] : null; // by points, as a points gradebook totals
         if ($missing >= 2 || ($missing == 1 && $scored == 0) || ($avg !== null && $avg < 60)) {
             $help[$uid] = ['uid' => $uid, 'late' => $t['late'] ?? [], 'missing' => $missing, 'begun' => $t['begun'] ?? 0,
-                'scored' => $scored, 'avg' => $avg];
+                'finished' => $t['finished'] ?? 0, 'scored' => $scored, 'avg' => $avg];
         }
     }
     if (count($help) == 0) {
@@ -851,6 +860,7 @@ function stemHelpWhy($row)
     if ($row['begun'] > 0) {
         $why[] = sprintf(_('%d not finished'), $row['begun']);
     }
+    $why[] = sprintf(_('%d finished'), $row['finished']);
     if ($row['avg'] !== null && $row['avg'] < 60) {
         $why[] = _('low scores');
     }
@@ -980,7 +990,7 @@ function stemSetupSaid($done)
     foreach (array_merge(array_keys($done, true, true), array_keys($done, false, true)) as $position => $i) {
         $name = $done[$i] ? $finished[$i] : $names[$i];
         $out .= '<li' . ($done[$i] ? ' class="done"' : ($i === $next ? ' aria-current="step"' : '')) . '><span class="stem-step-mark" aria-hidden="true">'
-            . ($position + 1) . '</span> <strong>' . $name . '</strong>' . ($done[$i] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</li>';
+            . ($i === $next && $position !== $i ? '&#8594;' : $position + 1) . '</span> <strong>' . $name . '</strong>' . ($done[$i] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</li>';
     }
     return $out . '</ol>';
 }
@@ -995,7 +1005,7 @@ function stemSetupNames($done = false)
 
 /**
  * The three things that make a class ready.
- * @return array list of ['name'=>string, 'done'=>bool, 'url'=>string from the course folder, 'button'=>string, 'how'=>string]
+ * @return array keyed by setup order, completed first, with name, done, url, button and how
  */
 function stemSetupSteps($cid, $students, $newAssignmentUrl)
 {
@@ -1014,7 +1024,8 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
             'url' => $draft > 0 ? 'addquestions2.php?cid=' . (int) $cid . '&aid=' . (int) $draft : '',
             'button' => _('Finish and assign'), 'how' => _('After step 2')],
     ];
-    return array_merge(array_filter($steps, fn($s) => $s['done']), array_filter($steps, fn($s) => !$s['done']));
+    // Keep the original keys so an earlier task completed out of order never renumbers another step.
+    return array_filter($steps, fn($s) => $s['done']) + array_filter($steps, fn($s) => !$s['done']);
 }
 
 /**
@@ -1027,9 +1038,11 @@ function stemSetupRows($steps, $root, $filled = ' primary')
 {
     $out = '<ol class="stem-setup-rows">';
     $current = true;
-    foreach ($steps as $n => $step) {
+    foreach (array_keys($steps) as $position => $n) {
+        $step = $steps[$n];
         $class = $step['done'] ? 'stem-step-done' : ($current ? 'stem-step-now" aria-current="step' : 'stem-step-later');
-        $out .= '<li class="' . $class . '"><span class="stem-step-mark" aria-hidden="true">' . ($step['done'] ? '&#10003;' : $n + 1) . '</span>';
+        $mark = $current && $n !== $position ? '&#8594;' : $n + 1;
+        $out .= '<li class="' . $class . '"><span class="stem-step-mark" aria-hidden="true">' . ($step['done'] ? '&#10003;' : $mark) . '</span>';
         $out .= '<span class="stem-step-name">' . $step['name'] . ($step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</span>';
         if (!$step['done']) {
             $out .= $step['url'] === '' ? ' <span class="stem-step-said">' . $step['how'] . '</span>'
