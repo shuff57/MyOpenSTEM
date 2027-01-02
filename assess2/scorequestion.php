@@ -60,6 +60,7 @@ if (!isset($_POST['toscoreqn']) || $_POST['toscoreqn'] == -1 || $_POST['toscoreq
   $verification = json_decode(Sanitize::onlyString($_POST['verification'] ?? ''), true);
 }
 $end_attempt = !empty($_POST['endattempt']);
+$submittedReportQns = [];
 
 $now = time();
 
@@ -241,6 +242,13 @@ if (count($qns) > 0) {
     }
 
     $errors = $assess_record->scoreQuestion($qn, $timeactive[$k], $submission, $parts_to_score);
+    if (($parts_to_score[0] ?? false) === true) {
+      $setting = $assess_info->getQuestionSettings($qids[$qn]);
+      $qset = $setting ? $assess_info->getQuestionSetData($setting['questionsetid']) : null;
+      if (($qset['qtype'] ?? '') === 'essay') {
+        $submittedReportQns[] = $qn;
+      }
+    }
     if (!empty($errors)) {
       $scoreErrors[$qn] = $errors;
     }
@@ -442,6 +450,11 @@ if ($end_attempt) {
 
 // Record record
 $assess_record->saveRecord();
+
+if ($submittedReportQns && $isRealStudent && !$in_practice && $assessInfoOut['submitby'] === 'by_question') {
+  require_once '../includes/stemstudioautoreports.php';
+  stemStudioQueueSubmittedReports($DBH, $assess_info, $uid, $submittedReportQns);
+}
 
 if ($end_attempt && $isRealStudent && !$in_practice) {
   AssessClaim::release($aid);

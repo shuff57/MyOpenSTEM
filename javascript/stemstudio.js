@@ -1828,6 +1828,15 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             });
         }
     };
+    const gradeSettings = byId('settings').elements;
+    if (gradeSettings.autoGradeLabReports) {
+        gradeSettings.autoGradeLabReports.onchange = () => {
+            if (gradeSettings.autoGradeLabReports.checked) gradeSettings.grading.checked = true;
+        };
+        gradeSettings.grading.onchange = () => {
+            if (!gradeSettings.grading.checked) gradeSettings.autoGradeLabReports.checked = false;
+        };
+    }
     byId('settings').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
@@ -1835,11 +1844,17 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             const request = {revision: state.settingsRev, hints: form.get('hints'), grading: form.has('grading'),
                 attemptFloor: form.has('attemptFloor'), rubric: form.get('rubric'), hintNotes: form.get('hintNotes'),
                 gradingExamples: form.get('gradingExamples')};
+            if (event.target.elements.autoGradeLabReports) {
+                request.autoGradeLabReports = form.has('autoGradeLabReports');
+            }
             if (state.rubricEditors !== null) request.rubricOverrides = readRubricOverrides();
             const {saved} = await api('settings', request);
             state.settingsRev = saved.revision;
             state.gradeRevision = saved.revision;
             state.gradingEnabled = saved.document.grading;
+            if (event.target.elements.autoGradeLabReports) {
+                event.target.elements.autoGradeLabReports.checked = saved.document.autoGradeLabReports === true;
+            }
             state.rubricOverrides = saved.document.rubricOverrides;
             event.target.elements.rubric.value = saved.document.rubric;
             for (const {qid, rubric, partEditors, checklist, partChecklists} of state.rubricEditors ?? []) {
@@ -1915,6 +1930,9 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         const form = byId('settings').elements;
         form.hints.value = settings.document.hints;
         form.grading.checked = settings.document.grading;
+        if (form.autoGradeLabReports) {
+            form.autoGradeLabReports.checked = settings.document.autoGradeLabReports === true;
+        }
         form.attemptFloor.checked = settings.document.attemptFloor;
         form.gradingExamples.value = settings.document.gradingExamples;
         form.rubric.value = settings.document.rubric;

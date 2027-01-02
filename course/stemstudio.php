@@ -33,7 +33,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=104"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=20270102-report-grading"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -529,6 +529,8 @@ require_once '../header.php';
             </label>
             <label>Teacher guidance for hints <textarea name="hintNotes" rows="3" maxlength="4000" placeholder="Ask students to locate the minimum and maximum."></textarea></label>
             <label class="studio-inline"><input type="checkbox" name="grading" <?= stemStudioCanGradeWithAi() ? '' : 'disabled' ?>> Suggest grades for ungraded free responses</label>
+            <label class="studio-inline"><input type="checkbox" name="autoGradeLabReports" <?= stemStudioCanGradeWithAi() ? '' : 'disabled' ?>> Prepare grade suggestions automatically for submitted written reports</label>
+            <p>The configured AI grader receives submitted report text when this is enabled. A teacher reviews each suggestion and chooses whether to apply the grade.</p>
             <label class="studio-inline"><input type="checkbox" name="attemptFloor"> Give a substantive attempt at least 60% in grade suggestions</label>
             <?php if (!stemStudioCanGradeWithAi()) { ?><p>The site administrator can enable the model for response text.</p><?php } ?>
             <label>Assignment rubric

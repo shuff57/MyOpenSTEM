@@ -27,11 +27,15 @@ function stemStudioCopyLabGrading(PDO $db, int $sourceAid, int $newAid, int $fir
 
     // A changed or removed question must not inherit an override for its predecessor.
     $hasCompleteRubric = $rubric !== '' || count($overrides) === count($source['rubricOverrides']);
-    stemStudioSave($db, $newAid, 0, 'settings', 0, [
+    $document = [
         'copyLabGrading' => true,
         'grading' => $source['grading'] === true && $hasCompleteRubric,
         'attemptFloor' => ($source['attemptFloor'] ?? false) === true,
         'rubric' => $rubric,
         'rubricOverrides' => $overrides,
-    ]);
+    ];
+    if (array_key_exists('autoGradeLabReports', $source)) {
+        $document['autoGradeLabReports'] = $document['grading'] && $source['autoGradeLabReports'] === true;
+    }
+    stemStudioSave($db, $newAid, 0, 'settings', 0, $document);
 }
