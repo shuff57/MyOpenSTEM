@@ -97,6 +97,7 @@ checkScore($regression, 'csv', 1, 'regressionspreadsheet');
 checkScore(str_replace('-2.5,2', '-2.5,', $regression), 'csv', .5, 'regressionspreadsheet');
 checkScore("x,y,slope,intercept\n-1,4,0,4\n0,4\n1,4\n", 'csv', 1, 'regressionspreadsheet');
 rejectSheet("x,y,slope,intercept\n2,3,0,3\n2,3\n2,3\n", 'csv', 'regressionspreadsheet');
+rejectSheet("x,y,slope,intercept\n0.1,1,0,2\n0.1,2\n0.1,3\n", 'csv', 'regressionspreadsheet');
 rejectSheet(str_replace("3,-5.5", "3", $regression), 'csv', 'regressionspreadsheet');
 
 $regressionRows = '<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c><c r="B1" t="inlineStr"><is><t>y</t></is></c>'

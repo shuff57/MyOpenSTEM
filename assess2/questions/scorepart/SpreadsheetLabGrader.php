@@ -169,6 +169,9 @@ final class SpreadsheetLabGrader
 
     private static function regression(array $x, array $y): array
     {
+        if (min($x) === max($x)) {
+            throw new InvalidArgumentException(_('Use at least two different x values to fit a regression line.'));
+        }
         $meanX = array_sum($x) / count($x);
         $meanY = array_sum($y) / count($y);
         $sumSquares = 0.0;
@@ -179,7 +182,7 @@ final class SpreadsheetLabGrader
             $sumProducts += $dx * ($y[$i] - $meanY);
         }
         if ($sumSquares <= 0) {
-            throw new InvalidArgumentException(_('Use at least two different x values to fit a regression line.'));
+            throw new InvalidArgumentException(_('The fitted line is outside the supported range.'));
         }
         $slope = $sumProducts / $sumSquares;
         $intercept = $meanY - $slope * $meanX;
