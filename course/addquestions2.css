@@ -485,7 +485,10 @@ body:not(.stem-paper-shell) .stem-pick tr:not(.stem-ticked, .highlight) .stem-qt
 .stem-paper-shell .teacher-authoring #addbar .splitbtn > button {
     margin-block: 0;
 }
-.stem-paper-shell .teacher-authoring #addbar .splitbtn > button.dropdown-toggle { min-inline-size: 2.75rem; }
+.stem-paper-shell .teacher-authoring #addbar .splitbtn > button.dropdown-toggle {
+    margin-inline-start: 0;
+    min-inline-size: 2.75rem;
+}
 #stem-next-assign.stem-not-needed {
     visibility: hidden;
 }
