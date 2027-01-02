@@ -8915,11 +8915,14 @@ def check_picker_groups(browser):
         review.wait_for()
         assert review.bounding_box()["height"] >= 44
         add = page.locator("#addbar .splitbtn > button").first
-        first, second = review.bounding_box(), add.bounding_box()
-        assert first["y"] + first["height"] <= second["y"] or first["x"] + first["width"] <= second["x"], (size, first, second)
-        review.focus()
-        page.keyboard.press("Tab")
+        order = [add, page.locator("#addbar .dropdown-toggle"), page.locator("#stem-tick-none"), review]
+        add.focus()
         assert add.evaluate("el => document.activeElement === el"), size
+        for before, after in zip(order, order[1:]):
+            first, second = before.bounding_box(), after.bounding_box()
+            assert first["y"] + first["height"] <= second["y"] or first["x"] + first["width"] <= second["x"], (size, first, second)
+            page.keyboard.press("Tab")
+            assert after.evaluate("el => document.activeElement === el"), (size, after)
         review.click()
         dialog = page.get_by_role("dialog", name="Questions you picked")
         picks = dialog.locator("li button")

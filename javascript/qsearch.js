@@ -10,7 +10,7 @@ $(function() {
     var lastInputWasKeyboard = false;
     window.addEventListener('keydown',function() { lastInputWasKeyboard = true; });
     window.addEventListener('mousedown',function() { lastInputWasKeyboard = false; });
-    $("#addbar button").not("#stem-review-picks").first().on('focus', function(e) {
+    $("#addbar button").first().on('focus', function(e) {
         if (lastInputWasKeyboard && !$(this).closest("#addbar").hasClass("nofooterbar")) {
             $(this).closest("#addbar").removeClass("sr-only").removeClass("footerbar").addClass("nofooterbar");
         }

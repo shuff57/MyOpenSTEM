@@ -431,10 +431,9 @@ td.qinassess .stem-added {
 .stem-paper-shell .midwrapper #addbar[data-always] {
     background: var(--stem-surface, #fff);
 }
-.stem-paper-shell .midwrapper #addbar > .stem-pick-status {
-    order: -2;
+#addbar > .stem-pick-status {
     margin: 0;
-    min-inline-size: min(12rem, 100%);
+    min-inline-size: 0;
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
@@ -521,7 +520,7 @@ body:not(.stem-paper-shell) .stem-pick tr:not(.stem-ticked, .highlight) .stem-qt
 }
 
 @media (max-width: 640px) {
-    .stem-paper-shell .midwrapper #addbar > .stem-pick-status {
+    #addbar > .stem-pick-status {
         flex: 1 1 100%;
         justify-content: space-between;
         min-block-size: 2.75rem;

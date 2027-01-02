@@ -428,12 +428,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=10\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=010205\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=010208\"></script>";
     $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=122910\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=010207\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=010208\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
         $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122903\" type=\"text/css\" />";
     }
@@ -865,10 +865,6 @@ if ($overwriteBody==1) {
 </form>
 
 <div id="addbar" data-always="1" class="stem-bottom-bar stem-save-bar"<?= stemSignedOutWords() ?>>
-    <span class="stem-pick-status">
-        <span class="stem-save-said" id="stem-ticked" role="status"><?= _('No questions picked') ?></span>
-        <button type="button" class="linkbutton" id="stem-review-picks" aria-haspopup="dialog" onclick="stemReviewPicks()" hidden><?= _('Review picks') ?></button>
-    </span>
     <div class="dropup inlinediv splitbtn">
         <button type="button" class="primary" onclick="addusingdefaults(false)" disabled><?php echo _('Add questions'); ?></button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" hidden>
             <span class="sr-only"><?php echo _('More for the selected questions'); ?></span>
@@ -895,6 +891,10 @@ if ($overwriteBody==1) {
     <a class="abutton primary" id="stem-next-assign" href="#stem-assign" hidden><?= _('Next: assign') ?></a>
     <button type="button" class="linkbutton" id="stem-tick-first" onclick="stemTick(true, this)" hidden><?= _('Select all') ?></button>
     <button type="button" class="linkbutton" id="stem-tick-none" onclick="stemTick(false, this)" hidden><?= _('Clear') ?></button>
+    <span class="stem-pick-status">
+        <span class="stem-save-said" id="stem-ticked" role="status"><?= _('No questions picked') ?></span>
+        <button type="button" class="linkbutton" id="stem-review-picks" aria-haspopup="dialog" onclick="stemReviewPicks()" hidden><?= _('Review picks') ?></button>
+    </span>
 </div>
 <dialog class="stem-ask" id="stem-picked-questions" aria-labelledby="stem-picked-heading">
     <h2 id="stem-picked-heading"><?= _('Questions you picked') ?></h2>
