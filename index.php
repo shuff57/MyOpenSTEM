@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010203\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010204\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -576,7 +576,7 @@ if (isset($CFG['GEN']['hometitle'])) {
 }
 echo '</h1>';
 if ($stemTodoTitled) {
-	$missingSummary = stemMissingSummary($stemProgressIn, $stemHomeDays);
+	$missingSummary = stemMissingSummary($stemMissed, $stemHomeDays);
 	echo '<p class="stem-home-count"><span class="stem-state">', stemTodoCount($stemTodo, time()), '</span>';
 	if ($missingSummary !== '') {
 		echo ' <span class="stem-missing-total">', $missingSummary, '</span>';

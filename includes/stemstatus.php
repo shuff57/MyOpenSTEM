@@ -403,7 +403,6 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
             $missed[$passCandidates[$aid]]['latepass'] = true;
         }
     }
-    $recentMissing = $notDone - $before;
     foreach ($older as $line) {
         // the row alone tells enough here: ptsstatus is 1 for a try that is not turned in, or answered one by one
         if (isset($line['ptsstatus']) ? ($line['ver'] > 1 && $line['ptsstatus'] == 1 && $line['submitby'] === 'by_assessment')
@@ -452,8 +451,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
         ];
     }
     $total = count($open) + count($past) + count($older);
-    $progress = ['done' => $total - $notDone - count($work), 'total' => $total - $before,
-        'missing' => $notDone - $before, 'olderMissing' => $notDone - $before - $recentMissing];
+    $progress = ['done' => $total - $notDone - count($work), 'total' => $total - $before];
     if ($work) {
         $ph = Sanitize::generateQueryPlaceholders($work);
         $stm = $DBH->prepare("SELECT id,itemorder FROM imas_assessments WHERE id IN ($ph)");
@@ -686,19 +684,19 @@ function stemMissedPasses($cid, $uid, $exceptionfuncs, $aids)
     return $available;
 }
 
-/** Count the same unfinished past work as class progress. Home lists individual rows only for recent work. */
-function stemMissingSummary($progressIn, $pastDays)
+/** Use the same cut-off for the home count and list during the visit when a student joins. */
+function stemDueBeforeJoining($missed)
 {
-    $count = array_sum(array_column($progressIn, 'missing'));
-    if ($count === 0) {
-        return '';
-    }
-    $words = sprintf(ngettext('%d missing assignment', '%d missing assignments', $count), $count);
-    $older = array_sum(array_column($progressIn, 'olderMissing'));
-    if ($older) {
-        $words .= ' ' . sprintf(_('(%1$d due %2$d+ days ago)'), $older, $pastDays);
-    }
-    return $words;
+    return array_filter($missed, function ($m) {
+        return $m['enddate'] < ($_SESSION['stemjoinedat'][$m['cid']] ?? 0);
+    });
+}
+
+/** Match the Missing list on Home. Older work only affects class progress. */
+function stemMissingSummary($missed, $pastDays)
+{
+    $count = count($missed) - count(stemDueBeforeJoining($missed));
+    return $count ? sprintf(_('%1$d missing in the last %2$d days'), $count, $pastDays) : '';
 }
 
 /** Missed work may still have a saved quiz, an extension option or practice. */
@@ -710,10 +708,7 @@ function stemMissedList($missed, $root, $classes = [])
     usort($missed, function ($a, $b) {
         return [$b['enddate'], $a['name']] <=> [$a['enddate'], $b['name']];
     });
-    // someone who has just joined did not miss what was due before that (said for the rest of this visit)
-    $before = array_filter($missed, function ($m) {
-        return $m['enddate'] < ($_SESSION['stemjoinedat'][$m['cid']] ?? 0);
-    });
+    $before = stemDueBeforeJoining($missed);
     $late = array_diff_key($missed, $before);
     return ($late ? '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
             . _('Missing') . '</h2>' . stemMissedRows($late, $root, $classes) . '</section>' : '')

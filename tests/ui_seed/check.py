@@ -402,7 +402,7 @@ def check_todo_list(browser):
             missed = ["Explain your reasoning"] if user == "jprice" else []
             assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
             if path == "/index.php":
-                assert page.locator(".stem-missing-total").all_inner_texts() == (["1 missing assignment"] if missed else [])
+                assert page.locator(".stem-missing-total").all_inner_texts() == (["1 missing in the last 14 days"] if missed else [])
             listed = page.locator("#centercontent .item .title").all_inner_texts()
             for name in names + missed:
                 assert not any(name in row for row in listed), "%s %s: %s is listed twice" % (user, path, name)
@@ -657,6 +657,8 @@ def check_teacher_screens_lead(browser):
             cue = page.locator(".courselist-teach .stem-open-cue").first
             assert cue.evaluate("el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1")
             assert overflow(page) <= 0
+            page.locator(".courselist-teach .stem-class-name").first.evaluate("el => el.textContent = 'I'")
+            assert cue.evaluate("el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1")
             page.set_viewport_size({"width": SIZES[size][0], "height": SIZES[size][1]})
         tabs = page.locator(".stem-tabs li")
         for aid, first in ((1, "Results"), (5, "Questions")):  # nobody has started the fifth

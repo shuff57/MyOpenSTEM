@@ -129,20 +129,27 @@ $count = function ($name, $want, $change) use ($DBH, $expect, $cid, $uid) {
 $age = function ($key) use ($run, $aid) {
     $run('UPDATE imas_assessments SET startdate=1,enddate=? WHERE id=?', [time() - 30 * 86400, $aid[$key]]);
 };
-// Home shows recent rows, but must explain the same total as the class even with older missing work.
+// The heading describes the recent list. Class progress still includes older work.
 $DBH->beginTransaction();
 $age('explain');
 $missed = $comments = $progress = [];
 stemOpenWork($cid, $uid, false, $missed, $comments, 14, $progress);
 $expect('older work stays outside the recent list', [], $missed);
-$expect('older missing work contributes to the home count', '1 missing assignment (1 due 14+ days ago)',
-    stemMissingSummary([$progress], 14));
-$expect('empty classes and recent work in another class', '2 missing assignments (1 due 14+ days ago)',
-    stemMissingSummary([[], $progress, ['missing' => 1, 'olderMissing' => 0]], 14));
+$expect('older work contributes only to class progress', [1, 4, ''],
+    [$progress['done'], $progress['total'], stemMissingSummary($missed, 14)]);
+$another = ['cid' => $cid + 1, 'enddate' => time() - 3600];
+$expect('empty list plus recent work in another class', '1 missing in the last 14 days',
+    stemMissingSummary(array_merge($missed, [$another]), 14));
 $_SESSION['stemjoinedat'][$cid] = time();
 stemOpenWork($cid, $uid, false, $missed, $comments, 14, $progress);
-$expect('older work before joining is not called missing', '', stemMissingSummary([$progress], 14));
+$expect('older work before joining is not called missing', [1, 3, ''],
+    [$progress['done'], $progress['total'], stemMissingSummary($missed, 14)]);
+$prior = ['cid' => $cid, 'enddate' => time() - 3600];
+$expect('joining affects only the new class', '1 missing in the last 14 days',
+    stemMissingSummary([$prior, $another], 14));
 unset($_SESSION['stemjoinedat'][$cid]);
+$expect('all recent rows without a joining marker', '2 missing in the last 14 days',
+    stemMissingSummary([$prior, $another], 14));
 $DBH->rollBack();
 
 $count('done so far', [1, 4], function () {
