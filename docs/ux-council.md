@@ -1,7 +1,7 @@
 # MyOpenSTEM Laws-of-UX council: what was decided (read before changing the UI)
 
 See the [latest Sol and Opus results](#result-2027-01-02-sol-and-opus) for the current panel, stopping rule and remaining issues.
-The earlier targets, panels and fifth-run “Still open” list are historical.
+The earlier targets, panels and fifth-run “Still open” list are historical. Some older findings remain unverified.
 
 Phases run in order A, B, C, D. Each phase's commit is listed in its section.
 
@@ -206,9 +206,9 @@ Each grader scores a phase separately from its individual laws. The two phase sc
 The overall grade averages the four exact phase means. Each first-time user must reach the requested outcome
 without a dead end or serious wrong turn. We record smaller hesitations separately.
 
-The stopping rule calls for three gradings after different approaches without a gain of 0.2 over the best
-grade. We counted 12c, 13 and 14 because each graded a different set of changes. The first of these came
-after the first approach. There is no pre-change Sol and Opus grade. That leaves two same-panel comparisons.
+The stopping rule applies when “three gradings in a row, each after a different approach, fail to beat the
+best mean by 0.2”. We counted 12c, 13 and 14 because each followed a different approach. The first grading,
+12c, had no earlier Sol and Opus mean to beat. That leaves two same-panel comparisons.
 Grading 13 fell 0.0875 below 12c. Grading 14 beat 12c by 0.0375. Even the full range of these three grades
 is only 0.125. We ended the run on that interpretation of the rule.
 
@@ -233,7 +233,7 @@ grading cannot separate the effect of a change from variation between graders.
 
 ### Final grade-all scorecard
 
-| Phase | Laws | 12c | Sol | Opus | Mean | Main remaining issue |
+| Phase | Laws | 12c mean | 14 Sol | 14 Opus | 14 mean | Main remaining issue |
 |---|---|---:|---:|---:|---:|---|
 | A, layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.95 | 7.5 | 8.2 | 7.85 | Proximity. The editable score is above the answer comparison on a phone (`t6-adjust-p`). |
 | B, decisions | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.95 | 7.8 | 8.1 | 7.95 | Cognitive Load. The join hint explains several formats before the key box appears (`s1-join-d`). |
@@ -298,9 +298,9 @@ eleven scripted outcomes passed.
 
 The first full browser run on this commit timed out at sign-in for the missed-work test. It passed alone and in
 the full rerun. One pendulum run flagged 0.054 in the page HTML. Three isolated replays found the string only
-in a MathJax SVG width selector. The full simulation rerun passed unchanged. A random question with that
-answer can trigger the check again. Four pending
-Playwright callbacks were logged near the end of capture. All 81 scenes matched the inventory and the last two
+in a MathJax SVG width selector. The full simulation rerun passed unchanged. A random question with a correct
+length of 0.054 m can trigger the check again. Four pending Playwright callbacks were logged near the end
+of capture. All 81 scenes matched the inventory and the last two
 saved-grade images were checked visually.
 
 ### First-time use
@@ -318,7 +318,7 @@ the completed homework with 30 of 30. For the correction task the database kept 
   Results as a separate link. Clicking the word opened the right page. Code inspection showed the assignment
   title link covers the label. Its accessible name is the title, which matters for keyboard and voice use.
 - To compare students, the teacher went back once and checked the gradebook. Regular assignments remained
-  ambiguous. The help check omits practice, extra credit, hidden work, uncounted categories, legacy assessments
+  ambiguous. The May need help list omits practice, extra credit, hidden work, uncounted categories, legacy assessments
   and work awaiting external dates.
   Work waiting for a grade can count as finished.
 - Start grading opened a different student first. Choose student led to the intended one. Both scores and the
@@ -327,12 +327,13 @@ the completed homework with 30 of 30. For the correction task the database kept 
   visible immediately. Another checked Assignments to see whether the time windows on Home hid work.
 - Two students wondered whether Check answer actually submits work. Both completed their tasks. The last student
   found both comments and the missed question directly from Home, but the graded homework title also contained
-  the word practice.
+  the word practice. The same word labels a separate ungraded action.
 
 The class progress count can cover a longer period than Home. A refresh or browser Back can restart the grading
 count. The response shown for a graded version can be the last try even when an earlier try earned the score.
 Customized sign-in templates may need the same heading change. The missed-work card checks for an active course.
-An older route to LatePass redemption for ended courses still needs separate verification.
+Code review suggests an older LatePass page could use up a pass after class ends without reopening the work.
+This possibility has not been reproduced or fixed.
 
 ## Result, 2026-12-28 (fifth run)
 
