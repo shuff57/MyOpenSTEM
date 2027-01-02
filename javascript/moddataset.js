@@ -83,7 +83,85 @@ $(function () {
 		kind: "imathas",
 		readOnly: !canedit
 	});
+	setupFileGrading();
 });
+
+function setupFileGrading() {
+	const group = document.getElementById("writer-file-grading");
+	if (!group) {
+		return;
+	}
+	const format = document.getElementById("qtype");
+	const mode = document.getElementById("writer-file-mode");
+	const apply = document.getElementById("writer-file-apply");
+	const help = document.getElementById("writer-file-help");
+
+	// Only edit literal settings in a simple File upload question. Leave custom scripts in Common Control.
+	function readSettings() {
+		const control = IMathASCM.getValue(controlEditor);
+		const settings = {};
+		for (const line of control.split("\n")) {
+			if (line.trim() === "") {
+				continue;
+			}
+			const assignment = line.match(/^ *(\$scoremethod|\$answerformat)\s*=\s*(["'])([A-Za-z0-9_., ]*)\2\s*;?\s*$/);
+			if (!assignment || Object.hasOwn(settings, assignment[1])) {
+				return null;
+			}
+			settings[assignment[1]] = assignment[3];
+		}
+		const currentMode = settings.$scoremethod || "manual";
+		const option = Array.from(mode.options).find(option => option.value === currentMode && !option.disabled);
+		if (!option || (settings.$answerformat === "excel" && currentMode === "manual")) {
+			return null;
+		}
+		return settings;
+	}
+
+	function showHelp() {
+		const headers = mode.selectedOptions[0].dataset.headers;
+		help.textContent = mode.value === "custom"
+			? _("Edit custom grading in Common Control.")
+			: headers
+				? _("Accepts CSV or a one-sheet Excel workbook. Tell students to use these column headers: %s.").replace("%s", headers)
+				: "";
+	}
+
+	function refresh() {
+		group.hidden = format.value !== "file";
+		if (group.hidden) {
+			return;
+		}
+		const settings = readSettings();
+		mode.value = settings ? settings.$scoremethod || "manual" : "custom";
+		mode.disabled = apply.disabled = !settings;
+		showHelp();
+	}
+
+	format.addEventListener("change", refresh);
+	controlEditor.dom.addEventListener("focusout", refresh);
+	mode.addEventListener("change", showHelp);
+	apply.addEventListener("click", function () {
+		const settings = readSettings();
+		if (!settings) {
+			refresh();
+			return;
+		}
+		const headers = mode.selectedOptions[0].dataset.headers;
+		const extensions = headers ? ".csv,.xlsx" : settings.$answerformat;
+		const lines = [];
+		if (mode.value !== "manual") {
+			lines.push('$scoremethod = "' + mode.value + '";');
+		}
+		if (extensions) {
+			lines.push('$answerformat = "' + extensions + '";');
+		}
+		IMathASCM.setValue(controlEditor, lines.join("\n"));
+		showHelp();
+		help.textContent = (help.textContent ? help.textContent + " " : "") + _("Grading applied. Save the question to keep it.");
+	});
+	refresh();
+}
 
 
 function checklicense() {
