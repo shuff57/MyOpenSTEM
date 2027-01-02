@@ -326,6 +326,7 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
             $questionDefaults = array('defattempts' => $row['defattempts']);
         }
 
+        $newAssessVer = (int)$row['ver'];
         $fieldsarr = array_map('Sanitize::simpleString',array_keys($row));
         $fields = implode(",", $fieldsarr);
         $fieldplaceholders = ':' . implode(',:', $fieldsarr);
@@ -372,6 +373,7 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
             $inssph = array();
             $inss = array();
             $insorder = array();
+            $copiedQuestionSets = array();
 
             while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
                 if (isset($convertAssessVer) && $convertAssessVer > $aver) {
@@ -403,6 +405,7 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
                     $categoryassessmentold[$row['id']] = substr($row['category'], 4);
                 }
                 $insorder[] = $row['id'];
+                $copiedQuestionSets[$row['id']] = (int)$row['questionsetid'];
             }
             $idtoorder = array_flip($insorder);
 
@@ -464,6 +467,11 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
                 //if ($needToUpdatePtsPoss) {
                 $newptsposs = updatePointsPossible($newtypeid, $newitemorder, $srcdefpoints);
                 //}
+                if ($newAssessVer >= 2) {
+                    require_once __DIR__ . '/stemstudiocopygrading.php';
+                    stemStudioCopyLabGrading($DBH, (int)$typeid, (int)$newtypeid, (int)$firstnewid,
+                        $idtoorder, $copiedQuestionSets);
+                }
             }
         }
     } else if ($itemtype == "Calendar") {

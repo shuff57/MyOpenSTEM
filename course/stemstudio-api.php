@@ -428,6 +428,9 @@ try {
                 'rubric' => $rubric, 'rubricOverrides' => $overrides,
                 'gradingExamples' => stemStudioText($body['gradingExamples'] ?? $settings['document']['gradingExamples'], 6000),
                 'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)];
+            if (($settings['document']['copyLabGrading'] ?? false) === true) {
+                $document['copyLabGrading'] = true;
+            }
             if ($grading) {
                 stemStudioValidateGradingRubrics($document, $questions);
             }
