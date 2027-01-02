@@ -24,6 +24,9 @@ function deleteCourse($cid) {
         delete_custom_items_by_course($cid);
     }
 
+	$stm = $DBH->prepare("DELETE FROM imas_stemstudio WHERE assessmentid=0 AND ownerid=? AND kind='gradePresets'");
+	$stm->execute([$cid]);
+
 	$stm = $DBH->prepare("DELETE FROM imas_courses WHERE id=:id");
 	$stm->execute(array(':id'=>$cid));
 	$stm = $DBH->prepare("SELECT id FROM imas_assessments WHERE courseid=:courseid");

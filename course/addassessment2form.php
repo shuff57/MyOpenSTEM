@@ -182,6 +182,21 @@ $vueData = array(
 	echo $nameField, $isNewAssessment ? '' : $dueField . $opensField;
 	?>
 
+    <?php ob_start(); ?>
+    <div v-show="copyfrom == 0">
+			<label class="form" for="gbcategory">
+				<?php echo _('Gradebook category');?>
+			</label>
+			<span class="formright">
+				<select name="gbcategory" id="gbcategory" v-model="gbcategory">
+					<option v-for="option in gbcatOptions" :value="option.value" :key="option.value">
+						{{ option.text }}
+					</option>
+				</select>
+			</span><br class=form />
+    </div>
+    <?php $gradeCategoryField = ob_get_clean(); ?>
+
 	<?php if ($isNewAssessment) { ?>
 	<div v-if="copyfrom == 0" class="stem-types" role="radiogroup" aria-labelledby="quick-type-label">
 		<span class="form" id="quick-type-label"><?php echo _('Type'); ?></span>
@@ -194,6 +209,7 @@ $vueData = array(
 			<?= _('Change the source in More settings.') ?>
 		</p>
 	</div>
+	<?= $gradeCategoryField ?>
 	<div class="stem-takes" v-if="takesHere">
 		<label class="form" for="defregens"><?php echo _('Times they can take it'); ?></label>
 		<span class="formright"><input type="number" min="1" max="999" required id="defregens" name="defregens" v-model.number="defregens"></span><br class="form">
@@ -469,16 +485,7 @@ $vueData = array(
 				</span><br class=form />
 			</div>
 
-			<label class="form" for="gbcategory">
-				<?php echo _('Gradebook category');?>
-			</label>
-			<span class="formright">
-				<select name="gbcategory" id="gbcategory" v-model="gbcategory">
-					<option v-for="option in gbcatOptions" :value="option.value" :key="option.value">
-						{{ option.text }}
-					</option>
-				</select>
-			</span><br class=form />
+			<?php if (!$isNewAssessment) { echo $gradeCategoryField; } ?>
 
 		</div>
 		</details>

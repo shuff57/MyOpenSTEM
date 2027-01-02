@@ -14,6 +14,7 @@ require_once '../includes/stemstudiobookdrafts.php';
 require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
 require_once '../includes/stemstudioautoreports.php';
+require_once '../includes/stemstudiogradepresets.php';
 
 // Allow for Word conversion, 900 seconds of document processing and up to
 // twelve 70-second key batches, plus 420s for answers and 210s for sources,
@@ -26,7 +27,7 @@ if (!isset($teacherid) || $aid < 1 || $cid < 1 || !empty($_SESSION['stuview'])) 
     stemStudioJson(['error' => _('Teacher access is required.')], 403);
     exit;
 }
-$find = $DBH->prepare('SELECT name, submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
+$find = $DBH->prepare('SELECT name, submitby, displaymethod, timelimit, password, isgroup FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
 $find->execute([$aid, $cid]);
 $assessment = $find->fetch(PDO::FETCH_ASSOC);
 if (!$assessment) {
@@ -62,7 +63,8 @@ try {
         stemStudioJson(['usage'=>stemStudioImportStatus($last,$usageDir),'progress'=>stemStudioImportProgress($last),
             'draft'=>$draft,
             'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings,
-            'courseBooks' => stemStudioCourseBooks($DBH, $cid), 'coursePdfs' => stemStudioCoursePdfs($DBH, $cid)]);
+            'courseBooks' => stemStudioCourseBooks($DBH, $cid), 'coursePdfs' => stemStudioCoursePdfs($DBH, $cid),
+            'gradePresets' => stemStudioGradePresets($DBH, $cid)]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'lastImport') {
@@ -408,6 +410,9 @@ try {
                 ? ['saved' => stemStudioSave($DBH, $aid, $userid, 'worksheet', $revision, $worksheet)]
                 : ['worksheet' => stemWorksheetCheck($worksheet, $body)];
             break;
+        case 'saveGradePreset':
+            $result = ['gradePresets' => stemStudioSaveGradePreset($DBH, $cid, $revision, $body)];
+            break;
         case 'settings':
             $hints = $body['hints'] ?? 'off';
             if (!in_array($hints, ['off', 'after-try', 'homework'], true) ||
@@ -436,7 +441,7 @@ try {
             $automatic = ($body['autoGradeLabReports'] ?? $settings['document']['autoGradeLabReports'] ?? false) === true;
             if ($automatic || array_key_exists('autoGradeLabReports', $settings['document'])) {
                 $document['autoGradeLabReports'] = $grading && $automatic &&
-                    $assessment['submitby'] === 'by_question' && $assessment['displaymethod'] !== 'drill';
+                    stemStudioSupportsAutomaticReports($assessment);
             }
             if (($settings['document']['copyLabGrading'] ?? false) === true) {
                 $document['copyLabGrading'] = true;
