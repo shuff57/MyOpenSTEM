@@ -1104,12 +1104,13 @@ if ($viewonly) {
     </div>
     <?php if ($canedit) {
         require_once __DIR__ . '/../assess2/questions/scorepart/SpreadsheetLabGrader.php';
+        require_once __DIR__ . '/../assess2/questions/SpreadsheetLabTemplates.php';
         $spreadsheetModes = [
-            'densityspreadsheet' => [_('Density from measurements'), 'density'],
-            'plantgrowthspreadsheet' => [_('Plant height change'), 'plant-height-change'],
-            'propagationspreadsheet' => [_('Propagation success percentage'), 'propagation-success'],
-            'descriptivespreadsheet' => [_('Descriptive statistics'), 'descriptive-statistics'],
-            'regressionspreadsheet' => [_('Least-squares linear regression'), 'linear-regression'],
+            'densityspreadsheet' => _('Density from measurements'),
+            'plantgrowthspreadsheet' => _('Plant height change'),
+            'propagationspreadsheet' => _('Propagation success percentage'),
+            'descriptivespreadsheet' => _('Descriptive statistics'),
+            'regressionspreadsheet' => _('Least-squares linear regression'),
         ];
     ?>
     <div id="writer-file-grading" hidden>
@@ -1120,15 +1121,9 @@ if ($viewonly) {
             <option value="takeanything"><?= _('Automatic credit for uploading a file') ?></option>
             <option value="takeanythingorblank"><?= _('Automatic credit even without a file') ?></option>
             <optgroup label="<?= _('Spreadsheet calculations') ?>">
-                <?php foreach ($spreadsheetModes as $method => [$label, $template]) {
+                <?php foreach ($spreadsheetModes as $method => $label) {
                     $headers = \IMathAS\assess2\questions\scorepart\SpreadsheetLabGrader::headers($method);
-                    $templateUrls = [];
-                    foreach (['xlsx', 'csv'] as $extension) {
-                        $path = '/filestore/lab-templates/v1/' . $template . '.' . $extension;
-                        if (is_file(dirname(__DIR__) . $path)) {
-                            $templateUrls[$extension] = $imasroot . $path;
-                        }
-                    }
+                    $templateUrls = \IMathAS\assess2\questions\SpreadsheetLabTemplates::urls($method, $imasroot);
                 ?>
                     <option value="<?= $method ?>" data-headers="<?= Sanitize::encodeStringForDisplay(implode(', ', $headers)) ?>"
                         <?php foreach ($templateUrls as $extension => $url) { ?>
@@ -1143,6 +1138,7 @@ if ($viewonly) {
         <p id="writer-file-templates" hidden>
             <a data-format="xlsx" download hidden><?= _('Download Excel template') ?></a>
             <a data-format="csv" download hidden><?= _('Download CSV template') ?></a>
+            <br><span class="writer-field-help"><?= _('These links appear in the question when you apply and save this grading preset.') ?></span>
         </p>
     </div>
     <?php } ?>
