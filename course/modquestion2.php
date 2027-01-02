@@ -382,6 +382,7 @@ $frqQuestion = null;
 $frqError = '';
 if (!$overwriteBody && isset($_GET['id']) && (int)$line['assessmentid'] === $aid && empty($_SESSION['stuview'])) {
     require_once __DIR__ . '/../assess2/AssessInfo.php';
+    require_once __DIR__ . '/../includes/stemstudio.php';
     require_once __DIR__ . '/../includes/stemstudiorubrics.php';
     $frqId = (int)$line['id'];
     $frqInfo = new AssessInfo($DBH, $aid, $cid, [$frqId], true);
