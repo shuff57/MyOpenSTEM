@@ -41,6 +41,7 @@ class FileScorePart implements ScorePart
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
+        $densitySpreadsheet = $scoremethod === 'densityspreadsheet';
         $answer = getOptionVal($options, 'answer', $multi, $partnum, 1);
 
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
@@ -96,7 +97,9 @@ class FileScorePart implements ScorePart
             }
         }
         if (!$hasfile) {
-            $scorePartResult->addScoreMessage(sprintf(_('Upload of %s: '), $filename));
+            if (!$densitySpreadsheet) {
+                $scorePartResult->addScoreMessage(sprintf(_('Upload of %s: '), $filename));
+            }
             if (Sanitize::isFilenameBlacklisted($filename)) {
                 $scorePartResult->setLastAnswerAsGiven(_('Error - Invalid file type'));
                 $scorePartResult->addScoreMessage(_('Error - Invalid file type'));
@@ -163,7 +166,9 @@ class FileScorePart implements ScorePart
                 }
                 if (storeuploadedfile("qn$qn",$s3object)) {
                     $scorePartResult->setLastAnswerAsGiven("@FILE:$s3asid/$filename@");
-                    $scorePartResult->addScoreMessage(_("Successful"));
+                    if (!$densitySpreadsheet) {
+                        $scorePartResult->addScoreMessage(_("Successful"));
+                    }
                     $hasfile = true;
                 } else {
                     //echo "Error storing file";
@@ -185,6 +190,9 @@ class FileScorePart implements ScorePart
                 $scorePartResult->setRawScore(0);
                 return $scorePartResult;
             }
+        }
+        if ($densitySpreadsheet) {
+            return $this->gradeDensitySpreadsheet($scorePartResult, $assessmentId);
         }
         if (!empty($scoremethod) && ($scoremethod=='takeanything' || $scoremethod=='takeanythingorblank')) {
             $scorePartResult->setRawScore(1);
@@ -222,5 +230,38 @@ class FileScorePart implements ScorePart
                 return $scorePartResult;
             }
         }
+    }
+
+    private function gradeDensitySpreadsheet(ScorePartResult $result, int $assessmentId): ScorePartResult
+    {
+        require_once __DIR__ . '/SpreadsheetDensityGrader.php';
+        $reference = $result->getLastAnswerAsGiven();
+        if ($assessmentId <= 0 || !preg_match(
+            '~^@FILE:(' . $assessmentId . '/[A-Za-z0-9]+/[A-Za-z0-9_.-]+\.(csv|xlsx))@$~iD',
+            $reference,
+            $match
+        )) {
+            $result->addScoreMessage(_('Upload a CSV or an XLSX spreadsheet for this lab.'));
+            $result->setRawScore(0);
+            return $result;
+        }
+        $location = getasidfilepath($match[1]);
+        // For saved drafts, this is the same private storage used for file answers.
+        $context = stream_context_create(['http' => ['timeout' => 5, 'follow_location' => 0]]);
+        $content = @file_get_contents($location, false, $context, 0, SpreadsheetDensityGrader::MAX_FILE_BYTES + 1);
+        try {
+            if ($content === false) {
+                throw new \RuntimeException('Unable to read the stored spreadsheet.');
+            }
+            $result->setRawScore(SpreadsheetDensityGrader::grade($content, strtolower($match[2])));
+        } catch (\InvalidArgumentException $error) {
+            $result->addScoreMessage($error->getMessage());
+            $result->setRawScore(0);
+        } catch (\RuntimeException) {
+            $result->addScoreMessage(_('The spreadsheet was saved and needs instructor review.'));
+            $result->setRequiresManualGrading(true);
+            $result->setRawScore(-2);
+        }
+        return $result;
     }
 }
