@@ -249,6 +249,18 @@ function stemStudioOpenAiStrict(array $schema): bool {
     return !isset($schema['items']) || (is_array($schema['items']) && stemStudioOpenAiStrict($schema['items']));
 }
 
+function stemStudioOllamaPayload(string $model, string $instruction, array $userMessage, string $task, ?array $schema): array {
+    $payload = ['model' => $model, 'stream' => false, 'think' => false, 'options' => ['temperature' => 0.15]];
+    if (!preg_match('/(?:[:\-]cloud)$/i', $model)) {
+        $payload['format'] = $schema ?? 'json';
+    } elseif ($task === 'grade' && $schema !== null) {
+        // Cloud models don't receive the format field. Use the same rubric-specific schema in the prompt.
+        $instruction .= "\nReturn only a JSON object matching this schema.\n" . json_encode($schema, JSON_THROW_ON_ERROR);
+    }
+    $payload['messages'] = [['role' => 'system', 'content' => $instruction], $userMessage];
+    return $payload;
+}
+
 // Model and credential selection is controlled by site settings, independently of request data.
 function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null,
     ?array $attachment = null, bool $pairedLabels = false): array {
@@ -306,11 +318,7 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
         }
         $message = (string)($choice['message']['content'] ?? '');
     } else {
-        $payload = ['model' => $model, 'stream' => false, 'think' => false, 'options' => ['temperature' => 0.15],
-            'messages' => [['role' => 'system', 'content' => $instruction], $userMessage]];
-        if (!preg_match('/(?:[:\-]cloud)$/i', $model)) {
-            $payload['format'] = $schema ?? 'json';
-        }
+        $payload = stemStudioOllamaPayload($model, $instruction, $userMessage, $task, $schema);
         $reply = stemStudioAiRequest($provider, '/api/chat', $payload, 70);
         $message = $reply['message']['content'] ?? '';
     }
