@@ -121,7 +121,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         return ($said !== '' && $here ? ' autofocus onfocus="this.select()" aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint(true) : '');
+    $hint = $atKey ? sprintf(_('Check that %s is your class number.'), $cid) : ($said === '' ? stemJoinHint($cid === '' && $key === '') : '');
     $note = $atKey ? 'cid-compare' : 'cid-note';
     return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'

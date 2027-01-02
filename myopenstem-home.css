@@ -26,8 +26,12 @@ body:has(.stem-home) {
     padding: 0;
 }
 
+.stem-home #stem-home-title:has(+ .stem-home-count) {
+    --stem-title-gap: .5rem;
+}
+
 /* how many things there are to do goes under the title, never beside it */
-.stem-home #headerhome > .stem-home-count {
+.stem-paper-shell .stem-home #headerhome > .stem-home-count {
     display: flex;
     flex-wrap: wrap;
     gap: .2rem 1rem;
@@ -128,6 +132,7 @@ body:has(.stem-home) {
     display: inline-flex;
     align-items: center;
     gap: .6rem;
+    text-indent: 0;
     min-block-size: 2.75rem;
     font-size: 1.25rem;
     font-weight: 600;
@@ -151,6 +156,8 @@ body:has(.stem-home) {
 }
 
 .stem-home .stem-open-cue {
+    flex: none;
+    max-inline-size: 40%;
     font-size: 1rem;
     text-decoration: underline;
     text-underline-offset: .15em;

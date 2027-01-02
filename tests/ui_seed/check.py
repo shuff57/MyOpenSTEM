@@ -651,6 +651,13 @@ def check_teacher_screens_lead(browser):
         assert page.get_by_role("button", name="More for Algebra 1 - Period 3", exact=True).count() == 1
         filled = page.locator(".mainbody a.abutton.primary:visible, .mainbody button.primary:visible")
         assert filled.count() == 1, "%s: %s" % (size, filled.all_inner_texts())
+        if size == "phone":
+            page.set_viewport_size({"width": 320, "height": 844})
+            course.locator(".stem-class-name").evaluate("el => el.textContent = 'Algebra with applications, afternoon section'")
+            cue = page.locator(".courselist-teach .stem-open-cue").first
+            assert cue.evaluate("el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1")
+            assert overflow(page) <= 0
+            page.set_viewport_size({"width": SIZES[size][0], "height": SIZES[size][1]})
         tabs = page.locator(".stem-tabs li")
         for aid, first in ((1, "Results"), (5, "Questions")):  # nobody has started the fifth
             go(page, "/course/addquestions2.php?cid=1&aid=%d" % aid)
@@ -3788,7 +3795,7 @@ def check_add_students(browser):
         assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         notice = plain(page.locator(".stem-signins-keep"))
         assert "only once" in notice and "New sign-in cards" in notice and "Students" in notice, notice
-        assert "select the student" in notice
+        assert "select the student" in notice and "Select students" in notice
         assert page.locator(".stem-card-help > summary").is_visible()
         assert "fix a name" in page.locator(".stem-card-help > summary").inner_text()
         assert "Reset password or edit details" in page.locator(".stem-card-help").text_content()

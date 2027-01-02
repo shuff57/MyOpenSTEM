@@ -129,6 +129,22 @@ $count = function ($name, $want, $change) use ($DBH, $expect, $cid, $uid) {
 $age = function ($key) use ($run, $aid) {
     $run('UPDATE imas_assessments SET startdate=1,enddate=? WHERE id=?', [time() - 30 * 86400, $aid[$key]]);
 };
+// Home shows recent rows, but must explain the same total as the class even with older missing work.
+$DBH->beginTransaction();
+$age('explain');
+$missed = $comments = $progress = [];
+stemOpenWork($cid, $uid, false, $missed, $comments, 14, $progress);
+$expect('older work stays outside the recent list', [], $missed);
+$expect('older missing work contributes to the home count', '1 missing assignment (1 due 14+ days ago)',
+    stemMissingSummary([$progress], 14));
+$expect('empty classes and recent work in another class', '2 missing assignments (1 due 14+ days ago)',
+    stemMissingSummary([[], $progress, ['missing' => 1, 'olderMissing' => 0]], 14));
+$_SESSION['stemjoinedat'][$cid] = time();
+stemOpenWork($cid, $uid, false, $missed, $comments, 14, $progress);
+$expect('older work before joining is not called missing', '', stemMissingSummary([$progress], 14));
+unset($_SESSION['stemjoinedat'][$cid]);
+$DBH->rollBack();
+
 $count('done so far', [1, 4], function () {
 });
 $count('done long ago still counts', [1, 4], function () use ($age) {

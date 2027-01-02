@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010202\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=010203\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -509,6 +509,7 @@ $stemBrandShell = true;
 $stemTodoClasses = [];
 $stemTodo = [];
 $stemMissed = [];
+$stemHomeDays = 14;
 $stemComments = [];
 $stemProgressIn = []; // class => how far this student is in it
 foreach ($page_studentCourseData as $course) {
@@ -520,7 +521,7 @@ if ($stemTodoClasses) {
 	require_once __DIR__ . '/includes/stemstatus.php';
 	foreach (array_keys($stemTodoClasses) as $todoCid) {
 		$stemProgressIn[$todoCid] = [];
-		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments, 14, $stemProgressIn[$todoCid]));
+		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments, $stemHomeDays, $stemProgressIn[$todoCid]));
 	}
 }
 //with one class to go to, its tabs are in the bar above, as they are inside it
@@ -575,10 +576,10 @@ if (isset($CFG['GEN']['hometitle'])) {
 }
 echo '</h1>';
 if ($stemTodoTitled) {
-	$missingCount = count($stemMissed) - count(stemDueBeforeJoining($stemMissed));
+	$missingSummary = stemMissingSummary($stemProgressIn, $stemHomeDays);
 	echo '<p class="stem-home-count"><span class="stem-state">', stemTodoCount($stemTodo, time()), '</span>';
-	if ($missingCount) {
-		echo ' <span class="stem-missing-total">', sprintf(ngettext('%d missing assignment', '%d missing assignments', $missingCount), $missingCount), '</span>';
+	if ($missingSummary !== '') {
+		echo ' <span class="stem-missing-total">', $missingSummary, '</span>';
 	}
 	echo '</p>';
 }
