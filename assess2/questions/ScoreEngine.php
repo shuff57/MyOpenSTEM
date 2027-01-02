@@ -18,6 +18,7 @@ use Sanitize;
 
 use IMathAS\assess2\questions\models\ScoreQuestionParams;
 use IMathAS\assess2\questions\scorepart\ScorePartFactory;
+use IMathAS\assess2\questions\scorepart\SpreadsheetLabGrader;
 
 /**
  * Class ScoreEngine Scores answers to questions.
@@ -769,7 +770,7 @@ class ScoreEngine
               if ($message && $anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch') {
                   $this->addError(sprintf(_('Part %d'), $partnum + 1) . ' — ' . $message);
               } elseif ($message && $liveParts[$partnum] && $anstype === 'file' &&
-                  getOptionVal($optionsPack, 'scoremethod', true, $partnum) === 'densityspreadsheet') {
+                  SpreadsheetLabGrader::supports(getOptionVal($optionsPack, 'scoremethod', true, $partnum))) {
                   $this->studentMessages[] = sprintf(_('Part %d'), $partnum + 1) . ' — ' . $message;
               }
             } catch (\Throwable $t) {
@@ -926,7 +927,7 @@ class ScoreEngine
                 if ($message && $qdata['qtype'] === 'draw' &&
                     (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))) {
                     $this->addError($message);
-                } elseif ($message && $qdata['qtype'] === 'file' && ($scoremethod ?? '') === 'densityspreadsheet' &&
+                } elseif ($message && $qdata['qtype'] === 'file' && SpreadsheetLabGrader::supports($scoremethod ?? null) &&
                     !$scoreQuestionParams->getIsRescore()) {
                     $this->studentMessages[] = $message;
                 }

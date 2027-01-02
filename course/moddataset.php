@@ -932,7 +932,7 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121426e"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=010227"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -1102,6 +1102,35 @@ if ($viewonly) {
             <input type="hidden" name="qtype" value="<?= Sanitize::encodeStringForDisplay($storedFormat) ?>">
         <?php } ?>
     </div>
+    <?php if ($canedit) {
+        require_once __DIR__ . '/../assess2/questions/scorepart/SpreadsheetLabGrader.php';
+        $spreadsheetModes = [
+            'densityspreadsheet' => _('Density from measurements'),
+            'plantgrowthspreadsheet' => _('Plant height change'),
+            'propagationspreadsheet' => _('Propagation success percentage'),
+            'descriptivespreadsheet' => _('Descriptive statistics'),
+            'regressionspreadsheet' => _('Least-squares linear regression'),
+        ];
+    ?>
+    <div id="writer-file-grading" hidden>
+        <label for="writer-file-mode"><?= _('File grading') ?></label>
+        <select id="writer-file-mode" aria-describedby="writer-file-help">
+            <option value="custom" disabled><?= _('Custom grading in Common Control') ?></option>
+            <option value="manual"><?= _('Instructor grades the file') ?></option>
+            <option value="takeanything"><?= _('Automatic credit for uploading a file') ?></option>
+            <option value="takeanythingorblank"><?= _('Automatic credit even without a file') ?></option>
+            <optgroup label="<?= _('Spreadsheet calculations') ?>">
+                <?php foreach ($spreadsheetModes as $method => $label) {
+                    $headers = \IMathAS\assess2\questions\scorepart\SpreadsheetLabGrader::headers($method);
+                ?>
+                    <option value="<?= $method ?>" data-headers="<?= Sanitize::encodeStringForDisplay(implode(', ', $headers)) ?>"><?= $label ?></option>
+                <?php } ?>
+            </optgroup>
+        </select>
+        <button type="button" id="writer-file-apply"><?= _('Apply grading') ?></button>
+        <p id="writer-file-help" class="writer-field-help" role="status"></p>
+    </div>
+    <?php } ?>
 </div>
 <input type="hidden" name="author" value="<?= Sanitize::encodeStringForDisplay($author) ?>">
 <?php
