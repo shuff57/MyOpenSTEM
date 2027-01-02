@@ -1,7 +1,7 @@
 # MyOpenSTEM Laws-of-UX council: what was decided (read before changing the UI)
 
 See the [latest Sol and Opus results](#result-2027-01-02-sol-and-opus) for the current panel, stopping rule and remaining issues.
-The earlier targets and panels below are historical.
+The earlier targets, panels and fifth-run “Still open” list are historical.
 
 Phases run in order A, B, C, D. Each phase's commit is listed in its section.
 
@@ -195,18 +195,22 @@ The first Sonnet grading of the 81 pictures was voided: that seat had consulted 
 ## Result, 2027-01-02 (Sol and Opus)
 
 **7.975 out of 10 on `eb2e85531`.** This was the highest of the three rounds. It fell short of 9.0.
-The third approach improved on the previous best by 0.0375. The three rounds ended under the stopping rule
-below.
+The third approach improved on the previous best by 0.0375.
 The scores apply to the named commits. Other changes have since landed on main.
 
 The owner resumed the work with GPT-6.2 Sol and Claude Opus 5.6, both at high effort. Each member graded all
 four phases in one sitting. Both received the same rubric, context, owner decisions and 81 screenshots. The
 previous Sonnet and Opus results are a separate series.
 
-The overall grade is the arithmetic mean of the four phase means. Each phase gives the two graders equal weight.
-The goal is 9.0. The stopping rule also permits ending after three different approaches without a gain of 0.2
-over the best grade. Each first-time user must reach the requested outcome without a dead end or serious wrong
-turn. We record smaller hesitations separately.
+Each grader scores a phase separately from its individual laws. The two phase scores carry equal weight.
+The overall grade averages the four exact phase means. Each first-time user must reach the requested outcome
+without a dead end or serious wrong turn. We record smaller hesitations separately.
+
+The stopping rule calls for three gradings after different approaches without a gain of 0.2 over the best
+grade. We counted 12c, 13 and 14 because each graded a different set of changes. The first of these came
+after the first approach. There is no pre-change Sol and Opus grade. That leaves two same-panel comparisons.
+Grading 13 fell 0.0875 below 12c. Grading 14 beat 12c by 0.0375. Even the full range of these three grades
+is only 0.125. We ended the run on that interpretation of the rule.
 
 A fresh auditor examined all 81 scenes before the changes. We checked the 50 observations against the running
 site and source. We kept the branding, scoring and grade rules and the restriction on adding existing accounts.
@@ -224,13 +228,12 @@ stored, but the dead end still failed the visit. The change-score panel now link
 | 13 | `7f367a9e3` | 7.8 | 7.85 | 8.0 | 7.75 | **7.85** | 187 | 11/11 |
 | 14 | `eb2e85531` | 7.85 | 7.95 | 8.25 | 7.85 | **7.975** | 188 | 11/11 |
 
-The letters refer to the phases in the table below. The first Sol and Opus grading (12c) supplies the starting
-values. Each grade uses the original phase scores without rounding the phase means. A single grading cannot
-separate the effect of a change from variation between graders.
+The letters refer to the phases in the table below. The 12c column gives the first post-change reading. A single
+grading cannot separate the effect of a change from variation between graders.
 
 ### Final grade-all scorecard
 
-| Phase | Laws | Start | Sol | Opus | Mean | Main remaining issue |
+| Phase | Laws | 12c | Sol | Opus | Mean | Main remaining issue |
 |---|---|---:|---:|---:|---:|---|
 | A, layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.95 | 7.5 | 8.2 | 7.85 | Proximity. The editable score is above the answer comparison on a phone (`t6-adjust-p`). |
 | B, decisions | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.95 | 7.8 | 8.1 | 7.95 | Cognitive Load. The join hint explains several formats before the key box appears (`s1-join-d`). |
@@ -294,8 +297,9 @@ The Vue build, generated assets, both simulation suites, ten question scripts, t
 eleven scripted outcomes passed.
 
 The first full browser run on this commit timed out at sign-in for the missed-work test. It passed alone and in
-the full rerun. One pendulum run matched the answer 0.054 in a MathJax SVG width selector. Three isolated
-replays found the string only in that stylesheet. The full simulation rerun passed unchanged. Four pending
+the full rerun. One pendulum run flagged 0.054 in the page HTML. Three isolated replays found the string only
+in a MathJax SVG width selector. The full simulation rerun passed unchanged. A random question with that
+answer can trigger the check again. Four pending
 Playwright callbacks were logged near the end of capture. All 81 scenes matched the inventory and the last two
 saved-grade images were checked visually.
 
@@ -304,17 +308,18 @@ saved-grade images were checked visually.
 All 11 visits on each graded build finished without a dead end or serious wrong turn. Each visit used a new
 Claude Sonnet 5.6 session at high effort with a plain task and access to the local app. We restored the
 fictional classes between visits and verified all six writes in the database. On `eb2e85531`, the teacher saw
-the completed homework with 30 of 30 and the corrected answer retained both tries, 16 then 4.
+the completed homework with 30 of 30. For the correction task the database kept both tries, 16 then 4.
 
 - Teachers opened the right class and added the two students. Open still sounded like a status to one teacher.
   Another could not tell whether the sign-in cards had printed.
 - The teacher assigned three existing equation questions and changed the suggested Monday to Saturday. The
   default advances weekend dates to Monday. The Number heading still took interpretation.
-- The teacher correctly separated started work from finished work. Two attempts to locate Results as a separate
-  link failed. Clicking the word worked because the assignment title link covers it. Keyboard and voice users
-  need the assignment title.
+- The teacher correctly separated started work from finished work. The automation tool twice failed to target
+  Results as a separate link. Clicking the word opened the right page. Code inspection showed the assignment
+  title link covers the label. Its accessible name is the title, which matters for keyboard and voice use.
 - To compare students, the teacher went back once and checked the gradebook. Regular assignments remained
-  ambiguous. The help check omits practice, extra credit, legacy assessments and work awaiting external dates.
+  ambiguous. The help check omits practice, extra credit, hidden work, uncounted categories, legacy assessments
+  and work awaiting external dates.
   Work waiting for a grade can count as finished.
 - Start grading opened a different student first. Choose student led to the intended one. Both scores and the
   comment were stored. The teacher scrolled back after changing the second score.
