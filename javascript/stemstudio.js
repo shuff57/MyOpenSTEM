@@ -1176,14 +1176,16 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         return overrides;
     }
 
+    const consistencyPages = new Map();
     async function loadGradeItems() {
         const {items, revision, queue} = await api('gradeList', {});
         const prior = new Map(state.grades.map(item => [gradeKey(item), item]));
+        if (state.gradeRevision !== revision) consistencyPages.clear();
         state.gradeRevision = revision;
         state.grades = items.map(item => {
             const old = prior.get(gradeKey(item));
             return old?.suggestion && old.responseHash === item.responseHash ?
-                {...item, suggestion: old.suggestion, selected: old.selected} : item;
+                {...item, suggestion: old.suggestion, originalSuggestion: old.originalSuggestion, selected: old.selected} : item;
         });
         mergeGradeQueue(queue);
     }
@@ -1207,7 +1209,10 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             item.error = current?.state === 'failed' ? current.error : '';
             if (item.suggestion?.token !== current?.suggestion?.token) {
                 item.suggestion = current?.suggestion;
+                delete item.originalSuggestion;
                 item.selected = false;
+            } else if (item.suggestion) {
+                item.suggestion.consistency = current.suggestion.consistency;
             }
         }
         renderGrades();
@@ -1260,6 +1265,13 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     function renderGrades() {
         const list = byId('grade-items');
         list.replaceChildren();
+        const ready = new Map();
+        for (const item of state.grades) {
+            if (!item.suggestion) continue;
+            const group = `${item.question}:${item.part}`;
+            ready.set(group, (ready.get(group) ?? 0) + 1);
+        }
+        const consistencyButtons = new Set();
         if (!state.grades.length) node('p', 'No eligible ungraded text responses.', list);
         for (const item of state.grades) {
             const card = node('article', null, list);
@@ -1274,7 +1286,38 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             }, 'grade-message')).disabled = byId('settings').elements.grading.disabled || gradeInProgress(item);
             if (item.error) node('p', item.error, card).className = 'studio-error';
             if (!item.suggestion) continue;
+            const group = `${item.question}:${item.part}`;
+            if (ready.get(group) >= 5 && !consistencyButtons.has(group)) {
+                consistencyButtons.add(group);
+                const after = consistencyPages.get(group) ?? 0;
+                button(after ? 'Compare next set of scores' : 'Check consistency for this part', card, () =>
+                    run('Comparing grade suggestions…', async () => {
+                        const {checked, suggestions, next, queue} = await api('reviewGradeConsistency', {
+                            revision: state.gradeRevision, question: item.question, part: item.part, after
+                        });
+                        if (next === null) consistencyPages.delete(group);
+                        else consistencyPages.set(group, next);
+                        mergeGradeQueue(queue);
+                        if (!checked) return 'A consistency check needs five ready suggestions using the same rubric.';
+                        return `Compared ${checked} suggestions. ${suggestions} second ${suggestions === 1 ? 'opinion' : 'opinions'} to review.`;
+                    }, 'grade-message')).disabled = byId('settings').elements.grading.disabled || state.grades.some(gradeInProgress);
+            }
             const proposed = item.suggestion;
+            const second = proposed.consistency;
+            if (second) {
+                node('p', `Second opinion: ${second.points} of ${second.maxPoints}. ${second.reason}`, card);
+                button(item.originalSuggestion ? 'Return to first suggestion' : 'Use second opinion', card, () => {
+                    if (item.originalSuggestion) {
+                        Object.assign(proposed, item.originalSuggestion);
+                        delete item.originalSuggestion;
+                    } else {
+                        item.originalSuggestion = {points: proposed.points, feedback: proposed.feedback, criteria: proposed.criteria};
+                        Object.assign(proposed, {points: second.points, feedback: second.feedback, criteria: second.criteria});
+                    }
+                    item.selected = false;
+                    renderGrades();
+                });
+            }
             if (proposed.rubricSource) node('p', proposed.rubricSource, card);
             const criteria = node('ul', null, card);
             for (const criterion of proposed.criteria) {
@@ -1790,7 +1833,8 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         const form = new FormData(event.target);
         run('Saving AI settings…', async () => {
             const request = {revision: state.settingsRev, hints: form.get('hints'), grading: form.has('grading'),
-                rubric: form.get('rubric'), hintNotes: form.get('hintNotes')};
+                attemptFloor: form.has('attemptFloor'), rubric: form.get('rubric'), hintNotes: form.get('hintNotes'),
+                gradingExamples: form.get('gradingExamples')};
             if (state.rubricEditors !== null) request.rubricOverrides = readRubricOverrides();
             const {saved} = await api('settings', request);
             state.settingsRev = saved.revision;
@@ -1871,6 +1915,8 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         const form = byId('settings').elements;
         form.hints.value = settings.document.hints;
         form.grading.checked = settings.document.grading;
+        form.attemptFloor.checked = settings.document.attemptFloor;
+        form.gradingExamples.value = settings.document.gradingExamples;
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
         renderDraft();

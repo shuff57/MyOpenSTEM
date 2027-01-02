@@ -82,15 +82,6 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
         // and its crops immediately even if the proxy ignores 100-continue.
         $headers[]='Expect:';
         $protocols=str_starts_with($url,'https:') ? CURLPROTO_HTTPS : CURLPROTO_HTTP;
-    } elseif ($provider === 'decision' && $path === '/decisions') {
-        $url = 'https://api.cheaperinference.com/v1' . $path;
-        $keyPath = $CFG['GEN']['stem_ai_decision_grading']['key_file'] ?? '';
-        $key = is_string($keyPath) && is_file($keyPath) ? trim((string)@file_get_contents($keyPath, false, null, 0, 1025)) : '';
-        if (!preg_match('/^[!-~]{1,1024}$/D', $key)) {
-            throw new RuntimeException(_('The site administrator can check the decision model API key.'));
-        }
-        $headers[] = 'Authorization: Bearer ' . $key;
-        $protocols = CURLPROTO_HTTPS;
     } elseif ($provider === 'claude') {
         $url = 'https://api.anthropic.com' . $path;
         $key = trim((string)file_get_contents($CFG['GEN']['stem_ai_claude_key_file'], false, null, 0, 1024));
@@ -258,6 +249,18 @@ function stemStudioOpenAiStrict(array $schema): bool {
     return !isset($schema['items']) || (is_array($schema['items']) && stemStudioOpenAiStrict($schema['items']));
 }
 
+function stemStudioOllamaPayload(string $model, string $instruction, array $userMessage, string $task, ?array $schema): array {
+    $payload = ['model' => $model, 'stream' => false, 'think' => false, 'options' => ['temperature' => 0.15]];
+    if (!preg_match('/(?:[:\-]cloud)$/i', $model)) {
+        $payload['format'] = $schema ?? 'json';
+    } elseif ($task === 'grade' && $schema !== null) {
+        // Cloud models don't receive the format field. Use the same rubric-specific schema in the prompt.
+        $instruction .= "\nReturn only a JSON object matching this schema.\n" . json_encode($schema, JSON_THROW_ON_ERROR);
+    }
+    $payload['messages'] = [['role' => 'system', 'content' => $instruction], $userMessage];
+    return $payload;
+}
+
 // Model and credential selection is controlled by site settings, independently of request data.
 function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null,
     ?array $attachment = null, bool $pairedLabels = false): array {
@@ -315,11 +318,7 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
         }
         $message = (string)($choice['message']['content'] ?? '');
     } else {
-        $payload = ['model' => $model, 'stream' => false, 'think' => false, 'options' => ['temperature' => 0.15],
-            'messages' => [['role' => 'system', 'content' => $instruction], $userMessage]];
-        if (!preg_match('/(?:[:\-]cloud)$/i', $model)) {
-            $payload['format'] = $schema ?? 'json';
-        }
+        $payload = stemStudioOllamaPayload($model, $instruction, $userMessage, $task, $schema);
         $reply = stemStudioAiRequest($provider, '/api/chat', $payload, 70);
         $message = $reply['message']['content'] ?? '';
     }

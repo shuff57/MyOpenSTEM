@@ -33,7 +33,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=101"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=104"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -529,11 +529,16 @@ require_once '../header.php';
             </label>
             <label>Teacher guidance for hints <textarea name="hintNotes" rows="3" maxlength="4000" placeholder="Ask students to locate the minimum and maximum."></textarea></label>
             <label class="studio-inline"><input type="checkbox" name="grading" <?= stemStudioCanGradeWithAi() ? '' : 'disabled' ?>> Suggest grades for ungraded free responses</label>
+            <label class="studio-inline"><input type="checkbox" name="attemptFloor"> Give a substantive attempt at least 60% in grade suggestions</label>
             <?php if (!stemStudioCanGradeWithAi()) { ?><p>The site administrator can enable the model for response text.</p><?php } ?>
             <label>Assignment rubric
                 <textarea name="rubric" rows="5" maxlength="3000" placeholder="Correct reasoning | 3&#10;Clear explanation | 2"></textarea>
             </label>
-            <p>AI grading uses this rubric for written responses without a question or part rubric. Enter one criterion per line as Criterion | points, or paste a point-based OGRE rubric.</p>
+            <p>AI grading uses this rubric for written responses without a question or part rubric. Enter one criterion per line as Criterion | points, or paste a point-based OGRE rubric. To divide a category's points among checklist items, indent each item by two spaces and start it with a hyphen.</p>
+            <label>Scoring examples for the grader
+                <textarea name="gradingExamples" rows="4" maxlength="6000" placeholder="Question or part, sample response, awarded points, and why."></textarea>
+            </label>
+            <p>Use examples you have approved and remove student names. The grader uses them as guidance for similar answers.</p>
             <details id="studio-rubric-overrides" class="studio-rubric-settings">
                 <summary>Rubrics and student checklists by question and part</summary>
                 <p>Leave a part rubric blank to use the question rubric. Leave both blank to use the assignment rubric. Criterion points are scaled to the part’s maximum score.</p>

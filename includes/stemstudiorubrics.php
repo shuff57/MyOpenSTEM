@@ -37,12 +37,38 @@ function stemStudioNormalizeRubricText($value): string {
 }
 
 function stemStudioRubric(string $text): array {
-    $criteria = [];
+    $groups = [];
     foreach (preg_split('/\R/u', trim($text)) as $line) {
+        if (preg_match('/^\h{2,}-\h+([^|]+?)(?:\h*\|\h*([1-9][0-9]?))?\h*$/u', $line, $child)) {
+            if (!$groups) {
+                throw new InvalidArgumentException(_('Put each indented rubric item under a scored category.'));
+            }
+            $groups[array_key_last($groups)]['items'][] = [
+                'criterion' => stemStudioText($child[1], 250, true), 'share' => isset($child[2]) ? (int)$child[2] : null,
+            ];
+            continue;
+        }
         if (!preg_match('/^(.+?)\s*\|\s*([1-9][0-9]?)$/u', trim($line), $match)) {
             throw new InvalidArgumentException(_('Enter one rubric criterion per line as Criterion | points.'));
         }
-        $criteria[] = ['criterion' => stemStudioText($match[1], 250, true), 'max' => (int)$match[2]];
+        $groups[] = ['criterion' => stemStudioText($match[1], 250, true), 'max' => (int)$match[2]];
+    }
+    $criteria = [];
+    foreach ($groups as $group) {
+        if (empty($group['items'])) {
+            $criteria[] = $group;
+            continue;
+        }
+        $items = $group['items'];
+        $weighted = array_filter(array_column($items, 'share'), static fn($share) => $share !== null);
+        if ($weighted && count($weighted) !== count($items)) {
+            throw new InvalidArgumentException(_('Give every item in a category a relative weight or leave all of them equally weighted.'));
+        }
+        $total = $weighted ? array_sum($weighted) : count($items);
+        foreach ($items as $item) {
+            $criteria[] = ['criterion' => $group['criterion'] . ' — ' . $item['criterion'],
+                'max' => $group['max'] * ($item['share'] ?? 1) / $total];
+        }
     }
     if (count($criteria) > 10) {
         throw new InvalidArgumentException(_('Use ten or fewer rubric criteria.'));

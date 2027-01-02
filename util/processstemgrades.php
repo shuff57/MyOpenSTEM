@@ -25,12 +25,11 @@ require_once '../includes/stemgradequeue.php';
 
 $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 try {
-    $job = stemGradeQueueClaim($DBH);
-    if ($job === null) {
+    $jobs = stemGradeQueueClaim($DBH);
+    if (!$jobs) {
         exit(2);
     }
-    $userid = (int)$job['studentid']; // setseed('userid') uses the submitting student's seed.
-    stemGradeQueueProcess($DBH, $job);
+    stemGradeQueueProcess($DBH, $jobs);
 } catch (Throwable $error) {
     if ($DBH->inTransaction()) {
         $DBH->rollBack();
