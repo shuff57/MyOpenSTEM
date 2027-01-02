@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/stemstudioauthor.php';
+require_once __DIR__ . '/stemstudiochecklistgrading.php';
 
 function stemStudioNormalizeRubricText($value): string {
     $text = stemStudioText($value, 3000);
@@ -77,16 +78,19 @@ function stemStudioRubric(string $text): array {
 }
 
 function stemStudioResolveRubric(array $settings, int $qid, int $questionSetId, int $part): array {
-    $override = $settings['rubricOverrides'][$qid] ?? [];
-    if (($override['questionSetId'] ?? null) === $questionSetId) {
-        if (!empty($override['parts'][$part])) {
-            return ['text' => $override['parts'][$part], 'scope' => 'part'];
-        }
-        if (!empty($override['rubric'])) {
-            return ['text' => $override['rubric'], 'scope' => 'question'];
-        }
+    $override = stemStudioQuestionGrading($settings, $qid, $questionSetId);
+    if (!empty($override['parts'][$part])) {
+        return ['text' => $override['parts'][$part], 'scope' => 'part'];
+    }
+    if (!empty($override['rubric'])) {
+        return ['text' => $override['rubric'], 'scope' => 'question'];
     }
     return ['text' => $settings['rubric'], 'scope' => 'assignment'];
+}
+
+function stemStudioQuestionGrading(array $settings, int $qid, int $questionSetId): array {
+    $override = $settings['rubricOverrides'][$qid] ?? [];
+    return ($override['questionSetId'] ?? null) === $questionSetId ? $override : [];
 }
 
 function stemStudioValidateGradingRubrics(array $settings, array $questions): void {
@@ -178,7 +182,8 @@ function stemStudioIsNumericBestOf(array $variant): bool {
         (int)$match[1] < $count && $lines[1] === '$showanswer = '.quoteQuickQuestionString(implode(' · ', $keys));
 }
 
-function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = null): array {
+function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = null, bool $includeExamples = true): array {
+    $includeExamples = $includeExamples && $draftQid !== null;
     $questions = [];
     $slot = 1;
     foreach ($info->getSetting('itemorder') as $entry) {
@@ -227,11 +232,11 @@ function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = n
                 if ($variant['qtype'] === 'multipart') {
                     $isMultipart = true;
                 }
-                if ($variant['qtype'] !== 'multipart' && !($draftQid !== null && $single)) {
+                if ($variant['qtype'] !== 'multipart' && !($includeExamples && $single)) {
                     continue;
                 }
                 foreach ($info->getQuestionSetting($qid, 'fixedseeds') ?: [7, 99, 4242] as $seed) {
-                    $render = stemStudioRender($db, $variant, $seed, false, $draftQid !== null);
+                    $render = stemStudioRender($db, $variant, $seed, false, $includeExamples);
                     if (!empty($render['errors'])) {
                         continue;
                     }
@@ -242,7 +247,7 @@ function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = n
                             $responseParts[] = $part;
                         }
                     }
-                    if ($draftQid !== null && $parts && (count($examples) < 2 || array_diff($parts, $exampleParts))) {
+                    if ($includeExamples && $parts && (count($examples) < 2 || array_diff($parts, $exampleParts))) {
                         $weights = resolveQuestionPartWeights($render['weights'], $info->getQuestionSetting($qid, 'partpoints') ?: null);
                         $example = stemStudioRubricDraftExample($render, $parts, $weights, (float)$setting['points_possible']);
                         if (!in_array($example, $examples, true)) {
@@ -261,7 +266,7 @@ function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = n
             $questions[(int)$qid] = ['qid' => (int)$qid, 'questionSetId' => $questionSetId,
                 'label' => $position . ' · ' . $question['description'], 'parts' => $isMultipart ? $parts : [],
                 'responseParts' => array_values(array_intersect($parts, $responseParts))];
-            if ($draftQid !== null) {
+            if ($includeExamples) {
                 $questions[(int)$qid]['examples'] = $examples;
             }
         }
@@ -411,6 +416,12 @@ function stemStudioValidateRubricOverrides($overrides, array $questions): array 
                 }
             }
             $responseParts = $question['responseParts'] ?? [];
+            $strictness = $entry['strictness'] ?? 'standard';
+            $guidance = stemStudioText($entry['gradingGuidance'] ?? '', 2000);
+            if (!is_string($strictness) || !isset(STEM_STUDIO_CHECKLIST_PARTIAL_CREDIT[$strictness]) ||
+                (!$responseParts && ($strictness !== 'standard' || $guidance !== ''))) {
+                throw new InvalidArgumentException(_('Choose a valid strictness for a written response.'));
+            }
             $checklist = stemStudioNormalizeResponseChecklist($entry['checklist'] ?? '');
             $checklists = $entry['partChecklists'] ?? [];
             if (!is_array($checklists) || array_diff(array_keys($checklists), array_intersect($question['parts'], $responseParts)) ||
@@ -426,8 +437,15 @@ function stemStudioValidateRubricOverrides($overrides, array $questions): array 
         } catch (InvalidArgumentException $error) {
             throw new InvalidArgumentException($question['label'] . ' — ' . $error->getMessage());
         }
-        if ($rubric !== '' || $partRubrics || $checklist !== '' || $partChecklists) {
+        if ($rubric !== '' || $partRubrics || $checklist !== '' || $partChecklists ||
+            $strictness !== 'standard' || $guidance !== '') {
             $validated[$qid] = ['questionSetId' => $question['questionSetId'], 'rubric' => $rubric, 'parts' => $partRubrics];
+            if ($strictness !== 'standard') {
+                $validated[$qid]['strictness'] = $strictness;
+            }
+            if ($guidance !== '') {
+                $validated[$qid]['gradingGuidance'] = $guidance;
+            }
             if ($checklist !== '') {
                 $validated[$qid]['checklist'] = $checklist;
             }
@@ -437,6 +455,23 @@ function stemStudioValidateRubricOverrides($overrides, array $questions): array 
         }
     }
     return $validated;
+}
+
+function stemStudioSaveFrqQuestionGradeSettings(PDO $db, int $aid, int $qid, array $question, array $fields,
+    array $settings, int $revision): void {
+    if (!$question['responseParts'] || ($fields['questionSetId'] ?? null) !== $question['questionSetId'] ||
+        $revision !== $settings['revision']) {
+        throw new StemStudioConflict(_('The question or its grading settings changed. Reload Question Settings before saving.'));
+    }
+    $document = $settings['document'];
+    $entry = stemStudioQuestionGrading($document, $qid, $question['questionSetId']);
+    $updated = stemStudioValidateRubricOverrides([$qid => $fields + $entry], [$qid => $question]);
+    $overrides = $document['rubricOverrides'];
+    unset($document['rubricOverrides'][$qid]);
+    $document['rubricOverrides'] = $updated + $document['rubricOverrides'];
+    if ($document['rubricOverrides'] != $overrides) {
+        stemStudioSave($db, $aid, 0, 'settings', $revision, $document);
+    }
 }
 
 function stemStudioNormalizeResponseChecklist($value): string {

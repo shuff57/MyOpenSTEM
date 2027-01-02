@@ -1091,6 +1091,16 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
             row.className = 'studio-rubric-question';
             node('summary', label, row);
             const controls = node('div', null, row);
+            if (responseParts.length) {
+                const here = new URL(window.location.href);
+                const setup = new URL('modquestion2.php', here);
+                setup.search = new URLSearchParams({
+                    cid: here.searchParams.get('cid'), aid: here.searchParams.get('aid'), id: qid, from: 'addq2'
+                });
+                setup.hash = 'studio-frq-settings';
+                const link = node('a', 'Grading strictness in Question Settings', controls);
+                link.href = setup.href;
+            }
             const editor = (label, value, limit = 3000) => {
                 const input = field(row, label, value, null, {rows: 3});
                 input.maxLength = limit;
@@ -1163,12 +1173,16 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     function readRubricOverrides(base = {}) {
         const overrides = {...base};
         for (const {qid, questionSetId, rubric, partEditors, checklist, partChecklists} of state.rubricEditors) {
+            const stored = base[qid] ?? state.rubricOverrides[qid];
+            const existing = stored?.questionSetId === questionSetId ? stored : {};
+            const {strictness, gradingGuidance} = existing;
             const text = rubric.value.trim();
             const parts = Object.fromEntries(partEditors.map(([part, input]) => [part, input.value.trim()]).filter(([, value]) => value));
             const questionChecklist = checklist?.value.trim() ?? '';
             const partGuidance = Object.fromEntries(partChecklists.map(([part, input]) => [part, input.value.trim()]).filter(([, value]) => value));
-            if (text || Object.keys(parts).length || questionChecklist || Object.keys(partGuidance).length) {
-                overrides[qid] = {questionSetId, rubric: text, parts, checklist: questionChecklist, partChecklists: partGuidance};
+            if (text || Object.keys(parts).length || questionChecklist || Object.keys(partGuidance).length || strictness || gradingGuidance) {
+                overrides[qid] = {questionSetId, rubric: text, parts, checklist: questionChecklist,
+                    partChecklists: partGuidance, strictness, gradingGuidance};
             } else {
                 delete overrides[qid];
             }

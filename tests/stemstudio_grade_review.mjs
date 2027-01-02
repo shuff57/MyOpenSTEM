@@ -41,3 +41,17 @@ assert.equal(state.grades[0].suggestion, undefined);
 assert.equal(state.grades[0].originalSuggestion, undefined);
 assert.equal(Boolean(state.grades[0].selected), false);
 console.log('Studio grade review reload checks passed');
+
+const rubricEditorCode = script.slice(script.indexOf('    function readRubricOverrides('),
+    script.indexOf('    const consistencyPages'));
+state.rubricOverrides = {
+    7: {questionSetId: 70, strictness: 'strict', gradingGuidance: 'Require units.'}
+};
+state.rubricEditors = [{qid: 7, questionSetId: 70, rubric: {value: ''}, partEditors: [], partChecklists: []}];
+const {readRubricOverrides} = runInNewContext(rubricEditorCode + '\n({readRubricOverrides});', {state});
+const preserved = readRubricOverrides()[7];
+assert.equal(preserved.strictness, 'strict');
+assert.equal(preserved.gradingGuidance, 'Require units.');
+state.rubricEditors[0].questionSetId = 71;
+assert.equal(readRubricOverrides()[7], undefined);
+console.log('Studio rubric editing preserves native Question Settings without migrating them to a replacement question');

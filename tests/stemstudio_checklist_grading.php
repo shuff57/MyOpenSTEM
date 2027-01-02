@@ -61,9 +61,15 @@ $split = stemStudioChecklistScore($rubric, checklistReply(['C', 'S', 'P']), 14, 
 checklistCheck($split['points'] === 11.0 && array_column($split['criteria'], 'score') === [2.0, 3.4, 2.4],
     'OGRE partial-credit weights are calculated locally and scaled to the actual points');
 checklistCheck(str_contains($split['feedback'], 'To improve: Show their difference.'), 'Deductions explain the next step');
+$strict = stemStudioChecklistScore($rubric, checklistReply(['C', 'S', 'P']), 14, false, 'strict');
+$lenient = stemStudioChecklistScore($rubric, checklistReply(['C', 'S', 'P']), 14, false, 'lenient');
+checklistCheck($strict['points'] === 9.5 && $lenient['points'] === 12.5,
+    'Strictness changes credit for slips and incomplete work while keeping correct evidence intact');
 $invalid = stemStudioChecklistScore($rubric, checklistReply(['C', 'C', 'C'], [2], [3]), 10, false);
 checklistCheck($invalid['points'] === 4.0 && array_column($invalid['criteria'], 'score') === [2.0, 0.0, 2.0],
     'The inapplicable method earns zero, its follow-through earns half, and independent evidence keeps its credit');
+checklistCheck(stemStudioChecklistScore($rubric, checklistReply(['C', 'C', 'C'], [2], [3]), 10, false, 'lenient')['points'] === 4.0,
+    'Strictness cannot raise invalid-method or follow-through credit');
 $wrong = checklistReply(['W', 'W', 'W']);
 checklistCheck(stemStudioChecklistScore($rubric, $wrong, 14, false)['points'] === 0.0 &&
     stemStudioChecklistScore($rubric, $wrong, 14, true)['points'] === 8.5,
@@ -153,4 +159,20 @@ checklistCheck(array_keys($second) === [3] && $second[3]['points'] === 10.0 && $
 checklistCheck(count($requests[0]['input']['responses']) === 5 && $requests[0]['input']['responses'][0]['points'] === 6.0 &&
     count($requests[1]['input']['responses']) === 1 && !isset($requests[1]['input']['responses'][0]['points']),
     'The comparison sees initial grades while the independent second grading pass sees only the response and rubric');
+$strictInput = $input + ['strictness' => 'strict', 'gradingGuidance' => 'Accept a number line.'];
+$requests = [];
+$replies = [['results' => [checklistReply(['C', 'S', 'P']) + ['id' => 1]]]];
+$strictBatch = stemStudioChecklistBatchGrade([17 => ['input' => $strictInput, 'possible' => 14.0]], false);
+checklistCheck($strictBatch[17]['points'] === $strict['points'] &&
+    $requests[0]['input']['gradingGuidance'] === 'Accept a number line.' && !isset($requests[0]['input']['strictness']),
+    'Batched scoring applies question strictness locally and sends the shared teacher guidance');
+try {
+    stemStudioChecklistBatchGrade([
+        1 => ['input' => $input, 'possible' => 14.0],
+        2 => ['input' => $strictInput, 'possible' => 14.0],
+    ], false);
+    throw new RuntimeException('The batch accepted two grading policies');
+} catch (InvalidArgumentException) {
+    ++$checks;
+}
 echo "$checks OGRE checklist grading checks passed\n";

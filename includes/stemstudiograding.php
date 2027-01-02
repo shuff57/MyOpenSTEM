@@ -108,6 +108,7 @@ function stemStudioPrepareResponseGrade(PDO $db, array $settings, array $context
         throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
     }
     $rubric = stemStudioResolveRubric($settings['document'], $context['qid'], $context['questionSetId'], $part);
+    $questionGrading = stemStudioQuestionGrading($settings['document'], $context['qid'], $context['questionSetId']);
     if ($rubric['text'] === '') {
         throw new InvalidArgumentException(_('Add a rubric for this written response or enter an assignment rubric before requesting a suggestion.'));
     }
@@ -128,7 +129,11 @@ function stemStudioPrepareResponseGrade(PDO $db, array $settings, array $context
         'workedAnswer' => mb_substr($workedAnswer, 0, 1200),
         'rubric' => $criteria,
         'calibration' => $settings['document']['gradingExamples'] ?? '',
+        'strictness' => $questionGrading['strictness'] ?? 'standard',
     ];
+    if (!empty($questionGrading['gradingGuidance'])) {
+        $input['gradingGuidance'] = $questionGrading['gradingGuidance'];
+    }
     $rubricSource = match ($rubric['scope']) {
         'part' => _('Part rubric'),
         'question' => _('Question rubric'),

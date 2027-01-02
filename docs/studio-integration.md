@@ -51,6 +51,8 @@ The grading queue sends up to five responses for the same question part and rubr
 
 The **Give a substantive attempt at least 60% in grade suggestions** option applies Ogre's attempt minimum to that assignment. It starts off for existing and new assignments. Teachers can edit both the proposed score and feedback before applying the suggestion. Grading uses the existing response-text permission and sends the rendered question, written answer, scoring rubric, and worked answer when available to the selected grading provider.
 
+Open an individual assignment question's **Question Settings → Free-response grading** to set its rubric, student checklist, grading guidance, and strictness. Standard awards 85% for a small slip and 60% for meaningful incomplete work. Stricter uses 75% and 45%. More forgiving uses 95% and 75%. These rates apply to the written parts of that question, including parts with separate rubric overrides. MyOpenSTEM keeps the rubric weights, full credit, invalid-method rules, and assignment attempt minimum when scaling suggestions.
+
 ## Move between editing and preview
 
 Open **Worksheet** and choose **Load questions or open a file** to start or replace a copy. Open a question to edit it. The preview follows its printed number and page, including when an earlier item is excluded. The move buttons use the position in the full list. **Undo** and **Redo** are available during the current editing session. Use **Save worksheet** to keep a private copy with the assessment.

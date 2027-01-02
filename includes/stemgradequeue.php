@@ -213,7 +213,7 @@ function stemGradeQueueProcess(PDO $db, array $jobs): void {
             }
             $context = stemStudioGradeContext($db, $info, (int)$job['studentid'], (int)$job['questionnum'], $part, $job['response_hash']);
             $prepared = stemGradeQueuePrepare($db, $settings, $context, $part, (int)$job['studentid']);
-            $key = json_encode($prepared['input']['rubric'], JSON_THROW_ON_ERROR);
+            $key = json_encode(stemStudioChecklistPolicy($prepared['input']), JSON_THROW_ON_ERROR);
             $id = (int)$job['id'];
             $groups[$key][$id] = $prepared;
             $active[$id] = $job;
@@ -304,7 +304,7 @@ function stemGradeQueueReviewConsistency(PDO $db, AssessInfo $info, array $setti
             continue;
         }
         $id = (int)$row['id'];
-        $key = json_encode($prepared['input']['rubric'], JSON_THROW_ON_ERROR);
+        $key = json_encode(stemStudioChecklistPolicy($prepared['input']), JSON_THROW_ON_ERROR);
         $groups[$key][$id] = $prepared;
         $originals[$id] = json_decode($row['suggestion'], true, 16, JSON_THROW_ON_ERROR);
         $tokens[$id] = $row['claim'];
