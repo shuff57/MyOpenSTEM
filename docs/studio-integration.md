@@ -39,15 +39,13 @@ pdfinfo "$PRIVATE/worksheet/student.pdf"
 pdftotext -layout "$PRIVATE/worksheet/student.pdf" "$PRIVATE/worksheet/student.txt"
 ```
 
-## Pilot decision-model grading for free responses
+## Checklist grading for free responses
 
 Written responses in the assessment player show a short response checklist. In **Assignment studio → AI settings → Rubrics and student checklists by question and part**, enter one student-facing item per line. A blank part uses the question checklist. If neither is set, the player shows default guidance. Review student checklist drafts separately from scoring rubrics and keep solutions in the rubric.
 
-MyOpenSTEM can send one request to `decision-1.1` for all the criteria in the saved rubric. The decision model suggests full or zero points for each criterion when both checks agree. The configured rubric model then writes feedback from those fixed scores, identifying the missed reasoning or evidence, why it matters, and what the student can do next. Partial credit within a criterion, unclear answers, missing context and failed requests go to the regular rubric grader. Teachers can edit the score and feedback before applying either kind of suggestion.
+The configured grading model returns a verdict and response-specific feedback for each requirement. MyOpenSTEM totals the points using the rubric weights and Ogre's verdict rules. A small omission or isolated slip earns 85% of a requirement, incomplete work earns 60%, and follow-through from an invalid premise earns 50% where there is evidence for the requirement. An invalid method, missing work, or incorrect work without meaningful evidence earns zero for that requirement. A second check confirms whether weak responses contain a substantive attempt. [Ogre checklist source](https://github.com/shuff57/O.G.R.E-OllamaGradingRubricEvaluator/blob/3fbf221d265ca39032233c0fa5c7da48a8912656/rust/crates/ogre-core/src/grading/checklist.rs)
 
-The pilot is off by default. It uses the existing `stem_ai_response_text` setting and still needs a configured rubric grader. For a local trial, set `$CFG['GEN']['stem_ai_decision_grading']` to an array with `key_file`, `accept_at` and `reject_at`. Use a server-readable CheaperInference key file outside the web root. Set `accept_at` above 0.5 and `reject_at` below 0.5 from a trial with teacher-scored answers. Keep the setting unset until you have measured this model on the kinds of answers you grade. Include clear and incomplete answers, equivalent wording, incorrect answers that repeat key terms, and responses that need a figure. Compare criterion agreement, the fraction that needs the regular grader, and latency for both routes.
-
-The decision request sends the rendered question text, target part, rubric and written response to CheaperInference and requests zero data retention. A route that cannot meet that request falls back to the site's configured rubric grader under its existing settings. [CheaperInference Decisions API](https://www.cheaperinference.com/api-reference#decisions)
+The **Give a substantive attempt at least 60% in grade suggestions** option applies Ogre's attempt minimum to that assignment. It starts off for existing and new assignments. Teachers can edit both the proposed score and feedback before applying the suggestion. Grading uses the existing response-text permission and sends the rendered question, written answer, scoring rubric, and worked answer when available to the selected grading provider.
 
 ## Move between editing and preview
 

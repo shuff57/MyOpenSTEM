@@ -1790,7 +1790,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         const form = new FormData(event.target);
         run('Saving AI settings…', async () => {
             const request = {revision: state.settingsRev, hints: form.get('hints'), grading: form.has('grading'),
-                rubric: form.get('rubric'), hintNotes: form.get('hintNotes')};
+                attemptFloor: form.has('attemptFloor'), rubric: form.get('rubric'), hintNotes: form.get('hintNotes')};
             if (state.rubricEditors !== null) request.rubricOverrides = readRubricOverrides();
             const {saved} = await api('settings', request);
             state.settingsRev = saved.revision;
@@ -1871,6 +1871,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         const form = byId('settings').elements;
         form.hints.value = settings.document.hints;
         form.grading.checked = settings.document.grading;
+        form.attemptFloor.checked = settings.document.attemptFloor;
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
         renderDraft();

@@ -423,7 +423,9 @@ try {
             }
             $overrides = $hasRubricEdits ? stemStudioValidateRubricOverrides($body['rubricOverrides'], $questions)
                 : $settings['document']['rubricOverrides'];
-            $document = ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric, 'rubricOverrides' => $overrides,
+            $document = ['hints' => $hints, 'grading' => $grading,
+                'attemptFloor' => ($body['attemptFloor'] ?? $settings['document']['attemptFloor']) === true,
+                'rubric' => $rubric, 'rubricOverrides' => $overrides,
                 'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)];
             if ($grading) {
                 stemStudioValidateGradingRubrics($document, $questions);

@@ -47,7 +47,7 @@ function stemStudioText($value, int $max, bool $required = false): string {
 function stemStudioSettings(PDO $db, int $aid): array {
     $saved = stemStudioLoad($db, $aid, 0, 'settings');
     $saved['document'] = ($saved['document'] ?? []) + [
-        'hints' => 'off', 'grading' => false, 'rubric' => '', 'rubricOverrides' => [], 'hintNotes' => '',
+        'hints' => 'off', 'grading' => false, 'attemptFloor' => false, 'rubric' => '', 'rubricOverrides' => [], 'hintNotes' => '',
     ];
     return $saved;
 }
