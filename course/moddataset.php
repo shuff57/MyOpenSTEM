@@ -932,7 +932,7 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=010227"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=010227b"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -1105,11 +1105,11 @@ if ($viewonly) {
     <?php if ($canedit) {
         require_once __DIR__ . '/../assess2/questions/scorepart/SpreadsheetLabGrader.php';
         $spreadsheetModes = [
-            'densityspreadsheet' => _('Density from measurements'),
-            'plantgrowthspreadsheet' => _('Plant height change'),
-            'propagationspreadsheet' => _('Propagation success percentage'),
-            'descriptivespreadsheet' => _('Descriptive statistics'),
-            'regressionspreadsheet' => _('Least-squares linear regression'),
+            'densityspreadsheet' => [_('Density from measurements'), 'density'],
+            'plantgrowthspreadsheet' => [_('Plant height change'), 'plant-height-change'],
+            'propagationspreadsheet' => [_('Propagation success percentage'), 'propagation-success'],
+            'descriptivespreadsheet' => [_('Descriptive statistics'), 'descriptive-statistics'],
+            'regressionspreadsheet' => [_('Least-squares linear regression'), 'linear-regression'],
         ];
     ?>
     <div id="writer-file-grading" hidden>
@@ -1120,15 +1120,30 @@ if ($viewonly) {
             <option value="takeanything"><?= _('Automatic credit for uploading a file') ?></option>
             <option value="takeanythingorblank"><?= _('Automatic credit even without a file') ?></option>
             <optgroup label="<?= _('Spreadsheet calculations') ?>">
-                <?php foreach ($spreadsheetModes as $method => $label) {
+                <?php foreach ($spreadsheetModes as $method => [$label, $template]) {
                     $headers = \IMathAS\assess2\questions\scorepart\SpreadsheetLabGrader::headers($method);
+                    $templateUrls = [];
+                    foreach (['xlsx', 'csv'] as $extension) {
+                        $path = '/filestore/lab-templates/v1/' . $template . '.' . $extension;
+                        if (is_file(dirname(__DIR__) . $path)) {
+                            $templateUrls[$extension] = $imasroot . $path;
+                        }
+                    }
                 ?>
-                    <option value="<?= $method ?>" data-headers="<?= Sanitize::encodeStringForDisplay(implode(', ', $headers)) ?>"><?= $label ?></option>
+                    <option value="<?= $method ?>" data-headers="<?= Sanitize::encodeStringForDisplay(implode(', ', $headers)) ?>"
+                        <?php foreach ($templateUrls as $extension => $url) { ?>
+                            data-template-<?= $extension ?>="<?= Sanitize::encodeStringForDisplay($url) ?>"
+                        <?php } ?>
+                    ><?= $label ?></option>
                 <?php } ?>
             </optgroup>
         </select>
         <button type="button" id="writer-file-apply"><?= _('Apply grading') ?></button>
         <p id="writer-file-help" class="writer-field-help" role="status"></p>
+        <p id="writer-file-templates" hidden>
+            <a data-format="xlsx" download hidden><?= _('Download Excel template') ?></a>
+            <a data-format="csv" download hidden><?= _('Download CSV template') ?></a>
+        </p>
     </div>
     <?php } ?>
 </div>

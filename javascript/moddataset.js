@@ -95,6 +95,7 @@ function setupFileGrading() {
 	const mode = document.getElementById("writer-file-mode");
 	const apply = document.getElementById("writer-file-apply");
 	const help = document.getElementById("writer-file-help");
+	const templates = document.getElementById("writer-file-templates");
 
 	// Only edit literal settings in a simple File upload question. Leave custom scripts in Common Control.
 	function readSettings() {
@@ -119,12 +120,28 @@ function setupFileGrading() {
 	}
 
 	function showHelp() {
-		const headers = mode.selectedOptions[0].dataset.headers;
+		const option = mode.selectedOptions[0];
+		const headers = option.dataset.headers;
 		help.textContent = mode.value === "custom"
 			? _("Edit custom grading in Common Control.")
 			: headers
 				? _("Accepts CSV or a one-sheet Excel workbook. Tell students to use these column headers: %s.").replace("%s", headers)
 				: "";
+		if (!templates) {
+			return;
+		}
+		let hasDownload = false;
+		for (const link of templates.querySelectorAll("a[data-format]")) {
+			const url = option.getAttribute("data-template-" + link.dataset.format);
+			link.hidden = !url;
+			if (url) {
+				link.href = url;
+				hasDownload = true;
+			} else {
+				link.removeAttribute("href");
+			}
+		}
+		templates.hidden = !hasDownload;
 	}
 
 	function refresh() {
