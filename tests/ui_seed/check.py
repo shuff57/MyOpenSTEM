@@ -1962,6 +1962,12 @@ def check_choose_waiting_student(browser):
             choose = page.locator(".gb-left").get_by_role("link", name="Choose student")
             choose.wait_for()
             assert overflow(page) <= 0 and choose.bounding_box()["height"] >= 44, width
+            for action in (choose, page.locator(".gb-skip")):
+                assert action.evaluate("""e => {
+                    const r = e.getBoundingClientRect(), style = getComputedStyle(e);
+                    return r.height >= 44 && r.width >= 44 && style.borderTopStyle === 'solid' &&
+                        parseFloat(style.borderTopWidth) >= 1;
+                }"""), (width, action.inner_text())
             assert choose.evaluate("""e => {
                 const r = e.getBoundingClientRect();
                 return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.x + r.width/2, y)));
@@ -2055,6 +2061,8 @@ def check_grading_stands_still(browser):
                 page.locator(".gb-skip").wait_for()
                 page.wait_for_timeout(300)
                 plainly = places(page)
+                if size == "laptop":
+                    assert "Enter in score box saves changes" in plain(page.locator("#qwrap1 .gb-enter:visible"))
                 go(page, there + "&was=2-7-0-0")
                 page.get_by_role("link", name="Change this score").wait_for()
                 page.wait_for_timeout(300)
@@ -2066,8 +2074,13 @@ def check_grading_stands_still(browser):
                 assert change.evaluate("""e => { const a = document.createRange(); a.selectNodeContents(e.previousElementSibling);
                     const words = [...a.getClientRects()].pop(), link = e.getClientRects()[0];
                     return link.top > words.bottom - 4 || link.left - words.right >= 4; }"""), (size, width, "the link runs into the words")
+                receipt = page.locator(".gb-saved").bounding_box()
+                card = page.locator("#qwrap1").bounding_box()
+                assert receipt["x"] >= card["x"] - 1 and receipt["width"] <= card["width"] + 2, (width, card, receipt)
+                assert receipt["x"] + receipt["width"] <= card["x"] + card["width"] + 1, (width, card, receipt)
                 if size == "phone":
                     assert page.locator(".gb-change").bounding_box()["height"] >= 44, "Change this score is too low for a finger"
+                    assert receipt["y"] + receipt["height"] + 12 <= plainly[0] + 1, (width, receipt, plainly)
                     assert change.evaluate("""e => {
                         const r = e.getBoundingClientRect();
                         return [r.top + 2, r.bottom - 2].every(y =>
@@ -2089,6 +2102,8 @@ def check_grading_stands_still(browser):
                 go(page, there)
                 page.locator("#scorebox0").fill("7")
                 assert "Next: " in plain(page.locator(".gb-savebar")), "nothing says who comes next"
+                if size == "laptop":
+                    assert "Enter in score box: Save and next" in plain(page.locator("#qwrap1 .gb-enter:visible"))
                 at, stood = skip(page), places(page)
                 main = page.locator(".gb-savebar button.primary").bounding_box()
                 page.mouse.click(main["x"] + main["width"] / 2, main["y"] + main["height"] / 2)  # click() scrolls first
@@ -2101,6 +2116,8 @@ def check_grading_stands_still(browser):
                 assert "Your score is kept on this page" in plain(bar) and (skip(page), places(page)) == (at, stood), (size, width, plain(bar))
                 assert "Retry in" in plain(bar)
                 assert "Retry in" in plain(bar.locator(".gb-saved")), "countdown should be beside the save message"
+                assert "Try again" in bar.locator("button.primary:disabled small:visible").inner_text(), "name the manual retry action"
+                assert "seconds so far" in bar.locator(".gb-wait-time:visible").inner_text(), "keep elapsed time with the countdown"
                 assert "you can choose Try again" in plain(bar.locator(".gb-saved .sr-only"))
                 assert not page.locator(".gb-left .gb-choose").get_attribute("href"), "the teacher can leave a pending save"
                 assert re.search(r"Retry in\W+[1-5]\W+s if needed", plain(bar)), plain(bar)
@@ -5157,6 +5174,44 @@ def check_high_contrast(browser):
         page.get_by_role("button", name=re.compile("^Add .*students?$")).click()
         password = page.locator("td.pii-security").inner_text()
         assert page.locator("body").inner_text().count(password) == 1, "the password is on the page twice"
+        context.close()
+
+        # Paper-colored controls and saved work must carry their text color into a dark class.
+        database("UPDATE imas_courses SET theme='highcontrast_dark.css' WHERE id=1")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=9&from=waiting&of=4&was=2-7-0-0")
+        page.locator(".gb-change").wait_for()
+        assert page.locator('link[href*="highcontrast_dark.css"]').count()
+
+        def assert_legible(selector):
+            page.locator(selector).first.wait_for()
+            contrast = page.locator(selector).first.evaluate("""el => {
+                const light = rgb => {
+                    const [r,g,b] = rgb.match(/[0-9.]+/g).map(Number).map(n => n / 255)
+                        .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+                    return .2126 * r + .7152 * g + .0722 * b;
+                };
+                let bg = el;
+                while (bg.parentElement && getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement;
+                const a = light(getComputedStyle(el).color), b = light(getComputedStyle(bg).backgroundColor);
+                return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+            }""")
+            assert contrast >= 4.5, (selector, contrast)
+
+        for selector in (".gb-choose", ".gb-skip", ".gb-change", "#gb-last-save", ".gb-answername + .introtext"):
+            assert_legible(selector)
+
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
+        page.locator(".gb-questions .headerpane").first.wait_for()
+        for group in page.locator(".gb-rightall").all():
+            group.click()
+        folded = page.locator('.gb-unfold[aria-expanded="false"]:visible')
+        for _ in range(folded.count()):
+            folded.first.click()
+        typed = "#questionwrap1 input[type=text][id^=qn]:disabled"
+        assert page.locator(typed).first.input_value()
+        assert_legible(typed)
+        assert_legible("#qwrap4 .gb-picked")
         context.close()
     finally:
         restore()
